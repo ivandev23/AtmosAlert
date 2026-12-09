@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Bell, CalendarCheck, ChartLine, House, UserRound } from 'lucide-react'
+import { CalendarCheck, ChartLine, Cloud, House, UserRound } from 'lucide-react'
 import { irASeccion, navegar } from '../../lib/router'
 import { AccountDrawer } from './AccountDrawer'
 
@@ -32,7 +32,7 @@ export function Navbar() {
               else navegar('/')
             }}
           >
-            <span className="logo__mark" aria-hidden="true"><Bell size={20} /></span>
+            <span className="logo__mark" aria-hidden="true"><Cloud size={20} /></span>
             <span className="logo__text">AtmosAlert</span>
           </a>
 

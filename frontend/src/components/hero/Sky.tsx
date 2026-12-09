@@ -49,8 +49,8 @@ function Particulas({ tipo, reducido }: { tipo: 'lluvia' | 'nieve'; reducido: bo
           key={i}
           className={tipo === 'lluvia' ? 'drop' : 'flake'}
           style={{ left: `${p.x}%` }}
-          initial={{ y: reducido ? 120 + (i % 5) * 40 : -30 }}
-          animate={reducido ? undefined : { y: 640, x: tipo === 'nieve' ? p.deriva : -12 }}
+          initial={reducido ? { top: `${30 + (i % 5) * 12}%` } : { top: '-8%' }}
+          animate={reducido ? undefined : { top: '108%', x: tipo === 'nieve' ? p.deriva : -12 }}
           transition={{ duration: p.duracion, delay: p.retraso, repeat: Infinity, ease: 'linear' }}
         />
       ))}
