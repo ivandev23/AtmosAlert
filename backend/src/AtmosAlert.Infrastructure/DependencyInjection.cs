@@ -2,6 +2,7 @@ using AtmosAlert.Application.Ports;
 using AtmosAlert.Infrastructure.Persistence;
 using AtmosAlert.Infrastructure.Weather;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,13 +16,24 @@ public static class DependencyInjection
             o.UseNpgsql(config.GetConnectionString("Default")));
         services.AddScoped<ILugarFavoritoRepository, LugarFavoritoRepository>();
 
-        services.AddHttpClient<IAlertProvider, NwsAlertProvider>(c =>
+        services.AddMemoryCache();
+
+        services.AddHttpClient<NwsAlertProvider>(c =>
         {
             c.BaseAddress = new Uri("https://api.weather.gov/");
+            c.Timeout = TimeSpan.FromSeconds(8);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
         });
-        services.AddHttpClient<IWeatherProvider, OpenMeteoProvider>(c =>
-            c.BaseAddress = new Uri("https://api.open-meteo.com/"));
+        services.AddHttpClient<OpenMeteoProvider>(c =>
+        {
+            c.BaseAddress = new Uri("https://api.open-meteo.com/");
+            c.Timeout = TimeSpan.FromSeconds(8);
+        });
+
+        services.AddScoped<IAlertProvider>(sp => new CachedAlertProvider(
+            sp.GetRequiredService<NwsAlertProvider>(), sp.GetRequiredService<IMemoryCache>()));
+        services.AddScoped<IWeatherProvider>(sp => new CachedWeatherProvider(
+            sp.GetRequiredService<OpenMeteoProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
         return services;
     }
