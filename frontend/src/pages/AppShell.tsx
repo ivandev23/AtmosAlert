@@ -1,0 +1,211 @@
+import { useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import {
+  CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, MapPin,
+  UserRound,
+} from 'lucide-react'
+import type { ActividadId, Pronostico, Ubicacion } from '../types'
+import type { Estado } from '../hooks/useFetch'
+import { useAlertas, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { CIUDADES } from '../lib/cities'
+import { categoriaCielo } from '../lib/weather'
+import { navegar } from '../lib/router'
+import { TemperatureChart } from '../components/forecast/TemperatureChart'
+import { BestDay } from '../components/bestDay/BestDay'
+import { Hero } from '../components/hero/Hero'
+import { Sky } from '../components/hero/Sky'
+import { AlertBanner } from '../components/alerts/AlertBanner'
+import { Metrics } from '../components/metrics/Metrics'
+
+type Vista = 'mapa' | 'pronostico' | 'mejor-dia' | 'estadisticas'
+
+const secciones = [
+  { id: 'mapa', label: 'Mapa', icon: Map },
+  { id: 'pronostico', label: 'Pronóstico', icon: Droplets },
+  { id: 'mejor-dia', label: 'Mejor día', icon: CalendarCheck },
+  { id: 'estadisticas', label: 'Estadísticas', icon: ChartColumn },
+] as const
+
+const titulos: Record<Vista, { titulo: string; sub: string }> = {
+  mapa: { titulo: 'Mapa', sub: 'Explora el clima por zonas' },
+  pronostico: { titulo: 'Pronóstico', sub: 'Busca una ciudad y revisa su clima' },
+  'mejor-dia': { titulo: 'Mejor día para ir', sub: 'Según tu actividad favorita' },
+  estadisticas: { titulo: 'Máximas y mínimas', sub: 'Temperaturas de los próximos días' },
+}
+
+type PronosticoHook = ReturnType<typeof usePronostico>
+type AlertasHook = ReturnType<typeof useAlertas>
+
+export default function AppShell() {
+  const reducido = useReducedMotion()
+  const [vista, setVista] = useState<Vista>('mapa')
+  const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
+  const pronostico = usePronostico(ubicacion)
+  const alertas = useAlertas(ubicacion)
+  const { titulo, sub } = titulos[vista]
+  const categoria = pronostico.estado.status === 'ready'
+    ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
+    : 'parcial'
+
+  return (
+    <div className="app">
+      {vista === 'pronostico' && (
+        <div className="app__sky" aria-hidden="true">
+          <Sky categoria={categoria} />
+        </div>
+      )}
+
+      <aside className="app__sidebar">
+        <a href="/app" className="app__brand" onClick={(e) => e.preventDefault()} aria-label="AtmosAlert">
+          <span className="app__logo" aria-hidden="true"><Cloud size={20} /></span>
+        </a>
+
+        <nav className="app__nav" aria-label="Secciones">
+          {secciones.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className="app__navitem"
+              aria-label={label}
+              aria-current={vista === id ? 'page' : undefined}
+              onClick={() => setVista(id)}
+              title={label}
+            >
+              <Icon size={22} aria-hidden="true" />
+            </button>
+          ))}
+        </nav>
+
+        <div className="app__side-foot">
+          <button type="button" className="app__navitem" aria-label="Perfil" title="Perfil">
+            <UserRound size={22} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="app__navitem app__navitem--salir"
+            aria-label="Salir"
+            title="Salir"
+            onClick={() => navegar('/')}
+          >
+            <LogOut size={22} aria-hidden="true" />
+          </button>
+        </div>
+      </aside>
+
+      <main className="app__main">
+        {vista !== 'pronostico' && (
+          <header className="app__topbar">
+            <div>
+              <p className="app__eyebrow">AtmosAlert</p>
+              <h1 className="app__title">{titulo}</h1>
+              <p className="app__sub">{sub}</p>
+            </div>
+            <div className="app__user">
+              <span className="app__user-text">
+                <strong>Invitado</strong>
+                <span>Modo demo</span>
+              </span>
+              <span className="app__avatar" aria-hidden="true"><UserRound size={20} /></span>
+            </div>
+          </header>
+        )}
+
+        <section className="app__view">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={vista}
+              className="app__view-inner"
+              initial={reducido ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducido ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+            >
+              {vista === 'mapa' && <VistaMapa />}
+              {vista === 'pronostico' && (
+                <VistaPronostico
+                  ubicacion={ubicacion}
+                  pronostico={pronostico}
+                  alertas={alertas}
+                  onSelect={setUbicacion}
+                />
+              )}
+              {vista === 'mejor-dia' && <VistaMejorDia ubicacion={ubicacion} />}
+              {vista === 'estadisticas' && (
+                <VistaEstadisticas estado={pronostico.estado} onRetry={pronostico.reintentar} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </section>
+      </main>
+    </div>
+  )
+}
+
+function VistaMapa() {
+  return (
+    <div className="mapa">
+      <div className="mapa__toolbar">
+        <span className="mapa__chip">Vista general</span>
+        <span className="mapa__chip">Sin capas</span>
+      </div>
+      <div className="mapa__canvas">
+        <MapPin className="mapa__pin" size={30} aria-hidden="true" />
+        <div className="mapa__empty">
+          <span className="mapa__icon" aria-hidden="true"><Map size={34} /></span>
+          <p className="mapa__title">Aquí irá el mapa</p>
+          <p className="muted">El mapa interactivo navegable se cargará en este espacio.</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function VistaPronostico({ ubicacion, pronostico, alertas, onSelect }: {
+  ubicacion: Ubicacion
+  pronostico: PronosticoHook
+  alertas: AlertasHook
+  onSelect: (u: Ubicacion) => void
+}) {
+  return (
+    <div className="pronostico-app">
+      <div className="pronostico-app__scroll">
+        <Hero
+          conFondo={false}
+          ubicacion={ubicacion}
+          pronostico={pronostico.estado}
+          onSelect={onSelect}
+          onRetry={pronostico.reintentar}
+        />
+        <div className="pronostico-app__content">
+          <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
+          <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function VistaMejorDia({ ubicacion }: { ubicacion: Ubicacion }) {
+  const [actividad, setActividad] = useState<ActividadId>('correr')
+  const { estado, reintentar } = useMejorDia(ubicacion, actividad)
+
+  return (
+    <div className="mejor-home">
+      <BestDay
+        ubicacion={ubicacion}
+        actividad={actividad}
+        onActividad={setActividad}
+        estado={estado}
+        onRetry={reintentar}
+      />
+    </div>
+  )
+}
+
+function VistaEstadisticas({ estado, onRetry }: { estado: Estado<Pronostico>; onRetry: () => void }) {
+  return (
+    <div className="estadisticas">
+      <TemperatureChart pronostico={estado} onRetry={onRetry} />
+    </div>
+  )
+}

@@ -17,9 +17,10 @@ interface Props {
   pronostico: Estado<Pronostico>
   onSelect: (u: Ubicacion) => void
   onRetry: () => void
+  conFondo?: boolean
 }
 
-export function Hero({ ubicacion, pronostico, onSelect, onRetry }: Props) {
+export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true }: Props) {
   const reducido = useReducedMotion()
   const [texto, setTexto] = useState('')
   const inputId = useId()
@@ -42,19 +43,21 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry }: Props) {
         }
 
   return (
-    <section className="hero" id="inicio" aria-labelledby="hero-ciudad">
-      <AnimatePresence mode="popLayout">
-        <motion.div
-          key={categoria}
-          className="hero__sky"
-          initial={reducido ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reducido ? undefined : { opacity: 0 }}
-          transition={{ duration: 0.6 }}
-        >
-          <Sky categoria={categoria} />
-        </motion.div>
-      </AnimatePresence>
+    <section className={`hero${conFondo ? '' : ' hero--sin-fondo'}`} id="inicio" aria-labelledby="hero-ciudad">
+      {conFondo && (
+        <AnimatePresence mode="popLayout">
+          <motion.div
+            key={categoria}
+            className="hero__sky"
+            initial={reducido ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducido ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <Sky categoria={categoria} />
+          </motion.div>
+        </AnimatePresence>
+      )}
 
       <div className="hero__inner">
         <motion.div className="hero__panel" {...entrada(0)}>

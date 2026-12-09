@@ -12,5 +12,5 @@ function suscribir(cb: () => void) {
 
 export function useRuta(): Ruta {
   const path = useSyncExternalStore(suscribir, () => window.location.pathname)
-  return path === '/login' || path === '/registro' ? path : '/'
+  return path === '/login' || path === '/registro' || path === '/app' ? path : '/'
 }
