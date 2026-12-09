@@ -69,3 +69,18 @@ export interface RespuestaMejorDia {
 }
 
 export type CategoriaCielo = 'despejado' | 'parcial' | 'nublado' | 'lluvia' | 'nieve' | 'tormenta'
+
+export interface VientoPunto {
+  lat: number
+  lon: number
+  velocidadKmh: number
+  direccionGrados: number
+  rafagaKmh: number | null
+  hora: string
+}
+
+export interface RespuestaViento {
+  fuente: string
+  pasoGrados: number
+  puntos: VientoPunto[]
+}

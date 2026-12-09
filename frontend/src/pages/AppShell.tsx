@@ -1,8 +1,7 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
-  CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, MapPin,
-  UserRound,
+  CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, UserRound,
 } from 'lucide-react'
 import type { ActividadId, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
@@ -16,6 +15,10 @@ import { Hero } from '../components/hero/Hero'
 import { Sky } from '../components/hero/Sky'
 import { AlertBanner } from '../components/alerts/AlertBanner'
 import { Metrics } from '../components/metrics/Metrics'
+import { Skeleton } from '../components/ui/Skeleton'
+
+// Leaflet pesa ~150 kB: se carga solo al abrir la vista del mapa.
+const MapaClima = lazy(() => import('../components/map/MapaClima'))
 
 type Vista = 'mapa' | 'pronostico' | 'mejor-dia' | 'estadisticas'
 
@@ -27,7 +30,7 @@ const secciones = [
 ] as const
 
 const titulos: Record<Vista, { titulo: string; sub: string }> = {
-  mapa: { titulo: 'Mapa', sub: 'Explora el clima por zonas' },
+  mapa: { titulo: 'Mapa', sub: 'Radar de precipitación y viento en EE. UU.' },
   pronostico: { titulo: 'Pronóstico', sub: 'Busca una ciudad y revisa su clima' },
   'mejor-dia': { titulo: 'Mejor día para ir', sub: 'Según tu actividad favorita' },
   estadisticas: { titulo: 'Máximas y mínimas', sub: 'Temperaturas de los próximos días' },
@@ -143,20 +146,9 @@ export default function AppShell() {
 
 function VistaMapa() {
   return (
-    <div className="mapa">
-      <div className="mapa__toolbar">
-        <span className="mapa__chip">Vista general</span>
-        <span className="mapa__chip">Sin capas</span>
-      </div>
-      <div className="mapa__canvas">
-        <MapPin className="mapa__pin" size={30} aria-hidden="true" />
-        <div className="mapa__empty">
-          <span className="mapa__icon" aria-hidden="true"><Map size={34} /></span>
-          <p className="mapa__title">Aquí irá el mapa</p>
-          <p className="muted">El mapa interactivo navegable se cargará en este espacio.</p>
-        </div>
-      </div>
-    </div>
+    <Suspense fallback={<Skeleton className="mapa__skeleton" label="Cargando mapa" />}>
+      <MapaClima />
+    </Suspense>
   )
 }
 

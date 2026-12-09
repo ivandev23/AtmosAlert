@@ -3,6 +3,7 @@ import type {
   Pronostico,
   RespuestaAlertas,
   RespuestaMejorDia,
+  RespuestaViento,
   Ubicacion,
 } from '../types'
 
@@ -50,3 +51,13 @@ export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
 
 export const getMejorDia = (u: Ubicacion, actividad: ActividadId, signal?: AbortSignal) =>
   get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad }, signal)
+
+export interface AreaVisible {
+  norte: number
+  sur: number
+  este: number
+  oeste: number
+}
+
+export const getViento = (a: AreaVisible, maxPuntos: number, signal?: AbortSignal) =>
+  get<RespuestaViento>('/api/mapa/viento', { ...a, maxPuntos }, signal)
