@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Domain.Entities;
 using AtmosAlert.Domain.ValueObjects;
@@ -6,8 +9,45 @@ namespace AtmosAlert.Infrastructure.Weather;
 
 public sealed class NwsAlertProvider(HttpClient http) : IAlertProvider
 {
-    // TODO: llamar a alerts/active?point={lat},{lon} y mapear la respuesta.
-    // Lanza una excepción a propósito: una lista vacía parecería "no hay alertas".
-    public Task<IReadOnlyList<Alerta>> GetActiveAsync(GeoPoint point, CancellationToken ct) =>
-        throw new NotImplementedException($"Pendiente: integrar {http.BaseAddress}");
+    public async Task<ResultadoAlertas> GetActiveAsync(GeoPoint point, CancellationToken ct)
+    {
+        var lat = point.Latitud.ToString("0.####", CultureInfo.InvariantCulture);
+        var lon = point.Longitud.ToString("0.####", CultureInfo.InvariantCulture);
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"alerts/active?point={lat},{lon}");
+        req.Headers.Accept.ParseAdd("application/geo+json");
+        using var resp = await http.SendAsync(req, ct);
+
+        // El NWS responde 400/404 "out of bounds" para puntos fuera de su cobertura (EE. UU.).
+        if (resp.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound)
+            return ResultadoAlertas.SinCobertura();
+
+        resp.EnsureSuccessStatusCode();
+
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+
+        var alertas = new List<AlertaClima>();
+        foreach (var f in doc.RootElement.GetProperty("features").EnumerateArray())
+        {
+            var p = f.GetProperty("properties");
+            var inicio = Fecha(p, "onset") ?? Fecha(p, "effective");
+            var expira = Fecha(p, "ends") ?? Fecha(p, "expires")
+                         ?? DateTimeOffset.UtcNow.AddDays(1); // sin fecha de fin: se conserva la alerta
+
+            alertas.Add(new AlertaClima(
+                Texto(p, "event") ?? "Alerta meteorológica",
+                Texto(p, "severity") ?? "Unknown",
+                Texto(p, "headline") ?? Texto(p, "event") ?? "",
+                Texto(p, "areaDesc") ?? "",
+                inicio, expira));
+        }
+        return ResultadoAlertas.Ok(alertas);
+    }
+
+    private static string? Texto(JsonElement e, string campo) =>
+        e.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static DateTimeOffset? Fecha(JsonElement e, string campo) =>
+        Texto(e, campo) is { } s && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, out var d) ? d : null;
 }

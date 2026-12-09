@@ -1,20 +1,22 @@
-import { useEffect, useState } from 'react'
-import { getHealth } from './services/api'
+import { useEffect } from 'react'
+import Home from './pages/Home'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import { useRuta } from './hooks/useRuta'
+
+const titulos = {
+  '/': 'AtmosAlert',
+  '/login': 'Iniciar sesión · AtmosAlert',
+  '/registro': 'Crear cuenta · AtmosAlert',
+}
 
 export default function App() {
-  const [estado, setEstado] = useState('Conectando con la API...')
-
+  const ruta = useRuta()
   useEffect(() => {
-    getHealth()
-      .then(() => setEstado('API conectada'))
-      .catch(() => setEstado('No se pudo conectar con la API'))
-  }, [])
+    document.title = titulos[ruta]
+  }, [ruta])
 
-  return (
-    <main>
-      <h1>AtmosAlert</h1>
-      <p>{estado}</p>
-      <small>App informativa: no reemplaza las alertas oficiales.</small>
-    </main>
-  )
+  if (ruta === '/login') return <Login />
+  if (ruta === '/registro') return <Register />
+  return <Home />
 }

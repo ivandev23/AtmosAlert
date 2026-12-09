@@ -1,0 +1,61 @@
+import { useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import type { ActividadId, Ubicacion } from '../types'
+import { CIUDADES } from '../lib/cities'
+import { useAlertas, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { Navbar } from '../components/layout/Navbar'
+import { Footer } from '../components/layout/Footer'
+import { Hero } from '../components/hero/Hero'
+import { AlertBanner } from '../components/alerts/AlertBanner'
+import { Metrics } from '../components/metrics/Metrics'
+import { TemperatureChart } from '../components/forecast/TemperatureChart'
+import { BestDay } from '../components/bestDay/BestDay'
+
+export default function Home() {
+  const reducido = useReducedMotion()
+  const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
+  const [actividad, setActividad] = useState<ActividadId>('correr')
+
+  const pronostico = usePronostico(ubicacion)
+  const alertas = useAlertas(ubicacion)
+  const mejorDia = useMejorDia(ubicacion, actividad)
+
+  return (
+    <>
+      <Navbar />
+      <main className="page">
+        <Hero
+          ubicacion={ubicacion}
+          pronostico={pronostico.estado}
+          onSelect={setUbicacion}
+          onRetry={pronostico.reintentar}
+        />
+
+        <div className="container">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={ubicacion.id + ubicacion.lat}
+              className="stack"
+              initial={reducido ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducido ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
+              <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
+              <TemperatureChart pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
+              <BestDay
+                ubicacion={ubicacion}
+                actividad={actividad}
+                onActividad={setActividad}
+                estado={mejorDia.estado}
+                onRetry={mejorDia.reintentar}
+              />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
+      <Footer />
+    </>
+  )
+}

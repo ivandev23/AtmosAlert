@@ -1,0 +1,154 @@
+import { useId, useMemo, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { CalendarCheck, LocateFixed, MapPin, Search } from 'lucide-react'
+import type { Pronostico, Ubicacion } from '../../types'
+import type { Estado } from '../../hooks/useFetch'
+import { CIUDADES } from '../../lib/cities'
+import { categoriaCielo, etiquetaClima } from '../../lib/weather'
+import { horaLocal } from '../../lib/format'
+import { useGeolocalizacion } from '../../hooks/useGeolocalizacion'
+import { AnimatedNumber } from '../ui/AnimatedNumber'
+import { Skeleton } from '../ui/Skeleton'
+import { ErrorCard } from '../ui/ErrorCard'
+import { Sky } from './Sky'
+
+interface Props {
+  ubicacion: Ubicacion
+  pronostico: Estado<Pronostico>
+  onSelect: (u: Ubicacion) => void
+  onRetry: () => void
+}
+
+export function Hero({ ubicacion, pronostico, onSelect, onRetry }: Props) {
+  const reducido = useReducedMotion()
+  const [texto, setTexto] = useState('')
+  const inputId = useId()
+  const geo = useGeolocalizacion(onSelect)
+
+  const coincidencias = useMemo(() => {
+    const q = texto.trim().toLowerCase()
+    return q ? CIUDADES.filter((c) => c.nombre.toLowerCase().includes(q)) : CIUDADES
+  }, [texto])
+
+  const categoria = pronostico.status === 'ready' ? categoriaCielo(pronostico.data.actual.codigoClima) : 'parcial'
+
+  const entrada = (i: number) =>
+    reducido
+      ? {}
+      : {
+          initial: { opacity: 0, y: 20 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.5, delay: 0.1 + i * 0.1, ease: 'easeOut' as const },
+        }
+
+  return (
+    <section className="hero" id="inicio" aria-labelledby="hero-ciudad">
+      <AnimatePresence mode="popLayout">
+        <motion.div
+          key={categoria}
+          className="hero__sky"
+          initial={reducido ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reducido ? undefined : { opacity: 0 }}
+          transition={{ duration: 0.6 }}
+        >
+          <Sky categoria={categoria} />
+        </motion.div>
+      </AnimatePresence>
+
+      <div className="hero__inner">
+        <motion.div className="hero__panel" {...entrada(0)}>
+          <p className="hero__place">
+            <MapPin size={18} aria-hidden="true" />
+            <span id="hero-ciudad">{ubicacion.nombre}</span>
+          </p>
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${ubicacion.id}:${pronostico.status}`}
+              initial={reducido ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducido ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
+            >
+              {pronostico.status === 'loading' && (
+                <div className="hero__loading">
+                  <Skeleton className="skeleton--temp" label="Cargando clima actual" />
+                  <Skeleton className="skeleton--line" />
+                </div>
+              )}
+
+              {pronostico.status === 'error' && (
+                <ErrorCard titulo="No se pudo cargar el clima" mensaje={pronostico.message} onRetry={onRetry} />
+              )}
+
+              {pronostico.status === 'ready' && (
+                <>
+                  <p className="hero__temp" aria-label={`${Math.round(pronostico.data.actual.temperatura)} grados`}>
+                    <AnimatedNumber value={pronostico.data.actual.temperatura} />
+                    <span className="hero__deg" aria-hidden="true">°C</span>
+                  </p>
+                  <p className="hero__cond">{etiquetaClima(pronostico.data.actual.codigoClima)}</p>
+                  <p className="hero__feels">
+                    Sensación térmica <strong>{Math.round(pronostico.data.actual.sensacionTermica)}°C</strong> ·
+                    Actualizado {horaLocal(pronostico.data.actual.actualizado)}
+                  </p>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+
+        <motion.div className="hero__search" {...entrada(1)}>
+          <label htmlFor={inputId} className="sr-only">
+            Buscar ciudad
+          </label>
+          <div className="search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              id={inputId}
+              type="search"
+              placeholder="Buscar ciudad"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+
+          <ul className="chips" aria-label="Ciudades disponibles">
+            {coincidencias.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className="chip"
+                  aria-pressed={c.id === ubicacion.id}
+                  onClick={() => {
+                    setTexto('')
+                    onSelect(c)
+                  }}
+                >
+                  {c.nombre}
+                </button>
+              </li>
+            ))}
+            {coincidencias.length === 0 && <li className="muted">Sin resultados. Prueba con otra ciudad de la lista.</li>}
+          </ul>
+
+          <div className="hero__actions">
+            <button type="button" className="btn btn--soft" onClick={geo.pedir} disabled={geo.buscando}>
+              <LocateFixed size={18} aria-hidden="true" /> {geo.buscando ? 'Buscando…' : 'Usar mi ubicación'}
+            </button>
+            <a className="btn btn--primary" href="#mejor-dia">
+              <CalendarCheck size={18} aria-hidden="true" /> Ver mejor día
+            </a>
+          </div>
+          {geo.error && (
+            <p className="hero__geo-error" role="alert">
+              {geo.error}
+            </p>
+          )}
+        </motion.div>
+      </div>
+    </section>
+  )
+}

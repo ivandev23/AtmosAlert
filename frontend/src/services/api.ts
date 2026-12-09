@@ -1,5 +1,52 @@
+import type {
+  ActividadId,
+  Pronostico,
+  RespuestaAlertas,
+  RespuestaMejorDia,
+  Ubicacion,
+} from '../types'
+
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function get<T>(path: string, params: Record<string, string | number>, signal?: AbortSignal): Promise<T> {
+  const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))
+  let res: Response
+  try {
+    res = await fetch(`${path}?${qs}`, { signal })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new ApiError('No se pudo conectar con el servidor de AtmosAlert.', 0)
+  }
+  if (!res.ok) {
+    let detalle = ''
+    try {
+      const body = (await res.json()) as { detail?: string; title?: string }
+      detalle = body.detail ?? body.title ?? ''
+    } catch {
+      /* respuesta sin cuerpo JSON */
+    }
+    throw new ApiError(detalle || `Error ${res.status} del servidor.`, res.status)
+  }
+  return (await res.json()) as T
+}
+
 export async function getHealth(): Promise<{ status: string; app: string }> {
   const res = await fetch('/api/health')
   if (!res.ok) throw new Error(`Error ${res.status}`)
   return res.json()
 }
+
+export const getPronostico = (u: Ubicacion, signal?: AbortSignal) =>
+  get<Pronostico>('/api/pronostico', { lat: u.lat, lon: u.lon }, signal)
+
+export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
+  get<RespuestaAlertas>('/api/alertas', { lat: u.lat, lon: u.lon }, signal)
+
+export const getMejorDia = (u: Ubicacion, actividad: ActividadId, signal?: AbortSignal) =>
+  get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad }, signal)
