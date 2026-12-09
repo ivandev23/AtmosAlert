@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AtmosAlert.Api/AtmosAlert.Api.csproj" />
+    <Project Path="src/AtmosAlert.Application/AtmosAlert.Application.csproj" />
+    <Project Path="src/AtmosAlert.Domain/AtmosAlert.Domain.csproj" />
+    <Project Path="src/AtmosAlert.Infrastructure/AtmosAlert.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AtmosAlert.Tests/AtmosAlert.Tests.csproj" />
+  </Folder>
+</Solution>
