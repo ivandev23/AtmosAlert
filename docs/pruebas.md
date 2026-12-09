@@ -2,3 +2,10 @@
 
 | Fecha | Caso | Resultado | Error o nota |
 |---|---|---|---|
+| 2026-12-09 | Mapa: zoom, desplazamiento, radar y viento activados juntos (escritorio) | OK | |
+| 2026-12-09 | Mapa: clic en el radar muestra intensidad, dBZ, hora de la imagen y fuente | OK | 32 dBZ "Moderada" en la costa del Golfo |
+| 2026-12-09 | Mapa: viento de /api/mapa/viento contra Open-Meteo directo en 3 puntos | OK | (30,-100), (36,-100), (40,-80): misma velocidad y dirección |
+| 2026-12-09 | Mapa: área fuera de EE. UU. (Europa) | OK | Muestra "Sin cobertura de radar aquí" y botón para volver |
+| 2026-12-09 | Mapa: backend apagado con la capa de viento activa | OK | Mensaje de error claro con botón Reintentar |
+| 2026-12-09 | Mapa: vista de celular (390 px) | OK | Barra de capas con desplazamiento horizontal y leyenda compacta |
+| 2026-12-09 | Mapa: radar contra weather.gov en 2 puntos | Pendiente | Revisión manual del equipo |
