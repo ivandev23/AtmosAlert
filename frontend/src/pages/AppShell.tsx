@@ -51,7 +51,7 @@ export default function AppShell() {
     : 'parcial'
 
   return (
-    <div className="app">
+    <div className={`app${vista === 'mapa' ? ' app--mapa' : ''}`}>
       {vista === 'pronostico' && (
         <div className="app__sky" aria-hidden="true">
           <Sky categoria={categoria} />
@@ -96,7 +96,8 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
-        {vista !== 'pronostico' && (
+        {/* El mapa usa toda la altura: sin barra superior, solo la lateral. */}
+        {vista !== 'pronostico' && vista !== 'mapa' && (
           <header className="app__topbar">
             <div>
               <p className="app__eyebrow">AtmosAlert</p>

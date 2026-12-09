@@ -7,7 +7,7 @@ import type { AreaVisible } from '../services/api'
  */
 export const RADAR_WMS = 'https://nowcoast.noaa.gov/geoserver/observations/weather_radar/wms'
 export const RADAR_CAPA = 'conus_base_reflectivity_mosaic'
-export const RADAR_FUENTE = 'NOAA nowCOAST (MRMS)'
+export const RADAR_FUENTE = 'Radar NOAA nowCOAST (MRMS)'
 export const RADAR_ATRIBUCION = 'Radar: <a href="https://nowcoast.noaa.gov/" target="_blank" rel="noopener">NOAA nowCOAST</a>'
 
 /** Imágenes que se usan en la animación (una cada ~4 min: ~30 min de historia). */
@@ -21,6 +21,9 @@ const COBERTURA = { sur: 20, oeste: -130, norte: 55, este: -60 }
 export function radarCubre(l: AreaVisible): boolean {
   return l.sur < COBERTURA.norte && l.norte > COBERTURA.sur && l.oeste < COBERTURA.este && l.este > COBERTURA.oeste
 }
+
+/** Si un punto cae dentro del mosaico de radar de NOAA. */
+export const radarCubrePunto = (lat: number, lon: number) => radarCubre({ norte: lat, sur: lat, este: lon, oeste: lon })
 
 /** Horas (ISO) de las últimas imágenes disponibles, de la más vieja a la más reciente. */
 export async function getTiemposRadar(signal?: AbortSignal): Promise<string[]> {

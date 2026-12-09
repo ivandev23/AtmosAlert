@@ -12,3 +12,7 @@
 | 2026-12-09 | Mapa: partículas de viento con radar activo (escritorio) | OK | 60 FPS estables, peor cuadro 17 ms; un solo canvas |
 | 2026-12-09 | Mapa: tarjeta del punto con radar y viento | OK | Se corrigió un bucle de render al desplazar el mapa para encajar la tarjeta |
 | 2026-12-09 | Mapa: modo compacto (mapa de ~230 px de ancho) | OK | Capas solo con íconos, leyendas mini y línea de tiempo en una fila |
+| 2026-12-09 | Mapa: lluvia satelital en Colombia | OK | Cambio automático de fuente; píxel rojo (255,7,7) leído como 7,5 mm/h, igual a la paleta oficial |
+| 2026-12-09 | Mapa: pantalla completa y salida con Escape | OK | En el navegador de pruebas cayó al modo CSS; el mapa se redimensiona |
+| 2026-12-09 | Mapa: celular (390 px) con hoja inferior al tocar un punto | OK | El punto sube para no quedar bajo la hoja |
+| 2026-12-09 | Mapa: tooltips con mouse, teclado (Tab/Escape) y pulsación larga | OK | Se voltean si no caben en el mapa |

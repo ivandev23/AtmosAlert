@@ -1,0 +1,144 @@
+import {
+  useEffect, useLayoutEffect, useRef, useState,
+  type ButtonHTMLAttributes, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode,
+} from 'react'
+
+export type LadoTooltip = 'top' | 'bottom' | 'left' | 'right'
+
+const OPUESTO: Record<LadoTooltip, LadoTooltip> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
+const RETARDO_MOUSE_MS = 350
+const PULSACION_LARGA_MS = 450
+const DURACION_TACTIL_MS = 2200
+
+interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Texto del tooltip; también es la etiqueta accesible si no se da aria-label. */
+  tip: ReactNode
+  lado?: LadoTooltip
+  /** Atajo de teclado que se muestra en el tooltip, p. ej. "F". */
+  atajo?: string
+  /** Contenedor que limita el tooltip (selector CSS para `closest`). Por defecto, la ventana. */
+  limite?: string
+}
+
+/**
+ * Botón con tooltip propio:
+ * - Mouse: aparece tras una breve pausa y se va al salir o al hacer clic.
+ * - Teclado: aparece al enfocar con Tab (focus-visible) y se cierra con Escape.
+ * - Táctil: aparece con pulsación larga y se oculta solo; un toque normal no lo muestra.
+ * - Si no cabe del lado pedido se coloca del lado opuesto y se corre para no salirse.
+ */
+export function BotonTip({ tip, lado = 'top', atajo, limite, className = '', children, ...boton }: Props) {
+  const [visible, setVisible] = useState(false)
+  const [posicion, setPosicion] = useState<{ lado: LadoTooltip; dx: number; dy: number }>({ lado, dx: 0, dy: 0 })
+  const temporizador = useRef(0)
+  const envoltura = useRef<HTMLSpanElement>(null)
+  const burbuja = useRef<HTMLSpanElement>(null)
+
+  const limpiar = () => window.clearTimeout(temporizador.current)
+  const mostrar = (retardo: number, duracion?: number) => {
+    limpiar()
+    temporizador.current = window.setTimeout(() => {
+      setPosicion({ lado, dx: 0, dy: 0 })
+      setVisible(true)
+      if (duracion) temporizador.current = window.setTimeout(() => setVisible(false), duracion)
+    }, retardo)
+  }
+  const ocultar = () => {
+    limpiar()
+    setVisible(false)
+  }
+
+  useEffect(() => () => window.clearTimeout(temporizador.current), [])
+
+  // Corrige el lado y el desplazamiento si la burbuja se sale del contenedor.
+  useLayoutEffect(() => {
+    if (!visible || !burbuja.current || !envoltura.current) return
+    const caja = burbuja.current.getBoundingClientRect()
+    const cont = (limite ? envoltura.current.closest(limite) : null)?.getBoundingClientRect()
+      ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight)
+    const m = 6
+    let nuevoLado = posicion.lado
+    if (posicion.lado === 'top' && caja.top < cont.top + m) nuevoLado = 'bottom'
+    else if (posicion.lado === 'bottom' && caja.bottom > cont.bottom - m) nuevoLado = 'top'
+    else if (posicion.lado === 'left' && caja.left < cont.left + m) nuevoLado = 'right'
+    else if (posicion.lado === 'right' && caja.right > cont.right - m) nuevoLado = 'left'
+    if (nuevoLado !== posicion.lado && nuevoLado === OPUESTO[lado]) {
+      setPosicion({ lado: nuevoLado, dx: 0, dy: 0 })
+      return
+    }
+    let dx = 0
+    let dy = 0
+    if (nuevoLado === 'top' || nuevoLado === 'bottom') {
+      if (caja.left < cont.left + m) dx = cont.left + m - caja.left
+      else if (caja.right > cont.right - m) dx = cont.right - m - caja.right
+    } else {
+      if (caja.top < cont.top + m) dy = cont.top + m - caja.top
+      else if (caja.bottom > cont.bottom - m) dy = cont.bottom - m - caja.bottom
+    }
+    if (dx !== posicion.dx || dy !== posicion.dy) setPosicion({ lado: nuevoLado, dx, dy })
+  }, [visible, posicion, lado, limite])
+
+  const { onPointerEnter, onPointerLeave, onPointerDown, onPointerUp, onFocus, onBlur, onKeyDown, onClick } = boton
+
+  return (
+    <span ref={envoltura} className="tip">
+      <button
+        type="button"
+        aria-label={typeof tip === 'string' ? tip : undefined}
+        {...boton}
+        className={className}
+        onPointerEnter={(e: PointerEvent<HTMLButtonElement>) => {
+          if (e.pointerType === 'mouse') mostrar(RETARDO_MOUSE_MS)
+          onPointerEnter?.(e)
+        }}
+        onPointerLeave={(e: PointerEvent<HTMLButtonElement>) => {
+          if (e.pointerType === 'mouse') ocultar()
+          onPointerLeave?.(e)
+        }}
+        onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
+          if (e.pointerType === 'mouse') ocultar()
+          else mostrar(PULSACION_LARGA_MS, DURACION_TACTIL_MS)
+          onPointerDown?.(e)
+        }}
+        onPointerUp={(e: PointerEvent<HTMLButtonElement>) => {
+          // Un toque corto cancela la pulsación larga antes de que aparezca.
+          if (e.pointerType !== 'mouse' && !visible) limpiar()
+          onPointerUp?.(e)
+        }}
+        onClick={(e) => {
+          if (visible) ocultar()
+          onClick?.(e)
+        }}
+        onFocus={(e: FocusEvent<HTMLButtonElement>) => {
+          if (e.currentTarget.matches(':focus-visible')) mostrar(0)
+          onFocus?.(e)
+        }}
+        onBlur={(e: FocusEvent<HTMLButtonElement>) => {
+          ocultar()
+          onBlur?.(e)
+        }}
+        onKeyDown={(e: KeyboardEvent<HTMLButtonElement>) => {
+          if (e.key === 'Escape' && visible) {
+            e.stopPropagation()
+            ocultar()
+          }
+          onKeyDown?.(e)
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {children}
+      </button>
+      {visible && (
+        <span
+          ref={burbuja}
+          className={`tip__burbuja tip__burbuja--${posicion.lado}`}
+          style={{ '--dx': `${posicion.dx}px`, '--dy': `${posicion.dy}px` } as CSSProperties}
+          aria-hidden="true"
+        >
+          {tip}
+          {atajo && <kbd>{atajo}</kbd>}
+        </span>
+      )}
+    </span>
+  )
+}
