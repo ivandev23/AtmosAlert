@@ -1,7 +1,7 @@
 # AtmosAlert
 
 Pronóstico, alertas oficiales y el mejor día para tu actividad. App informativa:
-no detecta tornados ni reemplaza las alertas oficiales.
+no detecta tornados (de momento) ni reemplaza las alertas oficiales.
 
 ## Estructura
 
