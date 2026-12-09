@@ -9,3 +9,6 @@
 | 2026-12-09 | Mapa: backend apagado con la capa de viento activa | OK | Mensaje de error claro con botón Reintentar |
 | 2026-12-09 | Mapa: vista de celular (390 px) | OK | Barra de capas con desplazamiento horizontal y leyenda compacta |
 | 2026-12-09 | Mapa: radar contra weather.gov en 2 puntos | Pendiente | Revisión manual del equipo |
+| 2026-12-09 | Mapa: partículas de viento con radar activo (escritorio) | OK | 60 FPS estables, peor cuadro 17 ms; un solo canvas |
+| 2026-12-09 | Mapa: tarjeta del punto con radar y viento | OK | Se corrigió un bucle de render al desplazar el mapa para encajar la tarjeta |
+| 2026-12-09 | Mapa: modo compacto (mapa de ~230 px de ancho) | OK | Capas solo con íconos, leyendas mini y línea de tiempo en una fila |

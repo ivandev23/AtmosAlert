@@ -1,8 +1,11 @@
 import 'leaflet/dist/leaflet.css'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import L from 'leaflet'
-import { MapContainer, Marker, Popup, TileLayer, WMSTileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { CircleAlert, Clock, CloudRain, Layers, LoaderCircle, Pause, Play, RefreshCw, Wind } from 'lucide-react'
+import { MapContainer, Popup, TileLayer, WMSTileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
+import { useReducedMotion } from 'motion/react'
+import {
+  CircleAlert, Clock, CloudRain, Droplets, EyeOff, Layers, LoaderCircle, MapPin, Pause, Play, RefreshCw, Wind,
+} from 'lucide-react'
 import type { RespuestaViento, VientoPunto } from '../../types'
 import { getViento, type AreaVisible } from '../../services/api'
 import { useFetch } from '../../hooks/useFetch'
@@ -12,6 +15,7 @@ import {
   getTiemposRadar, getValorRadar, intensidadRadar, radarCubre,
 } from '../../lib/radar'
 import { LEYENDA_VIENTO, VIENTO_ATRIBUCION, VIENTO_FUENTE, nivelViento, puntoCardinal } from '../../lib/viento'
+import { MotorParticulas, crearCampo, crearRejilla } from '../../lib/particulas'
 
 /** Centro aproximado de EE. UU. continental. */
 const CENTRO: L.LatLngTuple = [39.5, -98.35]
@@ -24,47 +28,46 @@ const OSM_ATRIBUCION = '&copy; <a href="https://www.openstreetmap.org/copyright"
 
 const PASO_ANIMACION_MS = 700
 const REFRESCO_RADAR_MS = 5 * 60 * 1000
+const PUNTOS_VIENTO = 100
+/** Separación (px) de las celdas del campo de viento en pantalla. */
+const CELDA_CAMPO = 8
+/** Márgenes al encajar la tarjeta: abajo se reserva la línea de tiempo y las leyendas. */
+const PADDING_TARJETA_ARRIBA: L.PointTuple = [16, 16]
+const PADDING_TARJETA_ABAJO: L.PointTuple = [16, 120]
 
-/** Espacio aproximado (px) que se deja para cada flecha de viento. */
-const PX_POR_FLECHA = 72
-
-interface VistaMapa {
-  area: AreaVisible
-  maxPuntos: number
-}
-
-interface ConsultaRadar {
+interface ConsultaPunto {
   lat: number
   lon: number
-  tiempo: string
+  /** Imagen del radar al momento del clic; null si la capa no aplica en ese punto. */
+  tiempo: string | null
 }
 
-function leerVista(map: L.Map): VistaMapa {
+function leerArea(map: L.Map): AreaVisible {
   const b = map.getBounds()
   const r = (n: number) => Math.round(n * 100) / 100
-  const area = {
+  return {
     norte: r(Math.min(90, b.getNorth())),
     sur: r(Math.max(-90, b.getSouth())),
     este: r(Math.min(180, b.getEast())),
     oeste: r(Math.max(-180, b.getWest())),
   }
-  const { x, y } = map.getSize()
-  const maxPuntos = Math.max(16, Math.min(100, Math.floor((x * y) / (PX_POR_FLECHA * PX_POR_FLECHA))))
-  return { area, maxPuntos }
 }
 
-function EventosMapa({ onVista, onClick }: {
-  onVista: (v: VistaMapa) => void
+function EventosMapa({ onArea, onClick }: {
+  onArea: (a: AreaVisible) => void
   onClick: (latlng: L.LatLng) => void
 }) {
   const map = useMapEvents({
-    moveend: () => onVista(leerVista(map)),
-    resize: () => onVista(leerVista(map)),
+    moveend: () => onArea(leerArea(map)),
+    resize: () => onArea(leerArea(map)),
     click: (e) => onClick(e.latlng),
   })
-  useEffect(() => onVista(leerVista(map)), [map, onVista])
+  useEffect(() => onArea(leerArea(map)), [map, onArea])
   return null
 }
+
+const mismaArea = (a: AreaVisible | null, b: AreaVisible) =>
+  a !== null && a.norte === b.norte && a.sur === b.sur && a.este === b.este && a.oeste === b.oeste
 
 /** Agrega un texto de atribución al mapa mientras el componente está montado. */
 function Atribucion({ texto }: { texto: string }) {
@@ -78,21 +81,70 @@ function Atribucion({ texto }: { texto: string }) {
   return null
 }
 
-const FLECHA_SVG =
-  '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2 L19 20 L12 15.5 L5 20 Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>'
+/**
+ * Partículas de viento en un canvas dentro de un panel propio de Leaflet.
+ * Se ocultan mientras el mapa se mueve y se recalculan al terminar el movimiento.
+ */
+function CapaParticulas({ datos, estatico }: { datos: RespuestaViento; estatico: boolean }) {
+  const map = useMap()
+  const motor = useRef<MotorParticulas | null>(null)
+  const lienzo = useRef<HTMLCanvasElement | null>(null)
 
-function iconoViento(p: VientoPunto): L.DivIcon {
-  const { color } = nivelViento(p.velocidadKmh)
-  // La dirección indica de dónde viene el viento; la flecha apunta hacia donde va.
-  const giro = (p.direccionGrados + 180) % 360
-  const escala = 0.8 + Math.min(p.velocidadKmh, 80) / 160
-  return L.divIcon({
-    className: 'viento-flecha',
-    html: `<span style="color:${color};transform:rotate(${giro}deg) scale(${escala.toFixed(2)})">${FLECHA_SVG}</span>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
-    popupAnchor: [0, -14],
-  })
+  useEffect(() => {
+    const panel = map.getPane('viento') ?? map.createPane('viento')
+    panel.style.zIndex = '450'
+    panel.style.pointerEvents = 'none'
+    const canvas = L.DomUtil.create('canvas', 'mapa__particulas', panel)
+    lienzo.current = canvas
+    motor.current = new MotorParticulas(canvas, LEYENDA_VIENTO)
+    return () => {
+      motor.current?.detener()
+      canvas.remove()
+      motor.current = null
+      lienzo.current = null
+    }
+  }, [map])
+
+  useEffect(() => {
+    const m = motor.current
+    const canvas = lienzo.current
+    if (!m || !canvas) return
+    const rejilla = crearRejilla(datos.puntos)
+
+    const dibujar = () => {
+      m.detener()
+      if (!rejilla || document.hidden) {
+        m.limpiar()
+        return
+      }
+      const { x, y } = map.getSize()
+      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]))
+      const campo = crearCampo(rejilla, x, y, CELDA_CAMPO, (px, py) => {
+        const ll = map.containerPointToLatLng([px, py])
+        return [ll.lat, ll.lng]
+      })
+      m.configurar(x, y, campo)
+      canvas.style.visibility = 'visible'
+      m.iniciar(estatico)
+    }
+    const ocultar = () => {
+      m.detener()
+      canvas.style.visibility = 'hidden'
+    }
+
+    dibujar()
+    map.on('movestart zoomstart', ocultar)
+    map.on('moveend resize', dibujar)
+    document.addEventListener('visibilitychange', dibujar)
+    return () => {
+      map.off('movestart zoomstart', ocultar)
+      map.off('moveend resize', dibujar)
+      document.removeEventListener('visibilitychange', dibujar)
+      m.detener()
+    }
+  }, [map, datos, estatico])
+
+  return null
 }
 
 const kmh = (n: number) => `${Math.round(n)} km/h`
@@ -102,15 +154,154 @@ function haceMinutos(iso: string, ahora: number): string {
   return min === 0 ? 'ahora' : `hace ${min} min`
 }
 
+function coordenadas(lat: number, lon: number): string {
+  const f = (n: number) => Math.abs(n).toFixed(2)
+  return `${f(lat)}° ${lat >= 0 ? 'N' : 'S'}, ${f(lon)}° ${lon >= 0 ? 'E' : 'O'}`
+}
+
+function puntoMasCercano(puntos: VientoPunto[], lat: number, lon: number): VientoPunto | null {
+  let mejor: VientoPunto | null = null
+  let dist = Infinity
+  for (const p of puntos) {
+    const d = (p.lat - lat) ** 2 + (p.lon - lon) ** 2
+    if (d < dist) {
+      dist = d
+      mejor = p
+    }
+  }
+  return mejor
+}
+
+const progreso = (pct: number) => ({ '--progreso': `${pct}%` }) as CSSProperties
+
+function Seccion({ icono, titulo, tipo, children }: {
+  icono: ReactNode
+  titulo: string
+  tipo: 'radar' | 'viento'
+  children: ReactNode
+}) {
+  return (
+    <section className="punto__seccion">
+      <p className="punto__seccion-titulo">
+        <span className={`punto__chip punto__chip--${tipo}`} aria-hidden="true">{icono}</span>
+        {titulo}
+      </p>
+      {children}
+    </section>
+  )
+}
+
+function Dato({ etiqueta, valor }: { etiqueta: string; valor: ReactNode }) {
+  return (
+    <div className="punto__dato">
+      <dt>{etiqueta}</dt>
+      <dd>{valor}</dd>
+    </div>
+  )
+}
+
+function Brujula({ grados }: { grados: number }) {
+  return (
+    <svg className="punto__brujula" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+      style={{ transform: `rotate(${(grados + 180) % 360}deg)` }}>
+      <path d="M12 2 L18 20 L12 15.5 L6 20 Z" fill="currentColor" />
+    </svg>
+  )
+}
+
+function SeccionRadar({ dbz, cargando, error, tiempo, ahora }: {
+  dbz: number | null
+  cargando: boolean
+  error: boolean
+  tiempo: string
+  ahora: number
+}) {
+  const nivel = dbz === null ? null : [...LEYENDA_RADAR].reverse().find((n) => dbz >= n.desde)
+  return (
+    <Seccion icono={<Droplets size={14} />} titulo="Precipitación" tipo="radar">
+      {cargando && (
+        <div className="punto__cargando" role="status" aria-label="Consultando radar"><span /><span /></div>
+      )}
+      {error && <p className="punto__error">No se pudo leer el radar en este punto.</p>}
+      {!cargando && !error && (
+        <div className="punto__principal">
+          <span className="punto__valor">
+            {dbz === null ? '—' : Math.round(dbz)}
+            {dbz !== null && <small> dBZ</small>}
+          </span>
+          <span className="punto__pill">
+            <i style={{ background: nivel?.color ?? '#c5d0dc' }} aria-hidden="true" />
+            {intensidadRadar(dbz)}
+          </span>
+        </div>
+      )}
+      <dl className="punto__datos">
+        <Dato etiqueta="Imagen" valor={horaDe(tiempo)} />
+        <Dato etiqueta="Antigüedad" valor={haceMinutos(tiempo, ahora)} />
+      </dl>
+      <p className="punto__fuente">Fuente: {RADAR_FUENTE}</p>
+    </Seccion>
+  )
+}
+
+function SeccionViento({ punto }: { punto: VientoPunto | null }) {
+  return (
+    <Seccion icono={<Wind size={14} />} titulo="Viento" tipo="viento">
+      {punto ? (
+        <>
+          <div className="punto__principal">
+            <span className="punto__valor" style={{ color: nivelViento(punto.velocidadKmh).color }}>
+              {Math.round(punto.velocidadKmh)}<small> km/h</small>
+            </span>
+            <span className="punto__pill">
+              <Brujula grados={punto.direccionGrados} />
+              Del {puntoCardinal(punto.direccionGrados)} · {Math.round(punto.direccionGrados)}°
+            </span>
+          </div>
+          <dl className="punto__datos">
+            {punto.rafagaKmh !== null && <Dato etiqueta="Ráfagas" valor={kmh(punto.rafagaKmh)} />}
+            <Dato etiqueta="Hora del dato" valor={horaDe(punto.hora)} />
+            <Dato etiqueta="Punto medido" valor={`${punto.lat.toFixed(2)}, ${punto.lon.toFixed(2)}`} />
+          </dl>
+          <p className="punto__fuente">Fuente: {VIENTO_FUENTE}</p>
+        </>
+      ) : (
+        <p className="punto__error">Sin datos de viento cerca de este punto.</p>
+      )}
+    </Seccion>
+  )
+}
+
+function Leyenda({ titulo, colores, etiquetas, extremos }: {
+  titulo: string
+  colores: string[]
+  etiquetas: string[]
+  extremos: string[]
+}) {
+  return (
+    <div className="mapa-panel mapa-leyenda">
+      <p className="mapa-leyenda__titulo">{titulo}</p>
+      <div className="mapa-leyenda__barra" style={{ background: `linear-gradient(90deg, ${colores.join(', ')})` }} aria-hidden="true" />
+      <ul className="sr-only">
+        {etiquetas.map((e) => <li key={e}>{e}</li>)}
+      </ul>
+      <p className="mapa-leyenda__extremos" aria-hidden="true">
+        {extremos.map((e) => <span key={e}>{e}</span>)}
+      </p>
+    </div>
+  )
+}
+
 export default function MapaClima() {
+  const reducido = useReducedMotion() ?? false
   const [mapa, setMapa] = useState<L.Map | null>(null)
   const [radar, setRadar] = useState(true)
   const [viento, setViento] = useState(false)
   const [opacidad, setOpacidad] = useState(0.7)
   const [animando, setAnimando] = useState(false)
   const [cuadro, setCuadro] = useState<number | null>(null)
-  const [vista, setVista] = useState<VistaMapa | null>(null)
-  const [consulta, setConsulta] = useState<ConsultaRadar | null>(null)
+  const [area, setArea] = useState<AreaVisible | null>(null)
+  const [consulta, setConsulta] = useState<ConsultaPunto | null>(null)
   const [ahora, setAhora] = useState(() => Date.now())
   const [refrescoRadar, setRefrescoRadar] = useState(0)
 
@@ -124,7 +315,7 @@ export default function MapaClima() {
   }, [])
 
   // ---- Radar ----
-  const enCobertura = vista ? radarCubre(vista.area) : true
+  const enCobertura = area ? radarCubre(area) : true
   const tiempos = useFetch(radar ? `radar:${refrescoRadar}` : null, getTiemposRadar)
   const listaTiempos = tiempos.estado.status === 'ready' ? tiempos.estado.data : []
   const indice = listaTiempos.length === 0 ? -1 : Math.min(cuadro ?? listaTiempos.length - 1, listaTiempos.length - 1)
@@ -140,109 +331,60 @@ export default function MapaClima() {
   }, [animando, listaTiempos.length])
 
   const valorRadar = useFetch(
-    consulta ? `valor:${consulta.lat},${consulta.lon},${consulta.tiempo}` : null,
-    (s) => getValorRadar(consulta!.lat, consulta!.lon, consulta!.tiempo, s),
+    consulta?.tiempo ? `valor:${consulta.lat},${consulta.lon},${consulta.tiempo}` : null,
+    (s) => getValorRadar(consulta!.lat, consulta!.lon, consulta!.tiempo!, s),
   )
 
   // ---- Viento ----
-  const claveViento = viento && vista
-    ? `viento:${vista.area.norte},${vista.area.sur},${vista.area.este},${vista.area.oeste}:${vista.maxPuntos}`
-    : null
-  const vientoDatos = useFetch(claveViento, (s) => getViento(vista!.area, vista!.maxPuntos, s))
+  const claveViento = viento && area ? `viento:${area.norte},${area.sur},${area.este},${area.oeste}` : null
+  const vientoDatos = useFetch(claveViento, (s) => getViento(area!, PUNTOS_VIENTO, s))
 
-  // Mientras se carga el área nueva se siguen mostrando las flechas anteriores.
+  // Mientras se carga el área nueva se sigue animando el viento anterior.
   const [ultimoViento, setUltimoViento] = useState<RespuestaViento | null>(null)
   if (vientoDatos.estado.status === 'ready' && vientoDatos.estado.data !== ultimoViento) {
     setUltimoViento(vientoDatos.estado.data)
   }
-  const mostrarViento = viento && vientoDatos.estado.status !== 'error'
-  const puntosViento = useMemo(
-    () => (mostrarViento && ultimoViento ? ultimoViento.puntos : []),
-    [mostrarViento, ultimoViento],
-  )
-  const iconos = useMemo(() => puntosViento.map(iconoViento), [puntosViento])
+  const vientoVisible = viento && vientoDatos.estado.status !== 'error' ? ultimoViento : null
+  const vientoPunto = consulta && vientoVisible ? puntoMasCercano(vientoVisible.puntos, consulta.lat, consulta.lon) : null
 
   const alClic = (latlng: L.LatLng) => {
-    if (!radar || !tiempoActual || !radarCubre({ norte: latlng.lat, sur: latlng.lat, este: latlng.lng, oeste: latlng.lng })) {
+    const lat = Number(latlng.lat.toFixed(4))
+    const lon = Number(latlng.lng.toFixed(4))
+    const radarAplica = radar && tiempoActual !== null && radarCubre({ norte: lat, sur: lat, este: lon, oeste: lon })
+    if (!radarAplica && !viento) {
       setConsulta(null)
       return
     }
-    setConsulta({ lat: Number(latlng.lat.toFixed(4)), lon: Number(latlng.lng.toFixed(4)), tiempo: tiempoActual })
+    setConsulta({ lat, lon, tiempo: radarAplica ? tiempoActual : null })
   }
 
+  // Evita renders (y que la tarjeta vuelva a desplazar el mapa) si el área no cambió.
+  const actualizarArea = useCallback((a: AreaVisible) => setArea((prev) => (mismaArea(prev, a) ? prev : a)), [])
+
   const sinCapas = !radar && !viento
-  const alternarAnimacion = () => {
-    if (animando) setAnimando(false)
-    else {
-      setConsulta(null)
-      setAnimando(true)
-    }
+  const elegirSinCapas = () => {
+    setRadar(false)
+    setViento(false)
+    setAnimando(false)
+    setConsulta(null)
   }
+  const alternarRadar = () => {
+    setRadar((v) => !v)
+    setAnimando(false)
+    setConsulta(null)
+  }
+  const alternarAnimacion = () => {
+    setConsulta(null)
+    setAnimando((v) => !v)
+  }
+
+  const verLinea = radar && enCobertura && tiempoActual !== null
+  // La tarjeta nunca más alta que el mapa: si no, Leaflet no logra encajarla al desplazar.
+  const altoTarjeta = mapa ? Math.max(160, mapa.getSize().y - 150) : undefined
+  const anchoTarjeta = mapa ? Math.min(260, mapa.getSize().x - 40) : 260
 
   return (
     <div className="mapa">
-      <div className="mapa__toolbar" role="toolbar" aria-label="Capas del mapa">
-        <div className="mapa__capas" role="group" aria-label="Capas">
-          <button
-            type="button"
-            className="mapa__capa"
-            aria-pressed={sinCapas}
-            onClick={() => {
-              setRadar(false)
-              setViento(false)
-              setAnimando(false)
-              setConsulta(null)
-            }}
-          >
-            <Layers size={18} aria-hidden="true" /> Sin capas
-          </button>
-          <button type="button" className="mapa__capa" aria-pressed={radar} onClick={() => {
-            setRadar((v) => !v)
-            setAnimando(false)
-            setConsulta(null)
-          }}>
-            <CloudRain size={18} aria-hidden="true" /> Radar
-          </button>
-          <button type="button" className="mapa__capa" aria-pressed={viento} onClick={() => setViento((v) => !v)}>
-            <Wind size={18} aria-hidden="true" /> Viento
-          </button>
-        </div>
-
-        {radar && (
-          <div className="mapa__radar-ctrl">
-            <button
-              type="button"
-              className="mapa__capa mapa__capa--icono"
-              onClick={alternarAnimacion}
-              disabled={listaTiempos.length < 2}
-              aria-label={animando ? 'Pausar animación del radar' : 'Reproducir últimas imágenes del radar'}
-              title={animando ? 'Pausar' : 'Animar'}
-            >
-              {animando ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            </button>
-            <label className="mapa__opacidad">
-              <span>Opacidad</span>
-              <input
-                type="range"
-                min={0.2}
-                max={1}
-                step={0.1}
-                value={opacidad}
-                onChange={(e) => setOpacidad(Number(e.target.value))}
-                aria-valuetext={`${Math.round(opacidad * 100)} %`}
-              />
-            </label>
-            {tiempoActual && (
-              <span className={`mapa__hora${radarViejo ? ' mapa__hora--vieja' : ''}`} aria-live="polite">
-                <Clock size={16} aria-hidden="true" />
-                Radar {horaDe(tiempoActual)} · {haceMinutos(tiempoActual, ahora)}
-                {animando && ` (${indice + 1}/${listaTiempos.length})`}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
       <div className="mapa__canvas">
         <MapContainer
           ref={setMapa}
@@ -253,10 +395,12 @@ export default function MapaClima() {
           maxBounds={LIMITES_MUNDO}
           maxBoundsViscosity={1}
           worldCopyJump={false}
+          zoomControl={false}
           className="mapa__leaflet"
         >
-          <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} />
-          <EventosMapa onVista={setVista} onClick={alClic} />
+          <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} className="mapa__base" />
+          <ZoomControl position="topright" zoomInTitle="Acercar" zoomOutTitle="Alejar" />
+          <EventosMapa onArea={actualizarArea} onClick={alClic} />
 
           {radar && enCobertura && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
@@ -274,121 +418,184 @@ export default function MapaClima() {
           })}
 
           {viento && <Atribucion texto={VIENTO_ATRIBUCION} />}
-          {puntosViento.map((p, i) => (
-            <Marker
-              key={`${p.lat},${p.lon}`}
-              position={[p.lat, p.lon]}
-              icon={iconos[i]}
-              title={`Viento ${kmh(p.velocidadKmh)} del ${puntoCardinal(p.direccionGrados)}`}
-              alt={`Viento ${kmh(p.velocidadKmh)} del ${puntoCardinal(p.direccionGrados)}`}
-            >
-              <Popup>
-                <div className="mapa__popup">
-                  <p className="mapa__popup-valor">{kmh(p.velocidadKmh)}</p>
-                  <p>Desde el {puntoCardinal(p.direccionGrados)} ({Math.round(p.direccionGrados)}°)</p>
-                  {p.rafagaKmh !== null && <p>Ráfagas: {kmh(p.rafagaKmh)}</p>}
-                  <p>Hora del dato: {horaDe(p.hora)}</p>
-                  <p className="mapa__popup-fuente">Fuente: {VIENTO_FUENTE} · {p.lat.toFixed(2)}, {p.lon.toFixed(2)}</p>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+          {vientoVisible && <CapaParticulas datos={vientoVisible} estatico={reducido} />}
 
           {consulta && (
-            <Popup position={[consulta.lat, consulta.lon]} eventHandlers={{ remove: () => setConsulta(null) }}>
-              <div className="mapa__popup">
-                {valorRadar.estado.status === 'loading' && <p>Consultando radar…</p>}
-                {valorRadar.estado.status === 'error' && <p>No se pudo leer el radar en este punto.</p>}
-                {valorRadar.estado.status === 'ready' && (
-                  <>
-                    <p className="mapa__popup-valor">{intensidadRadar(valorRadar.estado.data)}</p>
-                    <p>{valorRadar.estado.data === null ? 'Sin eco de radar' : `${Math.round(valorRadar.estado.data)} dBZ`}</p>
-                  </>
+            <Popup
+              position={[consulta.lat, consulta.lon]}
+              className="punto"
+              minWidth={anchoTarjeta}
+              maxWidth={Math.max(anchoTarjeta, 300)}
+              maxHeight={altoTarjeta}
+              autoPanPaddingTopLeft={PADDING_TARJETA_ARRIBA}
+              autoPanPaddingBottomRight={PADDING_TARJETA_ABAJO}
+              eventHandlers={{ remove: () => setConsulta(null) }}
+            >
+              <div className="punto__cuerpo">
+                <p className="punto__lugar">
+                  <MapPin size={14} aria-hidden="true" /> {coordenadas(consulta.lat, consulta.lon)}
+                </p>
+                {consulta.tiempo && (
+                  <SeccionRadar
+                    dbz={valorRadar.estado.status === 'ready' ? valorRadar.estado.data : null}
+                    cargando={valorRadar.estado.status === 'loading'}
+                    error={valorRadar.estado.status === 'error'}
+                    tiempo={consulta.tiempo}
+                    ahora={ahora}
+                  />
                 )}
-                <p>Imagen: {horaDe(consulta.tiempo)}</p>
-                <p className="mapa__popup-fuente">Fuente: {RADAR_FUENTE}</p>
+                {viento && <SeccionViento punto={vientoPunto} />}
               </div>
             </Popup>
           )}
         </MapContainer>
 
-        <div className="mapa__avisos" aria-live="polite">
-          {radar && tiempos.estado.status === 'loading' && (
-            <p className="mapa__aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando radar…</p>
-          )}
-          {radar && tiempos.estado.status === 'error' && (
-            <div className="mapa__aviso mapa__aviso--error" role="alert">
-              <CircleAlert size={16} aria-hidden="true" />
-              <span>Radar no disponible: {tiempos.estado.message}</span>
-              <button type="button" className="mapa__reintentar" onClick={tiempos.reintentar}>
-                <RefreshCw size={16} aria-hidden="true" /> Reintentar
+        {/* Arriba a la izquierda: capas y avisos */}
+        <div className="mapa__arriba">
+          <div className="mapa-panel mapa-capas" role="toolbar" aria-label="Capas del mapa">
+            <p className="mapa-panel__titulo"><Layers size={14} aria-hidden="true" /> Capas</p>
+            <div className="mapa-seg" role="group" aria-label="Capas visibles">
+              <button type="button" className="mapa-seg__btn" aria-pressed={sinCapas} onClick={elegirSinCapas}>
+                <EyeOff size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Ninguna</span>
+              </button>
+              <button type="button" className="mapa-seg__btn" aria-pressed={radar} onClick={alternarRadar}>
+                <CloudRain size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Radar</span>
+              </button>
+              <button type="button" className="mapa-seg__btn" aria-pressed={viento} onClick={() => setViento((v) => !v)}>
+                <Wind size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Viento</span>
               </button>
             </div>
-          )}
-          {radar && radarViejo && ultimoTiempo && (
-            <p className="mapa__aviso mapa__aviso--alerta" role="status">
-              <Clock size={16} aria-hidden="true" />
-              La imagen más reciente del radar es de {horaDe(ultimoTiempo)} (más de 15 min).
-            </p>
-          )}
-          {viento && vientoDatos.estado.status === 'loading' && (
-            <p className="mapa__aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando viento…</p>
-          )}
-          {viento && vientoDatos.estado.status === 'error' && (
-            <div className="mapa__aviso mapa__aviso--error" role="alert">
-              <CircleAlert size={16} aria-hidden="true" />
-              <span title={vientoDatos.estado.message}>No se pudo cargar el viento de {VIENTO_FUENTE}. Intenta de nuevo en unos minutos.</span>
-              <button type="button" className="mapa__reintentar" onClick={vientoDatos.reintentar}>
-                <RefreshCw size={16} aria-hidden="true" /> Reintentar
-              </button>
-            </div>
-          )}
-          {viento && vientoDatos.estado.status === 'ready' && vientoDatos.estado.data.puntos.length === 0 && (
-            <p className="mapa__aviso" role="status">Sin datos de viento para esta zona.</p>
-          )}
+            {radar && enCobertura && (
+              <label className="mapa-opacidad">
+                <span>Opacidad</span>
+                <input
+                  type="range"
+                  className="mapa-rango"
+                  min={0.2}
+                  max={1}
+                  step={0.05}
+                  value={opacidad}
+                  onChange={(e) => setOpacidad(Number(e.target.value))}
+                  aria-label="Opacidad del radar"
+                  aria-valuetext={`${Math.round(opacidad * 100)} %`}
+                  style={progreso(((opacidad - 0.2) / 0.8) * 100)}
+                />
+                <output>{Math.round(opacidad * 100)}%</output>
+              </label>
+            )}
+          </div>
+
+          <div className="mapa__avisos" aria-live="polite">
+            {radar && tiempos.estado.status === 'loading' && (
+              <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando radar…</p>
+            )}
+            {radar && tiempos.estado.status === 'error' && (
+              <div className="mapa-aviso mapa-aviso--error" role="alert">
+                <CircleAlert size={16} aria-hidden="true" />
+                <span title={tiempos.estado.message}>No se pudo cargar el radar de NOAA.</span>
+                <button type="button" className="mapa-aviso__btn" onClick={tiempos.reintentar}>
+                  <RefreshCw size={14} aria-hidden="true" /> Reintentar
+                </button>
+              </div>
+            )}
+            {viento && vientoDatos.estado.status === 'loading' && (
+              <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando viento…</p>
+            )}
+            {viento && vientoDatos.estado.status === 'error' && (
+              <div className="mapa-aviso mapa-aviso--error" role="alert">
+                <CircleAlert size={16} aria-hidden="true" />
+                <span title={vientoDatos.estado.message}>No se pudo cargar el viento de {VIENTO_FUENTE}.</span>
+                <button type="button" className="mapa-aviso__btn" onClick={vientoDatos.reintentar}>
+                  <RefreshCw size={14} aria-hidden="true" /> Reintentar
+                </button>
+              </div>
+            )}
+            {viento && vientoDatos.estado.status === 'ready' && vientoDatos.estado.data.puntos.length === 0 && (
+              <p className="mapa-aviso" role="status">Sin datos de viento para esta zona.</p>
+            )}
+          </div>
         </div>
 
         {radar && !enCobertura && (
-          <div className="mapa__cobertura" role="status">
-            <CloudRain size={28} aria-hidden="true" />
+          <div className="mapa-panel mapa__cobertura" role="status">
+            <span className="mapa__cobertura-icono" aria-hidden="true"><CloudRain size={26} /></span>
             <p className="mapa__title">Sin cobertura de radar aquí</p>
             <p className="muted">El radar de NOAA solo cubre EE. UU. continental.</p>
-            <button
-              type="button"
-              className="btn btn--soft"
-              onClick={() => mapa?.flyTo(CENTRO, ZOOM_INICIAL)}
-            >
+            <button type="button" className="btn btn--soft" onClick={() => mapa?.flyTo(CENTRO, ZOOM_INICIAL)}>
               Ir a EE. UU.
             </button>
           </div>
         )}
 
-        {((radar && enCobertura) || viento) && (
-          <div className="mapa__leyendas">
-            {radar && enCobertura && (
-              <div className="mapa__leyenda" aria-label="Leyenda del radar">
-                <p className="mapa__leyenda-titulo">Precipitación</p>
-                <ul>
-                  {LEYENDA_RADAR.map((n) => (
-                    <li key={n.desde}><span style={{ background: n.color }} aria-hidden="true" />{n.etiqueta}</li>
-                  ))}
-                </ul>
-                <p className="mapa__leyenda-rango" aria-hidden="true"><span>Llovizna</span><span>Tormenta</span></p>
+        {/* Abajo: leyendas y línea de tiempo del radar */}
+        <div className="mapa__abajo">
+          {((radar && enCobertura) || viento) && (
+            <div className="mapa__leyendas">
+              {radar && enCobertura && (
+                <Leyenda
+                  titulo="Precipitación"
+                  colores={LEYENDA_RADAR.map((n) => n.color)}
+                  etiquetas={LEYENDA_RADAR.map((n) => n.etiqueta)}
+                  extremos={['Llovizna', 'Moderada', 'Tormenta']}
+                />
+              )}
+              {viento && (
+                <Leyenda
+                  titulo="Viento · km/h"
+                  colores={LEYENDA_VIENTO.map((n) => n.color)}
+                  etiquetas={LEYENDA_VIENTO.map((n) => `${n.etiqueta} km/h`)}
+                  extremos={['0', '20', '40', '60+']}
+                />
+              )}
+            </div>
+          )}
+
+          {verLinea && (
+            <div className="mapa-panel mapa-linea">
+              <button
+                type="button"
+                className="mapa-linea__play"
+                onClick={alternarAnimacion}
+                disabled={listaTiempos.length < 2}
+                aria-label={animando ? 'Pausar animación del radar' : 'Reproducir últimas imágenes del radar'}
+                data-tip={animando ? 'Pausar' : 'Animar últimos 30 min'}
+              >
+                {animando ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+              </button>
+              <div className="mapa-linea__pista">
+                <div className="mapa-linea__info" aria-live="polite">
+                  <Clock size={14} aria-hidden="true" />
+                  <strong>{horaDe(tiempoActual)}</strong>
+                  <span>{haceMinutos(tiempoActual, ahora)}</span>
+                  {radarViejo && <span className="mapa-linea__badge">Desactualizada</span>}
+                  {!radarViejo && indice === listaTiempos.length - 1 && (
+                    <span className="mapa-linea__badge mapa-linea__badge--ok">En vivo</span>
+                  )}
+                </div>
+                <input
+                  type="range"
+                  className="mapa-rango"
+                  min={0}
+                  max={Math.max(listaTiempos.length - 1, 0)}
+                  step={1}
+                  value={indice}
+                  onChange={(e) => {
+                    setAnimando(false)
+                    setConsulta(null)
+                    setCuadro(Number(e.target.value))
+                  }}
+                  aria-label="Imagen del radar"
+                  aria-valuetext={horaDe(tiempoActual)}
+                  style={progreso(listaTiempos.length > 1 ? (indice / (listaTiempos.length - 1)) * 100 : 100)}
+                />
+                <div className="mapa-linea__extremos" aria-hidden="true">
+                  <span>{horaDe(listaTiempos[0])}</span>
+                  <span>{horaDe(listaTiempos[listaTiempos.length - 1])}</span>
+                </div>
               </div>
-            )}
-            {viento && (
-              <div className="mapa__leyenda" aria-label="Leyenda del viento">
-                <p className="mapa__leyenda-titulo">Viento (km/h)</p>
-                <ul>
-                  {LEYENDA_VIENTO.map((n) => (
-                    <li key={n.desde}><span style={{ background: n.color }} aria-hidden="true" />{n.etiqueta}</li>
-                  ))}
-                </ul>
-                <p className="mapa__leyenda-rango" aria-hidden="true"><span>0</span><span>60+</span></p>
-              </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
