@@ -1,5 +1,6 @@
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Infrastructure.Persistence;
+using AtmosAlert.Infrastructure.Security;
 using AtmosAlert.Infrastructure.Weather;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -15,6 +16,16 @@ public static class DependencyInjection
         services.AddDbContext<AtmosAlertDbContext>(o =>
             o.UseNpgsql(config.GetConnectionString("Default")));
         services.AddScoped<ILugarFavoritoRepository, LugarFavoritoRepository>();
+        services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+
+        // Seguridad: la clave JWT solo viene de configuración (Jwt__Key). Si falta, la API no arranca.
+        services.AddOptions<JwtOptions>()
+            .Bind(config.GetSection(JwtOptions.Seccion))
+            .Validate(o => o.Key.Length >= 32, "Jwt:Key es obligatoria y debe tener al menos 32 caracteres (variable de entorno Jwt__Key).")
+            .Validate(o => o.ExpiraMinutos > 0, "Jwt:ExpiraMinutos debe ser mayor que 0.")
+            .ValidateOnStart();
+        services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddScoped<ITokenService, JwtTokenService>();
 
         services.AddMemoryCache();
 

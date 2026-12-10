@@ -5,10 +5,18 @@
     <ProjectReference Include="..\AtmosAlert.Infrastructure\AtmosAlert.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>a7c1d4f2-3b5e-4c8a-9d21-6f0e8b7a1c34</UserSecretsId>
   </PropertyGroup>
 
 </Project>

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { LogIn, UserPlus, UserRound, X } from 'lucide-react'
+import { LayoutDashboard, LogIn, LogOut, UserPlus, UserRound, X } from 'lucide-react'
 import { navegar } from '../../lib/router'
+import { useAuth } from '../../hooks/useAuth'
 
 interface Props {
   abierto: boolean
@@ -10,6 +11,7 @@ interface Props {
 
 export function AccountDrawer({ abierto, onClose }: Props) {
   const reducido = useReducedMotion()
+  const { usuario, cerrarSesion } = useAuth()
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -83,17 +85,46 @@ export function AccountDrawer({ abierto, onClose }: Props) {
 
             <div className="drawer__user">
               <span className="drawer__avatar" aria-hidden="true"><UserRound size={32} /></span>
-              <p className="drawer__hello">Hola, visitante</p>
-              <p className="muted">Inicia sesión para guardar tus lugares y actividades.</p>
+              {usuario ? (
+                <>
+                  <p className="drawer__hello">Hola</p>
+                  <p className="muted drawer__email">{usuario.email}</p>
+                </>
+              ) : (
+                <>
+                  <p className="drawer__hello">Hola, visitante</p>
+                  <p className="muted">Inicia sesión para guardar tus lugares y actividades.</p>
+                </>
+              )}
             </div>
 
             <div className="drawer__actions">
-              <a href="/login" className="btn btn--primary btn--block" onClick={(e) => ir(e, '/login')}>
-                <LogIn size={18} aria-hidden="true" /> Iniciar sesión
-              </a>
-              <a href="/registro" className="btn btn--soft btn--block" onClick={(e) => ir(e, '/registro')}>
-                <UserPlus size={18} aria-hidden="true" /> Registrarse
-              </a>
+              {usuario ? (
+                <>
+                  <a href="/app" className="btn btn--primary btn--block" onClick={(e) => ir(e, '/app')}>
+                    <LayoutDashboard size={18} aria-hidden="true" /> Ir a mi panel
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn--soft btn--block"
+                    onClick={() => {
+                      cerrarSesion()
+                      onClose()
+                    }}
+                  >
+                    <LogOut size={18} aria-hidden="true" /> Cerrar sesión
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a href="/login" className="btn btn--primary btn--block" onClick={(e) => ir(e, '/login')}>
+                    <LogIn size={18} aria-hidden="true" /> Iniciar sesión
+                  </a>
+                  <a href="/registro" className="btn btn--soft btn--block" onClick={(e) => ir(e, '/registro')}>
+                    <UserPlus size={18} aria-hidden="true" /> Registrarse
+                  </a>
+                </>
+              )}
             </div>
           </motion.aside>
         </>
