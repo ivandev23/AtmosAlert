@@ -62,7 +62,7 @@ public static class DependencyInjection
         services.AddHttpClient<GdacsCycloneProvider>(c =>
         {
             c.BaseAddress = new Uri("https://www.gdacs.org/");
-            c.Timeout = TimeSpan.FromSeconds(20);
+            c.Timeout = TimeSpan.FromSeconds(25);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
         })
         .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler

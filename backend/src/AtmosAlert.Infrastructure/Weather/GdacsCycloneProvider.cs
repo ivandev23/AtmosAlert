@@ -26,7 +26,12 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         NivelAlertaCiclon Alerta,
         string? Detalle,
         string? Geometria,
-        string? Reporte);
+        string? Reporte,
+        DateTimeOffset? FechaCorte = null);
+
+    private sealed record GeoCiclon(
+        IReadOnlyList<GeoPoint> Cono,
+        IReadOnlyList<PuntoTrayectoria> Trayectoria);
 
     public async Task<IReadOnlyList<CiclonTropical>> GetRecientesAsync(DateTimeOffset ahora, CancellationToken ct)
     {
@@ -59,13 +64,14 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
                 var episode = ElementoLocal(it, "episodeid");
                 var nombre = ElementoLocal(it, "eventname") ?? "Ciclón";
                 var alerta = Alerta(ElementoLocal(it, "alertlevel"));
+                var fechaCorte = FechaGdacs(ElementoLocal(it, "todate"));
                 var reporte = NormalizarUrlHttps(ElementoLocal(it, "link"));
                 var eventRss = BuscarUrlRecurso(it, "event_rss")
                     ?? (id.Length > 0 ? $"datareport/resources/TC/{id}/rss_{id}.xml" : null);
                 var geoStatic = id.Length > 0 && !string.IsNullOrWhiteSpace(episode)
                     ? $"contentdata/resources/TC/{id}/geojson_{id}_{episode}.geojson"
                     : null;
-                return new EventoCiclon(id, nombre, "GDACS", alerta, eventRss, geoStatic, reporte);
+                return new EventoCiclon(id, nombre, "GDACS", alerta, eventRss, geoStatic, reporte, fechaCorte);
             })
             .Where(e => e.Id.Length > 0)
             .ToList();
@@ -75,11 +81,36 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         return await CargarDetallesAsync(eventos, async (e, token) =>
         {
             var (agencia, urlTimeline, urlGeo) = await LeerRecursosEventoAsync(e.Detalle!, e.Agencia, e.Geometria, token);
-            if (urlTimeline is null) return null;
-            var trayectoria = await TrayectoriaXmlAsync(urlTimeline, token);
+            var geoTarea = LeerGeoSeguroAsync(urlGeo, e.Id, e.FechaCorte, token);
+            List<PuntoTrayectoria>? trayectoria = null;
+            Exception? falloTimeline = null;
+
+            if (urlTimeline is not null)
+            {
+                try
+                {
+                    trayectoria = await TrayectoriaXmlConReintentoAsync(urlTimeline, token);
+                }
+                catch (Exception ex) when (EsFalloTransitorio(ex, token))
+                {
+                    falloTimeline = ex;
+                    log.LogWarning(ex, "Falló el timeline XML de GDACS para el ciclón {Id}; usando respaldo GeoJSON", e.Id);
+                }
+            }
+
+            var geo = await geoTarea;
+            if ((trayectoria is null || trayectoria.Count == 0) && geo?.Trayectoria.Count > 0)
+                trayectoria = [.. geo.Trayectoria];
+
+            if (trayectoria is null)
+            {
+                if (falloTimeline is not null)
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(falloTimeline).Throw();
+                return null;
+            }
             if (trayectoria.Count == 0) return null;
-            var cono = await LeerConoSeguroAsync(urlGeo, e.Id, token);
-            return new CiclonTropical(e.Id, Nombre(e.Nombre), agencia, e.Alerta, trayectoria, cono, e.Reporte);
+
+            return new CiclonTropical(e.Id, Nombre(e.Nombre), agencia, e.Alerta, trayectoria, geo?.Cono ?? [], e.Reporte);
         }, ct);
     }
 
@@ -140,15 +171,15 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         }));
 
         var lista = resultados.OfType<CiclonTropical>().ToList();
-        if (lista.Count == 0 && fallos > 0)
-            throw new HttpRequestException("GDACS reportó ciclones activos, pero no respondió el detalle de trayectoria.");
+        if (fallos > 0)
+            throw new HttpRequestException($"GDACS reportó {eventos.Count} ciclones activos, pero falló la descarga de {fallos}.");
         return lista;
     }
 
     private async Task<(string Agencia, string? Timeline, string? GeoJson)> LeerRecursosEventoAsync(
         string urlEventoRss, string agenciaDefecto, string? geoDefecto, CancellationToken ct)
     {
-        using var resp = await http.GetAsync(urlEventoRss, ct);
+        using var resp = await GetConReintentoAsync(urlEventoRss, ct);
         resp.EnsureSuccessStatusCode();
         await using var stream = await resp.Content.ReadAsStreamAsync(ct);
         var doc = await XDocument.LoadAsync(stream, LoadOptions.None, ct);
@@ -157,6 +188,19 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         var urlGeo = BuscarUrlRecurso(doc.Root!, "jsonEvent") ?? geoDefecto;
         var agencia = ExtraerAgenciaDeUrl(urlTimeline) ?? agenciaDefecto;
         return (agencia, urlTimeline, urlGeo);
+    }
+
+    private async Task<List<PuntoTrayectoria>> TrayectoriaXmlConReintentoAsync(string urlTimeline, CancellationToken ct)
+    {
+        try
+        {
+            return await TrayectoriaXmlAsync(urlTimeline, ct);
+        }
+        catch (Exception ex) when (EsFalloTransitorio(ex, ct))
+        {
+            await Task.Delay(120, ct);
+            return await TrayectoriaXmlAsync(urlTimeline, ct);
+        }
     }
 
     private async Task<List<PuntoTrayectoria>> TrayectoriaXmlAsync(string urlTimeline, CancellationToken ct)
@@ -169,14 +213,16 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         var puntos = new List<PuntoTrayectoria>();
         foreach (var it in doc.Descendants("item"))
         {
+            var vientoMs = NumeroTexto(ElementoLocal(it, "wind_speed"));
+            var rafagasMs = NumeroTexto(ElementoLocal(it, "wind_gusts"));
             var punto = CrearPunto(
-                ElementoLocal(it, "advisory_datetime"),
+                FechaAviso(ElementoLocal(it, "advisory_datetime")),
                 NumeroTexto(ElementoLocal(it, "latitude")),
                 NumeroTexto(ElementoLocal(it, "longitude")),
-                NumeroTexto(ElementoLocal(it, "wind_speed")),
-                NumeroTexto(ElementoLocal(it, "wind_gusts")),
+                vientoMs * 3.6,
+                rafagasMs * 3.6,
                 NumeroTexto(ElementoLocal(it, "pressure")),
-                ElementoLocal(it, "actual"));
+                pronostico: !string.Equals(ElementoLocal(it, "actual"), "true", StringComparison.OrdinalIgnoreCase));
             if (punto is not null) puntos.Add(punto);
         }
         return NormalizarTrayectoria(puntos);
@@ -195,46 +241,112 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         var puntos = new List<PuntoTrayectoria>();
         foreach (var it in linea.RootElement.GetProperty("channel").GetProperty("item").EnumerateArray())
         {
+            var vientoMs = Numero(it, "wind_speed");
+            var rafagasMs = Numero(it, "wind_gusts");
             var punto = CrearPunto(
-                Texto(it, "advisory_datetime"),
+                FechaAviso(Texto(it, "advisory_datetime")),
                 Numero(it, "latitude"),
                 Numero(it, "longitude"),
-                Numero(it, "wind_speed"),
-                Numero(it, "wind_gusts"),
+                vientoMs * 3.6,
+                rafagasMs * 3.6,
                 Numero(it, "pressure"),
-                Texto(it, "actual"));
+                pronostico: !string.Equals(Texto(it, "actual"), "true", StringComparison.OrdinalIgnoreCase));
             if (punto is not null) puntos.Add(punto);
         }
         return NormalizarTrayectoria(puntos);
     }
 
-    private async Task<IReadOnlyList<GeoPoint>> LeerConoSeguroAsync(string? urlGeometria, string id, CancellationToken ct)
+    private async Task<GeoCiclon?> LeerGeoSeguroAsync(
+        string? urlGeometria, string id, DateTimeOffset? fechaCorte, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(urlGeometria)) return [];
+        if (string.IsNullOrWhiteSpace(urlGeometria)) return null;
         try
         {
-            return await ConoAsync(urlGeometria, ct);
+            using var geo = await GetJsonAsync(urlGeometria, ct);
+            return ExtraerGeoCiclon(geo.RootElement, fechaCorte);
         }
         catch (Exception ex) when (EsFalloTransitorio(ex, ct))
         {
-            log.LogWarning(ex, "No se pudo leer el cono del ciclón {Id} de GDACS; se muestra solo la trayectoria", id);
-            return [];
+            log.LogWarning(ex, "No se pudo leer el GeoJSON del ciclón {Id} de GDACS", id);
+            return null;
         }
     }
 
-    private async Task<List<GeoPoint>> ConoAsync(string urlGeometria, CancellationToken ct)
+    private async Task<IReadOnlyList<GeoPoint>> LeerConoSeguroAsync(string? urlGeometria, string id, CancellationToken ct)
     {
-        using var geo = await GetJsonAsync(urlGeometria, ct);
-        foreach (var f in geo.RootElement.GetProperty("features").EnumerateArray())
+        var geo = await LeerGeoSeguroAsync(urlGeometria, id, fechaCorte: null, ct);
+        return geo?.Cono ?? [];
+    }
+
+    private static GeoCiclon ExtraerGeoCiclon(JsonElement root, DateTimeOffset? fechaCorteFallback)
+    {
+        List<GeoPoint> cono = [];
+        var puntos = new List<PuntoTrayectoria>();
+        var corte = fechaCorteFallback;
+
+        foreach (var f in root.GetProperty("features").EnumerateArray())
         {
-            if (Texto(f.GetProperty("properties"), "Class") != "Poly_Cones") continue;
-            var g = f.GetProperty("geometry");
-            if (Texto(g, "type") != "Polygon") continue;
-            return g.GetProperty("coordinates")[0].EnumerateArray()
-                .Select(c => new GeoPoint(c[1].GetDouble(), c[0].GetDouble()))
-                .ToList();
+            var props = f.GetProperty("properties");
+            var clase = Texto(props, "Class");
+
+            if (clase == "Poly_Cones")
+            {
+                var g = f.GetProperty("geometry");
+                if (Texto(g, "type") == "Polygon")
+                {
+                    cono = g.GetProperty("coordinates")[0].EnumerateArray()
+                        .Select(c => new GeoPoint(c[1].GetDouble(), c[0].GetDouble()))
+                        .ToList();
+                }
+                continue;
+            }
+
+            if (clase == "Point_Centroid")
+            {
+                corte ??= FechaGdacs(Texto(props, "todate"));
+                continue;
+            }
+
+            if (clase is null || !clase.StartsWith("Point_", StringComparison.Ordinal))
+                continue;
+
+            var punto = CrearPunto(
+                FechaTrackGeoJson(Texto(props, "trackdate")),
+                Numero(props, "latitude"),
+                Numero(props, "longitude"),
+                Numero(props, "windspeed"),
+                Numero(props, "windgusts"),
+                Numero(props, "pressure"),
+                pronostico: false);
+            if (punto is not null) puntos.Add(punto);
         }
-        return [];
+
+        if (corte is null) return new GeoCiclon(cono, []);
+
+        var trayectoria = NormalizarTrayectoria(puntos
+            .Select(p => p with { Pronostico = p.Fecha > corte.Value })
+            .ToList());
+        return new GeoCiclon(cono, trayectoria);
+    }
+
+    private async Task<HttpResponseMessage> GetConReintentoAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            var resp = await http.GetAsync(url, ct);
+            if ((int)resp.StatusCode >= 500)
+            {
+                resp.Dispose();
+                await Task.Delay(120, ct);
+                return await http.GetAsync(url, ct);
+            }
+            return resp;
+        }
+        catch (Exception ex) when (EsFalloTransitorio(ex, ct))
+        {
+            await Task.Delay(120, ct);
+            return await http.GetAsync(url, ct);
+        }
     }
 
     private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
@@ -245,18 +357,16 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
     }
 
     private static PuntoTrayectoria? CrearPunto(
-        string? fechaTexto, double? lat, double? lon, double? viento, double? rafagas, double? presion, string? actual)
+        DateTimeOffset? fecha, double? lat, double? lon, double? vientoKmh, double? rafagasKmh, double? presion, bool pronostico)
     {
-        var fecha = FechaAviso(fechaTexto);
-        if (fecha is null || lat is null || lon is null || viento is null) return null;
+        if (fecha is null || lat is null || lon is null || vientoKmh is null) return null;
         return new PuntoTrayectoria(
             new GeoPoint(lat.Value, lon.Value),
             fecha.Value,
-            // GDACS da el viento en m/s.
-            Math.Round(viento.Value * 3.6, 1),
-            rafagas is { } r and > 0 ? Math.Round(r * 3.6, 1) : null,
+            Math.Round(vientoKmh.Value, 1),
+            rafagasKmh is { } r and > 0 ? Math.Round(r, 1) : null,
             presion is > 0 ? presion : null,
-            Pronostico: !string.Equals(actual, "true", StringComparison.OrdinalIgnoreCase));
+            pronostico);
     }
 
     private static List<PuntoTrayectoria> NormalizarTrayectoria(List<PuntoTrayectoria> puntos) =>
@@ -323,6 +433,11 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
     /// <summary>"25 Oct 2026 18:00" (UTC).</summary>
     internal static DateTimeOffset? FechaAviso(string? s) =>
         DateTimeOffset.TryParseExact(s, ["d MMM yyyy HH:mm", "dd MMM yyyy HH:mm"], CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out var f) ? f : null;
+
+    /// <summary>"09/12/2026 06:00:00" (dd/MM/yyyy UTC) en el GeoJSON estático de GDACS.</summary>
+    internal static DateTimeOffset? FechaTrackGeoJson(string? s) =>
+        DateTimeOffset.TryParseExact(s, ["dd/MM/yyyy HH:mm:ss", "d/M/yyyy HH:mm:ss"], CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal, out var f) ? f : null;
 
     /// <summary>"2026-10-25T18:00:00" o formato RFC1123 (UTC).</summary>

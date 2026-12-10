@@ -1498,7 +1498,83 @@ button { cursor: pointer; }
   pointer-events: none;
 }
 
-.mapa-capas { padding: 8px; }
+.mapa__arriba:has(.tip__burbuja),
+.mapa-controles:has(.tip__burbuja),
+.mapa__abajo:has(.tip__burbuja) { z-index: 1020; }
+
+.mapa-panel:has(.tip__burbuja) { z-index: 10; }
+
+.mapa-capas {
+  position: relative;
+  z-index: 3;
+  padding: 8px;
+  max-width: 100%;
+  transition: padding 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mapa-capas--colapsada { padding: 4px; }
+.mapa-capas__fila { display: flex; flex-wrap: nowrap; align-items: center; max-width: 100%; }
+.mapa-capas__cuerpo { flex: 0 1 auto; min-width: 0; max-width: 100%; padding-right: 6px; }
+.mapa-zonas__cuerpo { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.mapa-opacidad__cuerpo { width: 100%; }
+.mapa-capas__fila > .tip,
+.mapa-zonas > .tip { max-width: 100%; min-width: 0; flex-shrink: 0; }
+.mapa-capas--colapsada .mapa-capas__fila > .tip,
+.mapa-zonas--colapsada > .tip { flex-shrink: 1; }
+
+.mapa-plegar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+}
+.mapa-plegar__btn:hover { background: var(--brand-soft); color: var(--brand); }
+.mapa-capas--colapsada .mapa-plegar__btn,
+.mapa-zonas--colapsada .mapa-plegar__btn { color: var(--text); }
+.mapa-capas--colapsada .mapa-plegar__btn:hover,
+.mapa-zonas--colapsada .mapa-plegar__btn:hover { color: var(--brand); }
+.mapa-plegar__etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.mapa-plegar__titulo { font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.mapa-plegar__resumen {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mapa-plegar__flecha-caja {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.mapa-plegar__flecha {
+  flex-shrink: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mapa-plegar__flecha--abierta { transform: rotate(180deg); }
 
 .mapa-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgb(20 33 61 / 6%); }
 
@@ -1506,10 +1582,10 @@ button { cursor: pointer; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 0;
   border-radius: 11px;
   background: transparent;
@@ -1527,6 +1603,7 @@ button { cursor: pointer; }
 .mapa-seg__btn[aria-pressed='true'] { background: #fff; color: var(--brand); box-shadow: 0 2px 8px rgb(20 33 61 / 12%); }
 
 .mapa-seg__btn:focus-visible,
+.mapa-plegar__btn:focus-visible,
 .mapa-controles__btn:focus-visible,
 .mapa-linea__play:focus-visible,
 .mapa-linea__info-btn:focus-visible,
@@ -1548,10 +1625,20 @@ button { cursor: pointer; }
 .mapa-opacidad output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
 
 .mapa-zonas {
+  position: relative;
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
   padding: 4px;
+  max-width: 100%;
+}
+
+.mapa-zonas__lista {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding-right: 4px;
+  min-width: 0;
 }
 
 .mapa-zonas__btn {
@@ -1649,7 +1736,7 @@ button { cursor: pointer; }
 .mapa-rango:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(11 110 133 / 30%); }
 
 /* Avisos */
-.mapa__avisos { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mapa__avisos { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 
 .mapa-aviso {
   display: inline-flex;
@@ -2144,6 +2231,13 @@ button { cursor: pointer; }
 .mapa--compacto.mapa--pantalla .mapa__canvas { border-radius: 0; }
 .mapa--compacto .mapa__arriba { top: var(--s1); left: var(--s1); max-width: calc(100% - 72px); }
 .mapa--compacto .mapa-capas { padding: 5px; border-radius: 16px; }
+.mapa--compacto .mapa-capas--colapsada { padding: 4px; }
+.mapa--compacto .mapa-capas .mapa-capas__fila { flex-direction: column-reverse; align-items: stretch; }
+.mapa--compacto .mapa-capas__cuerpo { padding-right: 0; padding-top: 4px; }
+.mapa--compacto .mapa-capas:not(.mapa-capas--colapsada) .mapa-capas__fila > .tip,
+.mapa--compacto .mapa-capas:not(.mapa-capas--colapsada) .mapa-plegar__btn { width: 100%; }
+.mapa--compacto .mapa-capas .mapa-plegar__btn { justify-content: space-between; color: var(--text); }
+.mapa--compacto .mapa-plegar__resumen { font-size: 11px; padding: 2px 6px; }
 .mapa--compacto .mapa-seg { padding: 3px; }
 .mapa--compacto .mapa-seg__btn { padding: 0 10px; }
 .mapa--compacto .mapa-seg__txt {
@@ -2159,8 +2253,10 @@ button { cursor: pointer; }
 .mapa--compacto .mapa-opacidad span { display: none; }
 .mapa--compacto .mapa-opacidad .mapa-rango { height: 36px; }
 .mapa--compacto .mapa-opacidad output { font-size: 11px; }
-.mapa--compacto .mapa-zonas { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
-.mapa--compacto .mapa-zonas__btn { padding: 0 10px; font-size: 12px; }
+.mapa--compacto .mapa-zonas { max-width: 100%; }
+.mapa--compacto .mapa-zonas__cuerpo { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.mapa--compacto .mapa-zonas__lista { width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.mapa--compacto .mapa-zonas__btn { flex-shrink: 0; padding: 0 10px; font-size: 12px; }
 .mapa--compacto .mapa-controles { top: var(--s1); right: var(--s1); }
 
 .mapa--compacto .mapa__abajo { left: var(--s1); right: var(--s1); bottom: 34px; gap: 6px; }
@@ -2199,6 +2295,11 @@ button { cursor: pointer; }
   .mapa-hoja,
   .ciclon-icono__giro { animation: none; }
   .mapa-seg__btn,
+  .mapa-capas,
+  .mapa-capas__fila,
+  .mapa-zonas,
+  .mapa-plegar__btn,
+  .mapa-plegar__flecha,
   .mapa-zonas__btn,
   .mapa-linea__play,
   .mapa__abajo,
