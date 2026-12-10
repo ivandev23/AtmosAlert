@@ -1,5 +1,5 @@
 import 'leaflet/dist/leaflet.css'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import L from 'leaflet'
 import {
   CircleMarker, MapContainer, Popup, TileLayer, WMSTileLayer, useMap, useMapEvents,
@@ -50,10 +50,35 @@ const PUNTOS_VIENTO = 100
 const CELDA_CAMPO = 8
 /** Por debajo de este ancho del mapa se usa el diseño compacto (hoja inferior, solo íconos). */
 const ANCHO_COMPACTO = 560
-/** Márgenes al encajar la tarjeta: abajo se reserva la línea de tiempo y las leyendas. */
-const PADDING_TARJETA_ARRIBA: L.PointTuple = [16, 16]
-const PADDING_TARJETA_ABAJO: L.PointTuple = [16, 120]
 const LIMITE_TIP = '.mapa__canvas'
+
+const MARCADOR_PUNTO_OPCIONES: L.PathOptions = {
+  color: '#fff',
+  weight: 3,
+  fillColor: '#0b6e85',
+  fillOpacity: 1,
+}
+
+const CACHE_PARAMS_RADAR = new Map<string, L.WMSParams>()
+
+function paramsRadarDe(tiempo: string): L.WMSParams {
+  let params = CACHE_PARAMS_RADAR.get(tiempo)
+  if (!params) {
+    params = {
+      layers: RADAR_CAPA,
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      time: tiempo,
+    } as unknown as L.WMSParams
+    CACHE_PARAMS_RADAR.set(tiempo, params)
+    if (CACHE_PARAMS_RADAR.size > 48) {
+      const primero = CACHE_PARAMS_RADAR.keys().next().value
+      if (primero !== undefined) CACHE_PARAMS_RADAR.delete(primero)
+    }
+  }
+  return params
+}
 
 /**
  * Fuente de la capa de lluvia:
@@ -103,13 +128,22 @@ function EventosMapa({ onArea, onDrag, onClick }: {
   onDrag: () => void
   onClick: (latlng: L.LatLng) => void
 }) {
-  const map = useMapEvents({
-    dragstart: () => onDrag(),
-    moveend: () => onArea(leerArea(map)),
-    resize: () => onArea(leerArea(map)),
-    click: (e) => onClick(e.latlng),
+  const mapa = useMap()
+  const handlersRef = useRef({ onArea, onDrag, onClick })
+
+  useEffect(() => {
+    handlersRef.current = { onArea, onDrag, onClick }
   })
-  useEffect(() => onArea(leerArea(map)), [map, onArea])
+
+  const mapaHandlers = useMemo<L.LeafletEventHandlerFnMap>(() => ({
+    dragstart: () => handlersRef.current.onDrag(),
+    moveend: () => handlersRef.current.onArea(leerArea(mapa)),
+    resize: () => handlersRef.current.onArea(leerArea(mapa)),
+    click: (e: L.LeafletMouseEvent) => handlersRef.current.onClick(e.latlng),
+  }), [mapa])
+
+  useMapEvents(mapaHandlers)
+  useEffect(() => onArea(leerArea(mapa)), [mapa, onArea])
   return null
 }
 
@@ -200,7 +234,6 @@ function CapaSatelite({ tiempo, opacidad }: { tiempo: string; opacidad: number }
     const c = new CapaLluviaSatelite(tiempo, {
       opacity: 0,
       zIndex: 10,
-      attribution: SATELITE_ATRIBUCION,
       className: 'mapa__satelite',
     })
     c.addTo(map)
@@ -447,12 +480,12 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const [consulta, setConsulta] = useState<ConsultaPunto | null>(null)
   const [ahora, setAhora] = useState(() => Date.now())
   const [refresco, setRefresco] = useState(0)
-  const [ancho, setAncho] = useState(1024)
+  const [tamano, setTamano] = useState({ ancho: 1024, alto: 720 })
   const [pantallaNativa, setPantallaNativa] = useState(false)
   const [pantallaCss, setPantallaCss] = useState(false)
   const [ciclonesOn, setCiclonesOn] = useState(false)
 
-  const compacto = ancho < ANCHO_COMPACTO
+  const compacto = tamano.ancho < ANCHO_COMPACTO
   const enPantalla = pantallaNativa || pantallaCss
 
   useEffect(() => {
@@ -469,7 +502,9 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
     const el = lienzoRef.current
     if (!el) return
     const obs = new ResizeObserver(([e]) => {
-      setAncho(e.contentRect.width)
+      const ancho = Math.round(e.contentRect.width)
+      const alto = Math.round(e.contentRect.height)
+      setTamano((prev) => (prev.ancho === ancho && prev.alto === alto ? prev : { ancho, alto }))
       mapa?.invalidateSize({ pan: false })
     })
     obs.observe(el)
@@ -566,9 +601,6 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const listaCiclones = ciclonesDatos.estado.status === 'ready' ? ciclonesDatos.estado.data.ciclones : []
   const masFuerte = listaCiclones[0] ?? null
 
-  const elegirCiclon = (c: Ciclon, lon: number) =>
-    setConsulta({ lat: c.actual.lat, lon, lluvia: null, fueraRadar: false, ciclon: c })
-
   const verCiclones = () => {
     setCiclonesOn(true)
     if (masFuerte && mapa) mapa.flyTo([masFuerte.actual.lat, masFuerte.actual.lon], Math.max(mapa.getZoom(), 4), { animate: !reducido })
@@ -604,13 +636,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
       fueraRadar,
       ciclon: null,
     })
-
-    // En celular la hoja inferior tapa la mitad de abajo: se sube el punto al tercio superior.
-    if (compacto && mapa) {
-      const p = mapa.latLngToContainerPoint(latlng)
-      const destino = mapa.getSize().y * 0.28
-      if (p.y > destino) mapa.panBy([0, p.y - destino], { animate: !reducido })
-    }
+    encuadrarPunto(latlng)
   }
 
   // Atajos: Escape cierra la tarjeta (y el modo CSS); F alterna pantalla completa.
@@ -654,9 +680,48 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   }
 
   const verLinea = lluvia && tiempoActual !== null
-  const tamano = mapa?.getSize()
-  const altoTarjeta = tamano ? Math.max(160, tamano.y - 150) : undefined
-  const anchoTarjeta = tamano ? Math.min(260, tamano.x - 40) : 260
+  const altoTarjeta = Math.max(160, tamano.alto - 150)
+  const anchoTarjeta = Math.min(260, tamano.ancho - 40)
+
+  const consultaLat = consulta?.lat ?? null
+  const consultaLon = consulta?.lon ?? null
+  const posicionPunto = useMemo<L.LatLngTuple | null>(
+    () => (consultaLat !== null && consultaLon !== null ? [consultaLat, consultaLon] : null),
+    [consultaLat, consultaLon],
+  )
+  const eventosPopup = useMemo<L.LeafletEventHandlerFnMap>(() => ({
+    remove: () => setConsulta(null),
+  }), [])
+
+  const encuadrarPunto = (latlng: L.LatLng) => {
+    if (!mapa) return
+    const p = mapa.latLngToContainerPoint(latlng)
+    const size = mapa.getSize()
+    if (compacto) {
+      // En celular la hoja inferior tapa la parte baja: deja el punto en el tramo visible superior.
+      const destinoMax = size.y * 0.28
+      const destinoMin = 88
+      if (p.y > destinoMax) mapa.panBy([0, p.y - destinoMax], { animate: !reducido })
+      else if (p.y < destinoMin) mapa.panBy([0, p.y - destinoMin], { animate: !reducido })
+      return
+    }
+    // En escritorio solo encuadra una vez al tocar cerca de un borde; luego deja mover el mapa libremente.
+    const margenX = Math.min(180, size.x * 0.3)
+    const margenArriba = Math.min(280, size.y * 0.55)
+    const margenAbajo = verLinea ? 128 : 32
+    let dx = 0
+    let dy = 0
+    if (p.x < margenX) dx = p.x - margenX
+    else if (p.x > size.x - margenX) dx = p.x - (size.x - margenX)
+    if (p.y < margenArriba) dy = p.y - margenArriba
+    else if (p.y > size.y - margenAbajo) dy = p.y - (size.y - margenAbajo)
+    if (dx !== 0 || dy !== 0) mapa.panBy([dx, dy], { animate: !reducido })
+  }
+
+  const elegirCiclon = (c: Ciclon, lon: number) => {
+    setConsulta({ lat: c.actual.lat, lon, lluvia: null, fueraRadar: false, ciclon: c })
+    encuadrarPunto(L.latLng(c.actual.lat, lon))
+  }
 
   const coordsTexto = consulta ? coordenadas(consulta.lat, consulta.lon) : ''
   const lugarData = lugarPunto.estado.status === 'ready' && lugarPunto.estado.data.encontrado
@@ -750,22 +815,22 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
           <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} className="mapa__base" />
           <EventosMapa onArea={actualizarArea} onDrag={limpiarZona} onClick={alClic} />
 
+          {lluvia && esRadar && <Atribucion texto={RADAR_ATRIBUCION} />}
           {lluvia && esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
-            const params = { layers: RADAR_CAPA, format: 'image/png', transparent: true, version: '1.3.0', time: t }
             return (
               <WMSTileLayer
                 key={`r:${t}`}
                 url={RADAR_WMS}
-                params={params as L.WMSParams}
+                params={paramsRadarDe(t)}
                 opacity={i === indice ? opacidad : 0}
-                attribution={RADAR_ATRIBUCION}
                 zIndex={10}
                 className="mapa__radar"
               />
             )
           })}
 
+          {lluvia && !esRadar && <Atribucion texto={SATELITE_ATRIBUCION} />}
           {lluvia && !esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
             return <CapaSatelite key={`s:${t}`} tiempo={t} opacidad={i === indice ? opacidad : 0} />
@@ -777,25 +842,26 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
           {ciclonesOn && <Atribucion texto={CICLONES_ATRIBUCION} />}
           {ciclonesOn && <CapaCiclones ciclones={listaCiclones} onElegir={elegirCiclon} />}
 
-          {consulta && compacto && (
+          {posicionPunto && compacto && (
             <CircleMarker
-              center={[consulta.lat, consulta.lon]}
+              center={posicionPunto}
               radius={8}
-              pathOptions={{ color: '#fff', weight: 3, fillColor: '#0b6e85', fillOpacity: 1 }}
+              pathOptions={MARCADOR_PUNTO_OPCIONES}
               interactive={false}
             />
           )}
 
-          {consulta && !compacto && (
+          {posicionPunto && !compacto && (
             <Popup
-              position={[consulta.lat, consulta.lon]}
+              key={`${posicionPunto[0]},${posicionPunto[1]}`}
+              position={posicionPunto}
               className="punto"
               minWidth={anchoTarjeta}
               maxWidth={Math.max(anchoTarjeta, 300)}
               maxHeight={altoTarjeta}
-              autoPanPaddingTopLeft={PADDING_TARJETA_ARRIBA}
-              autoPanPaddingBottomRight={PADDING_TARJETA_ABAJO}
-              eventHandlers={{ remove: () => setConsulta(null) }}
+              autoPan={false}
+              closeOnClick={false}
+              eventHandlers={eventosPopup}
             >
               {cuerpoPunto}
             </Popup>
@@ -1012,7 +1078,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
           )}
 
           {verLinea && (
-            <div className="mapa-panel mapa-linea">
+            <div className={`mapa-panel mapa-linea${animando ? ' mapa-linea--animando' : ''}`}>
               <BotonTip
                 tip={animando ? 'Pausar' : esRadar ? 'Animar últimos 30 min' : 'Animar últimas 4 h'}
                 limite={LIMITE_TIP}
@@ -1023,12 +1089,15 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                 {animando ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
               </BotonTip>
               <div className="mapa-linea__pista">
-                <div className="mapa-linea__info" aria-live="polite">
+                <div className="mapa-linea__info" aria-live={animando ? 'off' : 'polite'}>
                   <strong>{horaDe(tiempoActual)}</strong>
                   <span>{hace(tiempoActual, ahora)}</span>
                   {lluviaVieja && <span className="mapa-linea__badge">Desactualizada</span>}
                   {!lluviaVieja && esRadar && indice === listaTiempos.length - 1 && (
                     <span className="mapa-linea__badge mapa-linea__badge--ok">En vivo</span>
+                  )}
+                  {!lluviaVieja && esRadar && indice !== listaTiempos.length - 1 && (
+                    <span className="mapa-linea__badge mapa-linea__badge--archivo">Historial</span>
                   )}
                   {!lluviaVieja && !esRadar && <span className="mapa-linea__badge mapa-linea__badge--info">Con retraso</span>}
                 </div>
@@ -1074,7 +1143,13 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
 
         {/* Celular: la tarjeta del punto sale como hoja inferior en vez de globo */}
         {consulta && compacto && (
-          <div className="mapa-hoja" role="dialog" aria-label="Detalle del punto">
+          <div
+            className="mapa-hoja"
+            role="dialog"
+            aria-label="Detalle del punto"
+            onPointerDown={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+          >
             <span className="mapa-hoja__asa" aria-hidden="true" />
             <BotonTip tip="Cerrar" lado="left" limite={LIMITE_TIP} className="mapa-hoja__cerrar" onClick={() => setConsulta(null)}>
               <X size={18} aria-hidden="true" />
