@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\AtmosAlert.Domain\AtmosAlert.Domain.csproj" />
     <ProjectReference Include="..\..\src\AtmosAlert.Application\AtmosAlert.Application.csproj" />
     <ProjectReference Include="..\..\src\AtmosAlert.Infrastructure\AtmosAlert.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AtmosAlert.Api\AtmosAlert.Api.csproj" />
   </ItemGroup>
 
 </Project>

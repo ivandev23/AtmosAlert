@@ -69,6 +69,41 @@ public sealed class CachedWindProvider(IWindProvider inner, IMemoryCache cache) 
         $"viento:{p.Latitud.ToString("0.####", CultureInfo.InvariantCulture)},{p.Longitud.ToString("0.####", CultureInfo.InvariantCulture)}";
 }
 
+/// <summary>
+/// Caché en memoria de lluvia por punto del mapa (10 min). Solo se piden al proveedor, en una
+/// sola petición, los puntos que no están en caché. Los fallos no se guardan.
+/// </summary>
+public sealed class CachedRainMapProvider(IRainMapProvider inner, IMemoryCache cache) : IRainMapProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
+
+    public async Task<IReadOnlyList<LluviaPunto>> GetCurrentRainAsync(
+        IReadOnlyList<GeoPoint> puntos, CancellationToken ct)
+    {
+        var encontrados = new Dictionary<GeoPoint, LluviaPunto>();
+        var faltan = new List<GeoPoint>();
+        foreach (var p in puntos)
+        {
+            if (cache.TryGetValue(Key(p), out LluviaPunto? v) && v is not null) encontrados[p] = v;
+            else faltan.Add(p);
+        }
+
+        if (faltan.Count > 0)
+        {
+            foreach (var v in await inner.GetCurrentRainAsync(faltan, ct))
+            {
+                cache.Set(Key(v.Punto), v, Ttl);
+                encontrados[v.Punto] = v;
+            }
+        }
+
+        return puntos.Where(encontrados.ContainsKey).Select(p => encontrados[p]).ToList();
+    }
+
+    private static string Key(GeoPoint p) =>
+        $"lluvia-mapa:{p.Latitud.ToString("0.####", CultureInfo.InvariantCulture)},{p.Longitud.ToString("0.####", CultureInfo.InvariantCulture)}";
+}
+
 /// <summary>Caché en memoria de ciclones (10 min por franja de 10 min). Los fallos no se guardan.</summary>
 public sealed class CachedCycloneProvider(ICycloneProvider inner, IMemoryCache cache) : ICycloneProvider
 {

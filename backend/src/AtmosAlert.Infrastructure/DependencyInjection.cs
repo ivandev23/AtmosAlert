@@ -47,6 +47,12 @@ public static class DependencyInjection
             c.Timeout = TimeSpan.FromSeconds(8);
         });
 
+        services.AddHttpClient<OpenMeteoRainMapProvider>(c =>
+        {
+            c.BaseAddress = new Uri("https://api.open-meteo.com/");
+            c.Timeout = TimeSpan.FromSeconds(8);
+        });
+
         services.AddHttpClient<GdacsCycloneProvider>(c =>
         {
             c.BaseAddress = new Uri("https://www.gdacs.org/");
@@ -59,6 +65,8 @@ public static class DependencyInjection
             sp.GetRequiredService<OpenMeteoProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IWindProvider>(sp => new CachedWindProvider(
             sp.GetRequiredService<OpenMeteoWindProvider>(), sp.GetRequiredService<IMemoryCache>()));
+        services.AddScoped<IRainMapProvider>(sp => new CachedRainMapProvider(
+            sp.GetRequiredService<OpenMeteoRainMapProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<ICycloneProvider>(sp => new CachedCycloneProvider(
             sp.GetRequiredService<GdacsCycloneProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
