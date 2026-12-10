@@ -10,6 +10,7 @@ import { useAlertas, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { CIUDADES } from '../lib/cities'
 import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
+import { useAuth } from '../hooks/useAuth'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
 import { BestDay } from '../components/bestDay/BestDay'
 import { Hero } from '../components/hero/Hero'
@@ -38,6 +39,7 @@ type AlertasHook = ReturnType<typeof useAlertas>
 
 export default function AppShell() {
   const reducido = useReducedMotion()
+  const { usuario, cerrarSesion } = useAuth()
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const pronostico = usePronostico(ubicacion)
@@ -85,7 +87,10 @@ export default function AppShell() {
             className="app__navitem app__navitem--salir"
             aria-label="Salir"
             title="Salir"
-            onClick={() => navegar('/')}
+            onClick={() => {
+              cerrarSesion()
+              navegar('/')
+            }}
           >
             <LogOut size={22} aria-hidden="true" />
           </button>
@@ -102,8 +107,8 @@ export default function AppShell() {
             </div>
             <div className="app__user">
               <span className="app__user-text">
-                <strong>Invitado</strong>
-                <span>Modo demo</span>
+                <strong title={usuario?.email}>{usuario?.email}</strong>
+                <span>Sesión iniciada</span>
               </span>
               <span className="app__avatar" aria-hidden="true"><UserRound size={20} /></span>
             </div>
