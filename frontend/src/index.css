@@ -536,6 +536,180 @@ button { cursor: pointer; }
 .legend__swatch--max { border-color: var(--brand); }
 .legend__swatch--min { border-color: var(--text-2); border-top-style: dotted; }
 
+/* Pronóstico de lluvia */
+.lluvia { display: flex; flex-direction: column; gap: var(--s3); }
+
+.lluvia__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.lluvia__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.lluvia__title { margin: 4px 0 0; }
+.lluvia__loading { display: flex; flex-direction: column; gap: var(--s2); }
+
+.lluvia-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lluvia-badge--sin_lluvia { background: #eef3f7; color: #374a63; }
+.lluvia-badge--ligera { background: var(--brand-soft); color: var(--brand); }
+.lluvia-badge--moderada { background: var(--warn-soft); color: var(--warn); }
+.lluvia-badge--fuerte { background: var(--bad-soft); color: var(--bad); }
+
+.lluvia__resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s2);
+}
+
+.lluvia__dato {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--s2);
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.lluvia__dato-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.lluvia__dato-valor { font-family: var(--font-title); font-size: 26px; font-weight: 700; color: var(--text); line-height: 1.15; }
+.lluvia__dato-valor--texto { font-size: 20px; }
+.lluvia__dato-nota { font-size: 13px; color: var(--text-2); }
+.lluvia__dato-badge { padding: 4px 0; }
+
+.lluvia__bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--border);
+}
+
+.lluvia__bloque-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.lluvia__subtitulo { font-family: var(--font-title); font-size: 18px; font-weight: 600; color: var(--text); }
+
+.lluvia__rango { display: inline-flex; gap: 6px; }
+
+.lluvia__rango-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.lluvia__rango-btn:hover { background: var(--brand-soft); color: var(--brand); }
+.lluvia__rango-btn[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+.lluvia__detalle-hora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.lluvia__svg { width: 100%; height: auto; display: block; }
+.lluvia__col { cursor: pointer; }
+.lluvia__eje { font-size: 11px; fill: var(--text-2); font-variant-numeric: tabular-nums; }
+.lluvia__linea-prob { stroke: var(--text); stroke-width: 2; stroke-dasharray: 4 4; stroke-linecap: round; }
+
+.lluvia__swatch { display: inline-block; width: 22px; }
+.lluvia__swatch--barra { height: 10px; border-radius: 3px; background: var(--brand); }
+.lluvia__swatch--prob { height: 0; border-top: 2px dashed var(--text); }
+
+.lluvia__dias { display: flex; flex-direction: column; gap: 8px; }
+
+.lluvia__dia {
+  display: grid;
+  grid-template-columns: 72px minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.lluvia__dia-nombre { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--text); }
+.lluvia__dia-nombre span { font-size: 13px; color: var(--text-2); }
+
+.lluvia__dia-barra {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.lluvia__dia-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.lluvia__dia-datos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.lluvia__dia-datos strong { font-size: 15px; color: var(--text); }
+
+.lluvia__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+  padding-top: var(--s2);
+  border-top: 1px dashed var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.lluvia__pie span { display: inline-flex; align-items: center; gap: 6px; }
+
 /* Mejor día */
 .best__sub { margin: 4px 0 var(--s2); font-size: 15px; }
 

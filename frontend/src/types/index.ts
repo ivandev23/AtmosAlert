@@ -38,6 +38,30 @@ export interface Pronostico {
   dias: DiaPronostico[]
 }
 
+export interface HoraLluvia {
+  hora: string
+  probabilidadLluvia: number
+  precipitacionMm: number
+}
+
+export interface DiaLluvia {
+  fecha: string
+  probabilidadMaxLluvia: number
+  precipitacionMm: number
+}
+
+export interface RespuestaLluvia {
+  fuente: string
+  zonaHoraria: string
+  actualizado: string
+  ahora: {
+    probabilidadLluvia: number
+    precipitacionMm: number
+  }
+  horas: HoraLluvia[]
+  dias: DiaLluvia[]
+}
+
 export type EstadoAlertas = 'ok' | 'sin_cobertura' | 'no_disponible'
 
 export interface Alerta {
