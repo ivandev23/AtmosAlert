@@ -462,34 +462,44 @@ function Leyenda({ titulo, colores, etiquetas, extremos }: {
 const CURVA_PLIEGUE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
 function ContenidoPlegable({
-  abierto, eje, reducido, className = '', children,
+  abierto, eje, reducido, sinRetardo = false, className = '', children,
 }: {
   abierto: boolean
   eje: 'x' | 'y'
   reducido: boolean
+  sinRetardo?: boolean
   className?: string
   children: ReactNode
 }) {
-  const cerrada = reducido
-    ? { opacity: 0 }
+  const cerrado = reducido
+    ? { opacity: 0, transition: { duration: 0 } }
     : eje === 'x'
-      ? { opacity: 0, width: 0, overflow: 'hidden' as const }
-      : { opacity: 0, height: 0, overflow: 'hidden' as const }
+      ? { opacity: 0, width: 0, overflow: 'hidden' as const, transition: { duration: 0.2, ease: CURVA_PLIEGUE } }
+      : { opacity: 0, height: 0, overflow: 'hidden' as const, transition: { duration: 0.2, ease: CURVA_PLIEGUE } }
   const abierta = reducido
-    ? { opacity: 1 }
+    ? { opacity: 1, transition: { duration: 0 } }
     : eje === 'x'
-      ? { opacity: 1, width: 'auto' as const, transitionEnd: { overflow: 'visible' as const } }
-      : { opacity: 1, height: 'auto' as const, transitionEnd: { overflow: 'visible' as const } }
+      ? {
+          opacity: 1,
+          width: 'auto' as const,
+          transition: { duration: 0.22, delay: sinRetardo ? 0 : 0.08, ease: CURVA_PLIEGUE },
+          transitionEnd: { overflow: 'visible' as const },
+        }
+      : {
+          opacity: 1,
+          height: 'auto' as const,
+          transition: { duration: 0.22, delay: sinRetardo ? 0 : 0.06, ease: CURVA_PLIEGUE },
+          transitionEnd: { overflow: 'visible' as const },
+        }
 
   return (
     <AnimatePresence initial={false}>
       {abierto && (
         <motion.div
           className={className}
-          initial={reducido ? false : cerrada}
+          initial={reducido ? false : cerrado}
           animate={abierta}
-          exit={cerrada}
-          transition={{ duration: reducido ? 0 : 0.24, ease: CURVA_PLIEGUE }}
+          exit={cerrado}
         >
           {children}
         </motion.div>
@@ -499,16 +509,32 @@ function ContenidoPlegable({
 }
 
 function EtiquetaPliegue({
-  visible, reducido, children,
+  visible, reducido, retardo = 0, conPadding = false, children,
 }: {
   visible: boolean
   reducido: boolean
+  retardo?: number
+  conPadding?: boolean
   children: ReactNode
 }) {
-  const cerrada = reducido ? { opacity: 0 } : { opacity: 0, width: 0, overflow: 'hidden' as const }
+  const cerrada = reducido
+    ? { opacity: 0, transition: { duration: 0 } }
+    : {
+        opacity: 0,
+        width: 0,
+        paddingLeft: 0,
+        overflow: 'hidden' as const,
+        transition: { duration: 0.1, ease: CURVA_PLIEGUE },
+      }
   const abierta = reducido
-    ? { opacity: 1 }
-    : { opacity: 1, width: 'auto' as const, transitionEnd: { overflow: 'visible' as const } }
+    ? { opacity: 1, transition: { duration: 0 } }
+    : {
+        opacity: 1,
+        width: 'auto' as const,
+        paddingLeft: conPadding ? 12 : 0,
+        transition: { duration: 0.18, delay: retardo, ease: CURVA_PLIEGUE },
+        transitionEnd: { overflow: 'visible' as const },
+      }
 
   return (
     <AnimatePresence initial={false}>
@@ -518,7 +544,6 @@ function EtiquetaPliegue({
           initial={reducido ? false : cerrada}
           animate={abierta}
           exit={cerrada}
-          transition={{ duration: reducido ? 0 : 0.22, ease: CURVA_PLIEGUE }}
         >
           {children}
         </motion.span>
@@ -1033,22 +1058,23 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                 aria-controls={!capasColapsadas ? 'mapa-capas-contenido' : undefined}
                 onClick={() => setCapasColapsadas((v) => !v)}
               >
-                <EtiquetaPliegue visible={capasColapsadas || compacto} reducido={reducido}>
+                <EtiquetaPliegue visible={capasColapsadas || compacto} reducido={reducido} retardo={compacto ? 0 : 0.12} conPadding>
                   <Layers size={16} aria-hidden="true" />
                   <span className="mapa-plegar__titulo">Capas</span>
-                  <EtiquetaPliegue visible={capasColapsadas} reducido={reducido}>
+                  <EtiquetaPliegue visible={capasColapsadas} reducido={reducido} retardo={0.1}>
                     <span className="mapa-plegar__resumen">{resumenCapas}</span>
                   </EtiquetaPliegue>
                 </EtiquetaPliegue>
-                <ChevronDown
-                  size={16}
-                  className={`mapa-plegar__flecha${!capasColapsadas ? ' mapa-plegar__flecha--abierta' : ''}`}
-                  aria-hidden="true"
-                />
+                <span className="mapa-plegar__flecha-caja" aria-hidden="true">
+                  <ChevronDown
+                    size={16}
+                    className={`mapa-plegar__flecha${!capasColapsadas ? ' mapa-plegar__flecha--abierta' : ''}`}
+                  />
+                </span>
               </BotonTip>
             </div>
 
-            <ContenidoPlegable abierto={!capasColapsadas && lluvia} eje="y" reducido={reducido} className="mapa-opacidad__cuerpo">
+            <ContenidoPlegable abierto={!capasColapsadas && lluvia} eje="y" sinRetardo reducido={reducido} className="mapa-opacidad__cuerpo">
               <label className="mapa-opacidad">
                 <span>Opacidad</span>
                 <input
@@ -1100,16 +1126,17 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
               aria-controls={!zonasColapsadas ? 'mapa-zonas-contenido' : undefined}
               onClick={() => setZonasColapsadas((v) => !v)}
             >
-              <EtiquetaPliegue visible={zonasColapsadas} reducido={reducido}>
+              <EtiquetaPliegue visible={zonasColapsadas} reducido={reducido} retardo={0.12} conPadding>
                 <Globe size={16} aria-hidden="true" />
                 <span className="mapa-plegar__titulo">Zonas</span>
                 {etiquetaZonaActiva && <span className="mapa-plegar__resumen">{etiquetaZonaActiva}</span>}
               </EtiquetaPliegue>
-              <ChevronDown
-                size={16}
-                className={`mapa-plegar__flecha${!zonasColapsadas ? ' mapa-plegar__flecha--abierta' : ''}`}
-                aria-hidden="true"
-              />
+              <span className="mapa-plegar__flecha-caja" aria-hidden="true">
+                <ChevronDown
+                  size={16}
+                  className={`mapa-plegar__flecha${!zonasColapsadas ? ' mapa-plegar__flecha--abierta' : ''}`}
+                />
+              </span>
             </BotonTip>
           </div>
 
