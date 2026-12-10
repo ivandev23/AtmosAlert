@@ -2408,14 +2408,15 @@ button { cursor: pointer; }
 
 .pronostico-app .search,
 .pronostico-app .chip,
-.pronostico-app .lluvia__rango-btn,
+.pronostico-app .skeleton,
+.pronostico-app .lluvia__rango-btn:not(.lluvia__rango-btn--activo),
 .pronostico-app .lluvia__dato,
 .pronostico-app .lluvia__detalle-hora,
 .pronostico-app .lluvia__dia {
   background: rgb(255 255 255 / 22%);
   border-color: rgb(255 255 255 / 45%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .pronostico-app .chip[aria-pressed='true'],
