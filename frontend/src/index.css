@@ -2382,13 +2382,21 @@ button { cursor: pointer; }
 }
 
 .pronostico-app .hero__panel,
-.pronostico-app .hero__search {
-  padding: var(--s3);
-  background: rgb(255 255 255 / 84%);
-  border: 1px solid rgb(255 255 255 / 65%);
-  box-shadow: var(--shadow);
+.pronostico-app .hero__search,
+.pronostico-app .banner,
+.pronostico-app .metric,
+.pronostico-app .lluvia,
+.pronostico-app .error-card {
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 45%);
+  box-shadow: none;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+}
+
+.pronostico-app .hero__panel,
+.pronostico-app .hero__search {
+  padding: var(--s3);
 }
 
 .pronostico-app .hero__panel {
@@ -2398,12 +2406,44 @@ button { cursor: pointer; }
   justify-content: center;
 }
 
-.pronostico-app .metric {
-  background: transparent;
-  border: 1px solid rgb(255 255 255 / 45%);
-  box-shadow: none;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+.pronostico-app .search,
+.pronostico-app .chip,
+.pronostico-app .lluvia__rango-btn,
+.pronostico-app .lluvia__dato,
+.pronostico-app .lluvia__detalle-hora,
+.pronostico-app .lluvia__dia {
+  background: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 45%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.pronostico-app .chip[aria-pressed='true'],
+.pronostico-app .lluvia__rango-btn[aria-pressed='true'] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.pronostico-app .lluvia__bloque,
+.pronostico-app .lluvia__pie {
+  border-color: rgb(255 255 255 / 40%);
+}
+
+.pronostico-app .lluvia__dia-barra {
+  background: rgb(255 255 255 / 40%);
+}
+
+.pronostico-app .banner--alert {
+  border-color: rgb(163 29 29 / 65%);
+}
+
+.pronostico-app .banner--error {
+  border-color: rgb(143 79 0 / 55%);
+}
+
+.pronostico-app .skeleton {
+  background: rgb(255 255 255 / 32%);
 }
 
 .pronostico-app .hero__temp {
