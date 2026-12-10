@@ -129,7 +129,14 @@ export default function AppShell() {
               exit={reducido ? undefined : { opacity: 0, y: -8 }}
               transition={{ duration: 0.25, ease: 'easeOut' }}
             >
-              {vista === 'mapa' && <VistaMapa />}
+              {vista === 'mapa' && (
+                <VistaMapa
+                  onVerPronostico={(u) => {
+                    setUbicacion(u)
+                    setVista('pronostico')
+                  }}
+                />
+              )}
               {vista === 'pronostico' && (
                 <VistaPronostico
                   ubicacion={ubicacion}
@@ -150,10 +157,10 @@ export default function AppShell() {
   )
 }
 
-function VistaMapa() {
+function VistaMapa({ onVerPronostico }: { onVerPronostico: (u: Ubicacion) => void }) {
   return (
     <Suspense fallback={<Skeleton className="mapa__skeleton" label="Cargando mapa" />}>
-      <MapaClima />
+      <MapaClima onVerPronostico={onVerPronostico} />
     </Suspense>
   )
 }

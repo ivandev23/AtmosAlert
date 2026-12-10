@@ -91,6 +91,21 @@ export interface RespuestaViento {
   puntos: VientoPunto[]
 }
 
+export interface LluviaMapaPunto {
+  lat: number
+  lon: number
+  precipitacionMmh: number
+  probabilidadPct: number
+  hora: string
+}
+
+export interface RespuestaLluviaMapa {
+  fuente: string
+  esModelo: boolean
+  pasoGrados: number
+  puntos: LluviaMapaPunto[]
+}
+
 export type CategoriaCiclon = 'depresion' | 'tormenta' | 'cat1' | 'cat2' | 'cat3' | 'cat4' | 'cat5'
 
 export interface PuntoCiclon {
