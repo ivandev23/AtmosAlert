@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using AtmosAlert.Application.Ports;
+using AtmosAlert.Domain.Services;
 using AtmosAlert.Domain.ValueObjects;
 
 namespace AtmosAlert.Infrastructure.Weather;
@@ -8,7 +9,7 @@ namespace AtmosAlert.Infrastructure.Weather;
 public sealed class OpenMeteoProvider(HttpClient http) : IWeatherProvider
 {
     private const string Current =
-        "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,precipitation_probability";
+        "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,precipitation_probability,cloud_cover";
     private const string Hourly = "precipitation_probability,precipitation";
     private const string Daily =
         "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max";
@@ -29,14 +30,20 @@ public sealed class OpenMeteoProvider(HttpClient http) : IWeatherProvider
     public static Pronostico Mapear(JsonElement root)
     {
         var c = root.GetProperty("current");
+        var precipitacion = NumProp(c, "precipitation");
+        var nubosidad = NumPropNullable(c, "cloud_cover");
+        var codigo = CondicionClima.CorregirRuidoLluvia(
+            c.GetProperty("weather_code").GetInt32(),
+            precipitacion,
+            nubosidad);
         var actual = new ClimaActual(
             c.GetProperty("time").GetString()!,
             c.GetProperty("temperature_2m").GetDouble(),
             c.GetProperty("apparent_temperature").GetDouble(),
             c.GetProperty("relative_humidity_2m").GetDouble(),
             c.GetProperty("wind_speed_10m").GetDouble(),
-            c.GetProperty("weather_code").GetInt32(),
-            NumProp(c, "precipitation"),
+            codigo,
+            precipitacion,
             NumProp(c, "precipitation_probability"));
 
         var d = root.GetProperty("daily");
@@ -85,4 +92,7 @@ public sealed class OpenMeteoProvider(HttpClient http) : IWeatherProvider
 
     private static double NumProp(JsonElement obj, string campo) =>
         obj.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+
+    private static double? NumPropNullable(JsonElement obj, string campo) =>
+        obj.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
 }
