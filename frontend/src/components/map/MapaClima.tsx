@@ -10,9 +10,9 @@ import {
   Pause, Play, Plus, RefreshCw, Satellite, Tornado, Umbrella, Wind, X,
 } from 'lucide-react'
 import type {
-  Ciclon, LluviaMapaPunto, RespuestaLluviaMapa, RespuestaViento, Ubicacion, VientoPunto,
+  Ciclon, RespuestaViento, Ubicacion, VientoPunto,
 } from '../../types'
-import { getCiclones, getMapaLluvia, getViento, type AreaVisible } from '../../services/api'
+import { getCiclones, getLugarMapa, getViento, type AreaVisible } from '../../services/api'
 import { useFetch } from '../../hooks/useFetch'
 import { horaDe } from '../../lib/format'
 import {
@@ -23,10 +23,7 @@ import {
   MMH_MINIMO, SATELITE_ATRIBUCION, SATELITE_FUENTE, SATELITE_VIGENCIA_MS,
   getTiemposSatelite, getValorSatelite, mmhADbz,
 } from '../../lib/satelite'
-import {
-  LEYENDA_LLUVIA_MODELO, LLUVIA_MODELO_ATRIBUCION, LLUVIA_MODELO_FUENTE, ZONAS_MAPA,
-  dibujarCapaLluviaModelo, intensidadLluviaModelo, type ZonaMapaId,
-} from '../../lib/lluviaMapa'
+import { ZONAS_MAPA, type ZonaMapaId } from '../../lib/zonasMapa'
 import { LEYENDA_VIENTO, VIENTO_ATRIBUCION, VIENTO_FUENTE, nivelViento, puntoCardinal } from '../../lib/viento'
 import { MotorParticulas, crearCampo, crearRejilla } from '../../lib/particulas'
 import { CapaLluviaSatelite } from '../../lib/lluviaSatelite'
@@ -48,9 +45,7 @@ const OSM_ATRIBUCION = '&copy; <a href="https://www.openstreetmap.org/copyright"
 
 const PASO_ANIMACION_MS = 700
 const REFRESCO_LLUVIA_MS = 5 * 60 * 1000
-const DEBOUNCE_AREA_MS = 350
 const PUNTOS_VIENTO = 100
-const PUNTOS_LLUVIA = 100
 /** Separación (px) de las celdas del campo de viento en pantalla. */
 const CELDA_CAMPO = 8
 /** Por debajo de este ancho del mapa se usa el diseño compacto (hoja inferior, solo íconos). */
@@ -63,15 +58,14 @@ const LIMITE_TIP = '.mapa__canvas'
 /**
  * Fuente de la capa de lluvia:
  * - radar: NOAA, alta resolución y casi en vivo, solo EE. UU. continental.
- * - pronostico: Open-Meteo, modelo numérico por cuadrícula fuera de EE. UU.
  * - satelite: NASA GPM IMERG, todo el mundo, más gruesa y con ~4-6 h de retraso.
  */
-type FuenteLluvia = 'radar' | 'pronostico' | 'satelite'
+type FuenteLluvia = 'radar' | 'satelite'
 
 interface ConsultaPunto {
   lat: number
   lon: number
-  /** Fuente e imagen (o sello de tiempo) de lluvia al momento del toque; null si no aplica. */
+  /** Fuente e imagen de lluvia al momento del toque; null si la capa está apagada. */
   lluvia: { fuente: FuenteLluvia; tiempo: string } | null
   /** Se tocó fuera de la cobertura del radar con el radar activo. */
   fueraRadar: boolean
@@ -225,52 +219,6 @@ function CapaSatelite({ tiempo, opacidad }: { tiempo: string; opacidad: number }
   return null
 }
 
-/** Pronóstico de lluvia (Open-Meteo) dibujado sobre un canvas interpolado de la cuadrícula. */
-function CapaLluviaModelo({ datos, opacidad }: { datos: RespuestaLluviaMapa; opacidad: number }) {
-  const map = useMap()
-  const lienzo = useRef<HTMLCanvasElement | null>(null)
-
-  useEffect(() => {
-    const panel = map.getPane('lluvia-modelo') ?? map.createPane('lluvia-modelo')
-    panel.style.zIndex = '420'
-    panel.style.pointerEvents = 'none'
-    const canvas = L.DomUtil.create('canvas', 'mapa__lluvia-modelo', panel)
-    lienzo.current = canvas
-    return () => {
-      canvas.remove()
-      lienzo.current = null
-    }
-  }, [map])
-
-  useEffect(() => {
-    const canvas = lienzo.current
-    if (!canvas) return
-
-    const dibujar = () => {
-      const { x, y } = map.getSize()
-      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]))
-      dibujarCapaLluviaModelo(canvas, x, y, datos.puntos, opacidad, (px, py) => {
-        const ll = map.containerPointToLatLng([px, py])
-        return [ll.lat, ll.lng]
-      })
-      canvas.style.visibility = 'visible'
-    }
-    const ocultar = () => {
-      canvas.style.visibility = 'hidden'
-    }
-
-    dibujar()
-    map.on('movestart zoomstart', ocultar)
-    map.on('moveend resize', dibujar)
-    return () => {
-      map.off('movestart zoomstart', ocultar)
-      map.off('moveend resize', dibujar)
-    }
-  }, [map, datos, opacidad])
-
-  return null
-}
-
 const kmh = (n: number) => `${Math.round(n)} km/h`
 
 function hace(iso: string, ahora: number): string {
@@ -376,35 +324,6 @@ function SeccionLluvia({ fuente, valor, cargando, error, tiempo, ahora }: {
         <Dato etiqueta="Antigüedad" valor={hace(tiempo, ahora)} />
       </dl>
       <p className="punto__fuente">Fuente: {esRadar ? RADAR_FUENTE : SATELITE_FUENTE}</p>
-    </Seccion>
-  )
-}
-
-function SeccionLluviaModelo({ punto, ahora }: { punto: LluviaMapaPunto | null; ahora: number }) {
-  const intensidad = punto ? intensidadLluviaModelo(punto.precipitacionMmh) : null
-  return (
-    <Seccion icono={<Umbrella size={14} />} titulo="Pronóstico de lluvia" tipo="radar">
-      {punto && intensidad ? (
-        <>
-          <div className="punto__principal">
-            <span className="punto__valor">
-              {punto.precipitacionMmh.toFixed(1)}<small> mm/h</small>
-            </span>
-            <span className="punto__pill">
-              <i style={{ background: intensidad.color }} aria-hidden="true" />
-              {intensidad.etiqueta}
-            </span>
-          </div>
-          <dl className="punto__datos">
-            <Dato etiqueta="Probabilidad" valor={`${Math.round(punto.probabilidadPct)}%`} />
-            <Dato etiqueta="Hora del dato" valor={`${horaDe(punto.hora)} (${hace(punto.hora, ahora)})`} />
-            <Dato etiqueta="Punto del modelo" valor={`${punto.lat.toFixed(2)}, ${punto.lon.toFixed(2)}`} />
-          </dl>
-          <p className="punto__fuente">Fuente: {LLUVIA_MODELO_FUENTE} (pronóstico numérico, no es radar)</p>
-        </>
-      ) : (
-        <p className="punto__error">Sin datos del modelo de lluvia cerca de este punto.</p>
-      )}
     </Seccion>
   )
 }
@@ -519,14 +438,12 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const lienzoRef = useRef<HTMLDivElement>(null)
   const [mapa, setMapa] = useState<L.Map | null>(null)
   const [lluvia, setLluvia] = useState(true)
-  const [fuenteFueraRadar, setFuenteFueraRadar] = useState<'pronostico' | 'satelite'>('pronostico')
   const [zonaActiva, setZonaActiva] = useState<ZonaMapaId | null>('eeuu')
   const [viento, setViento] = useState(false)
   const [opacidad, setOpacidad] = useState(0.7)
   const [animando, setAnimando] = useState(false)
   const [cuadro, setCuadro] = useState<number | null>(null)
   const [area, setArea] = useState<AreaVisible | null>(null)
-  const [areaDebounced, setAreaDebounced] = useState<AreaVisible | null>(null)
   const [consulta, setConsulta] = useState<ConsultaPunto | null>(null)
   const [ahora, setAhora] = useState(() => Date.now())
   const [refresco, setRefresco] = useState(0)
@@ -534,12 +451,6 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const [pantallaNativa, setPantallaNativa] = useState(false)
   const [pantallaCss, setPantallaCss] = useState(false)
   const [ciclonesOn, setCiclonesOn] = useState(false)
-
-  useEffect(() => {
-    if (!area) return
-    const id = window.setTimeout(() => setAreaDebounced(area), DEBOUNCE_AREA_MS)
-    return () => window.clearTimeout(id)
-  }, [area])
 
   const compacto = ancho < ANCHO_COMPACTO
   const enPantalla = pantallaNativa || pantallaCss
@@ -595,13 +506,11 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
 
   // ---- Fuente de lluvia según el centro del mapa ----
   const centro = area ? { lat: (area.norte + area.sur) / 2, lon: (area.este + area.oeste) / 2 } : null
-  const fuente: FuenteLluvia = !centro || radarCubrePunto(centro.lat, centro.lon) ? 'radar' : fuenteFueraRadar
+  const fuente: FuenteLluvia = !centro || radarCubrePunto(centro.lat, centro.lon) ? 'radar' : 'satelite'
   const esRadar = fuente === 'radar'
-  const esModelo = fuente === 'pronostico'
-  const esSatelite = fuente === 'satelite'
 
   const tiempos = useFetch(
-    lluvia && !esModelo ? `${fuente}:${refresco}` : null,
+    lluvia ? `${fuente}:${refresco}` : null,
     esRadar ? getTiemposRadar : getTiemposSatelite,
   )
   const listaTiempos = tiempos.estado.status === 'ready' ? tiempos.estado.data : []
@@ -610,21 +519,6 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const ultimoTiempo = listaTiempos.at(-1) ?? null
   const vigencia = esRadar ? RADAR_VIGENCIA_MS : SATELITE_VIGENCIA_MS
   const lluviaVieja = ultimoTiempo !== null && ahora - Date.parse(ultimoTiempo) > vigencia
-
-  // ---- Pronóstico de lluvia por cuadrícula (Open-Meteo, fuera de EE. UU., con debounce al mover) ----
-  const claveLluviaModelo = lluvia && esModelo && areaDebounced
-    ? `lluvia-modelo:${areaDebounced.norte},${areaDebounced.sur},${areaDebounced.este},${areaDebounced.oeste}:${Math.floor(refresco / 2)}`
-    : null
-  const lluviaModeloDatos = useFetch(claveLluviaModelo, (s) => getMapaLluvia(areaDebounced!, PUNTOS_LLUVIA, s))
-  const [ultimoLluviaModelo, setUltimoLluviaModelo] = useState<RespuestaLluviaMapa | null>(null)
-  if (lluviaModeloDatos.estado.status === 'ready' && lluviaModeloDatos.estado.data !== ultimoLluviaModelo) {
-    setUltimoLluviaModelo(lluviaModeloDatos.estado.data)
-  }
-  const lluviaModeloVisible = lluvia && esModelo && lluviaModeloDatos.estado.status !== 'error' ? ultimoLluviaModelo : null
-  const lluviaModeloPunto = consulta && lluviaModeloVisible
-    ? puntoMasCercano(lluviaModeloVisible.puntos, consulta.lat, consulta.lon)
-    : null
-  const horaModelo = lluviaModeloVisible?.puntos[0]?.hora ?? null
 
   // Al cambiar de fuente se vuelve a la imagen más reciente.
   const [fuenteAnterior, setFuenteAnterior] = useState(fuente)
@@ -642,13 +536,17 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   }, [animando, listaTiempos.length])
 
   const valorLluvia = useFetch(
-    consulta?.lluvia && consulta.lluvia.fuente !== 'pronostico'
-      ? `valor:${consulta.lluvia.fuente}:${consulta.lat},${consulta.lon},${consulta.lluvia.tiempo}`
-      : null,
+    consulta?.lluvia ? `valor:${consulta.lluvia.fuente}:${consulta.lat},${consulta.lon},${consulta.lluvia.tiempo}` : null,
     (s) => {
       const { lat, lon, lluvia: l } = consulta!
       return l!.fuente === 'radar' ? getValorRadar(lat, lon, l!.tiempo, s) : getValorSatelite(lat, lon, l!.tiempo, s)
     },
+  )
+
+  const lonConsulta = consulta ? Number(lonNormal(consulta.lon).toFixed(4)) : null
+  const lugarPunto = useFetch(
+    consulta && lonConsulta !== null ? `lugar:${consulta.lat.toFixed(3)},${lonConsulta.toFixed(3)}` : null,
+    (s) => getLugarMapa(consulta!.lat, lonConsulta!, s),
   )
 
   // ---- Viento ----
@@ -692,20 +590,17 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const alClic = (latlng: L.LatLng) => {
     const lat = Number(latlng.lat.toFixed(4))
     const lon = Number(latlng.lng.toFixed(4))
-    const modeloAplica = lluvia && esModelo && lluviaModeloVisible !== null
-    const imagenAplica = lluvia && !esModelo && tiempoActual !== null && (esSatelite || radarCubrePunto(lat, lon))
-    const lluviaAplica = modeloAplica || imagenAplica
     // Con el radar no se informa "sin lluvia" fuera de su cobertura: se avisa que ahí no hay dato.
-    const fueraRadar = lluvia && esRadar && tiempoActual !== null && !radarCubrePunto(lat, lon)
+    const lluviaAplica = lluvia && tiempoActual !== null && (fuente === 'satelite' || radarCubrePunto(lat, lon))
+    const fueraRadar = lluvia && tiempoActual !== null && !lluviaAplica
     if (!lluviaAplica && !fueraRadar && !viento && !onVerPronostico) {
       setConsulta(null)
       return
     }
-    const tiempoPunto = esModelo ? (horaModelo ?? '') : (tiempoActual ?? '')
     setConsulta({
       lat,
       lon,
-      lluvia: lluviaAplica ? { fuente, tiempo: tiempoPunto } : null,
+      lluvia: lluviaAplica ? { fuente, tiempo: tiempoActual } : null,
       fueraRadar,
       ciclon: null,
     })
@@ -758,20 +653,48 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
     setAnimando((v) => !v)
   }
 
-  const verLinea = lluvia && !esModelo && tiempoActual !== null
+  const verLinea = lluvia && tiempoActual !== null
   const tamano = mapa?.getSize()
   const altoTarjeta = tamano ? Math.max(160, tamano.y - 150) : undefined
   const anchoTarjeta = tamano ? Math.min(260, tamano.x - 40) : 260
 
+  const coordsTexto = consulta ? coordenadas(consulta.lat, consulta.lon) : ''
+  const lugarData = lugarPunto.estado.status === 'ready' && lugarPunto.estado.data.encontrado
+    ? lugarPunto.estado.data
+    : null
+  const nombreUbicacion = lugarData
+    ? [lugarData.nombre, lugarData.region, lugarData.pais].filter(Boolean).join(', ')
+    : null
+
   const cuerpoPunto = consulta && (
     <div className="punto__cuerpo">
-      <p className="punto__lugar">
-        <MapPin size={14} aria-hidden="true" /> {coordenadas(consulta.lat, consulta.lon)}
-      </p>
-      {consulta.lluvia && consulta.lluvia.fuente === 'pronostico' && (
-        <SeccionLluviaModelo punto={lluviaModeloPunto} ahora={ahora} />
-      )}
-      {consulta.lluvia && consulta.lluvia.fuente !== 'pronostico' && (
+      <div className="punto__lugar">
+        <MapPin size={15} className="punto__lugar-ic" aria-hidden="true" />
+        <div className="punto__lugar-texto">
+          {lugarPunto.estado.status === 'loading' && (
+            <span className="punto__lugar-nombre">Identificando lugar…</span>
+          )}
+          {lugarPunto.estado.status === 'ready' && nombreUbicacion && (
+            <strong className="punto__lugar-nombre">{nombreUbicacion}</strong>
+          )}
+          {lugarPunto.estado.status === 'ready' && !nombreUbicacion && (
+            <strong className="punto__lugar-nombre">{coordsTexto}</strong>
+          )}
+          {lugarPunto.estado.status === 'error' && (
+            <strong className="punto__lugar-nombre">{coordsTexto}</strong>
+          )}
+          {(lugarPunto.estado.status === 'loading' || nombreUbicacion) && (
+            <span className="punto__coords">{coordsTexto}</span>
+          )}
+          {lugarPunto.estado.status === 'ready' && !nombreUbicacion && (
+            <span className="punto__coords">Zona sin localidad registrada</span>
+          )}
+          {lugarPunto.estado.status === 'error' && (
+            <span className="punto__coords">No se pudo identificar el nombre del lugar</span>
+          )}
+        </div>
+      </div>
+      {consulta.lluvia && (
         <SeccionLluvia
           fuente={consulta.lluvia.fuente}
           valor={valorLluvia.estado.status === 'ready' ? valorLluvia.estado.data : null}
@@ -791,7 +714,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
             className="btn btn--primary punto__ver-pronostico"
             onClick={() => onVerPronostico({
               id: `mapa:${consulta.lat.toFixed(3)},${lonNormal(consulta.lon).toFixed(3)}`,
-              nombre: coordenadas(consulta.lat, consulta.lon),
+              nombre: nombreUbicacion ?? coordsTexto,
               lat: consulta.lat,
               lon: Number(lonNormal(consulta.lon).toFixed(4)),
             })}
@@ -840,12 +763,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
             )
           })}
 
-          {lluvia && esModelo && <Atribucion texto={LLUVIA_MODELO_ATRIBUCION} />}
-          {lluvia && esModelo && lluviaModeloVisible && (
-            <CapaLluviaModelo datos={lluviaModeloVisible} opacidad={opacidad} />
-          )}
-
-          {lluvia && esSatelite && listaTiempos.map((t, i) => {
+          {lluvia && !esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
             return <CapaSatelite key={`s:${t}`} tiempo={t} opacidad={i === indice ? opacidad : 0} />
           })}
@@ -897,11 +815,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                 <EyeOff size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Sin capas</span>
               </BotonTip>
               <BotonTip
-                tip={esRadar
-                  ? 'Radar NOAA (EE. UU.)'
-                  : esModelo
-                    ? 'Pronóstico de lluvia: Open-Meteo (modelo)'
-                    : 'Lluvia: satélite NASA (mundial)'}
+                tip={esRadar ? 'Lluvia: radar NOAA (EE. UU.)' : 'Lluvia: satélite NASA (mundial)'}
                 lado="bottom"
                 limite={LIMITE_TIP}
                 className="mapa-seg__btn"
@@ -958,26 +872,6 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                 <output>{Math.round(opacidad * 100)}%</output>
               </label>
             )}
-            {lluvia && !esRadar && (
-              <div className="mapa-fuente-switch" role="group" aria-label="Fuente fuera de EE. UU.">
-                <button
-                  type="button"
-                  className="mapa-fuente-switch__btn"
-                  aria-pressed={esModelo}
-                  onClick={() => setFuenteFueraRadar('pronostico')}
-                >
-                  <Umbrella size={13} aria-hidden="true" /> Pronóstico
-                </button>
-                <button
-                  type="button"
-                  className="mapa-fuente-switch__btn"
-                  aria-pressed={esSatelite}
-                  onClick={() => setFuenteFueraRadar('satelite')}
-                >
-                  <Satellite size={13} aria-hidden="true" /> Satélite
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="mapa-panel mapa-zonas" role="group" aria-label="Zonas del mapa">
@@ -1022,10 +916,10 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                 <Tornado size={16} aria-hidden="true" /> Sin ciclones tropicales activos en el mundo ahora.
               </p>
             )}
-            {lluvia && !esModelo && tiempos.estado.status === 'loading' && (
+            {lluvia && tiempos.estado.status === 'loading' && (
               <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando lluvia…</p>
             )}
-            {lluvia && !esModelo && tiempos.estado.status === 'error' && (
+            {lluvia && tiempos.estado.status === 'error' && (
               <div className="mapa-aviso mapa-aviso--error" role="alert">
                 <CircleAlert size={16} aria-hidden="true" />
                 <span title={tiempos.estado.message}>
@@ -1035,23 +929,6 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                   <RefreshCw size={14} aria-hidden="true" /> Reintentar
                 </button>
               </div>
-            )}
-            {lluvia && esModelo && lluviaModeloDatos.estado.status === 'loading' && (
-              <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando pronóstico de lluvia…</p>
-            )}
-            {lluvia && esModelo && lluviaModeloDatos.estado.status === 'error' && (
-              <div className="mapa-aviso mapa-aviso--error" role="alert">
-                <CircleAlert size={16} aria-hidden="true" />
-                <span title={lluviaModeloDatos.estado.message}>
-                  No se pudo cargar el pronóstico de lluvia de {LLUVIA_MODELO_FUENTE}.
-                </span>
-                <button type="button" className="mapa-aviso__btn" onClick={lluviaModeloDatos.reintentar}>
-                  <RefreshCw size={14} aria-hidden="true" /> Reintentar
-                </button>
-              </div>
-            )}
-            {lluvia && esModelo && lluviaModeloDatos.estado.status === 'ready' && lluviaModeloDatos.estado.data.puntos.length === 0 && (
-              <p className="mapa-aviso" role="status">Sin datos de lluvia para esta zona.</p>
             )}
             {viento && vientoDatos.estado.status === 'loading' && (
               <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando viento…</p>
@@ -1098,21 +975,13 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
             <div className="mapa__leyendas">
               {lluvia && esRadar && (
                 <Leyenda
-                  titulo="Radar · lluvia"
+                  titulo="Lluvia · radar"
                   colores={LEYENDA_RADAR.map((n) => n.color)}
                   etiquetas={LEYENDA_RADAR.map((n) => n.etiqueta)}
                   extremos={['Llovizna', 'Moderada', 'Tormenta']}
                 />
               )}
-              {lluvia && esModelo && (
-                <Leyenda
-                  titulo="Pronóstico de lluvia · mm/h"
-                  colores={LEYENDA_LLUVIA_MODELO.map((n) => n.color)}
-                  etiquetas={LEYENDA_LLUVIA_MODELO.map((n) => n.etiqueta)}
-                  extremos={['Ligera', 'Moderada', 'Fuerte']}
-                />
-              )}
-              {lluvia && esSatelite && (
+              {lluvia && !esRadar && (
                 <Leyenda
                   titulo="Lluvia · satélite"
                   colores={LEYENDA_RADAR.map((n) => n.color)}
@@ -1136,33 +1005,6 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
                   extremos={['DT', 'TT', '1', '3', '5']}
                 />
               )}
-            </div>
-          )}
-
-          {lluvia && esModelo && horaModelo && (
-            <div className="mapa-panel mapa-modelo-estado" aria-live="polite">
-              <Umbrella size={18} className="mapa-modelo-estado__ic" aria-hidden="true" />
-              <div className="mapa-modelo-estado__txt">
-                <div className="mapa-linea__info">
-                  <strong>{horaDe(horaModelo)}</strong>
-                  <span>{hace(horaModelo, ahora)}</span>
-                  <span className="mapa-linea__badge mapa-linea__badge--info">Modelo</span>
-                </div>
-                <div className="mapa-linea__pie">
-                  <span className="mapa-linea__fuente">
-                    Pronóstico de lluvia · {LLUVIA_MODELO_FUENTE}
-                    <BotonTip
-                      tip="Pronóstico numérico de Open-Meteo (no es radar). Solo EE. UU. tiene radar en vivo; el radar de Colombia y Canadá queda pendiente de fuente pública abierta."
-                      lado="top"
-                      limite={LIMITE_TIP}
-                      className="mapa-linea__info-btn"
-                      aria-label="Sobre el pronóstico de lluvia"
-                    >
-                      <Info size={13} aria-hidden="true" />
-                    </BotonTip>
-                  </span>
-                </div>
-              </div>
             </div>
           )}
 

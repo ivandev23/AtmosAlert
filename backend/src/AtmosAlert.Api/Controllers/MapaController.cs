@@ -12,6 +12,7 @@ public sealed class MapaController(
     ConsultarViento viento,
     ConsultarLluviaMapa lluvia,
     ConsultarCiclones ciclones,
+    ObtenerLugarPorCoordenadas lugarPorCoordenadas,
     TimeProvider reloj,
     IHostEnvironment entorno) : ControllerBase
 {
@@ -74,6 +75,31 @@ public sealed class MapaController(
                 probabilidadPct = p.ProbabilidadPct,
                 hora = p.Hora,
             }),
+        });
+    }
+
+    /// <summary>Nombre del lugar más cercano a unas coordenadas tocadas en el mapa.</summary>
+    [HttpGet("lugar")]
+    public async Task<IActionResult> GetLugar(
+        [FromQuery] double? lat,
+        [FromQuery] double? lon,
+        CancellationToken ct)
+    {
+        if (!SolicitudClima.TryCrear(lat, lon, null, false, out var punto, out _, out var errores))
+            return BadRequest(new ValidationProblemDetails(errores));
+
+        var lugar = await lugarPorCoordenadas.EjecutarAsync(punto, ct);
+        if (lugar is null)
+            return Ok(new { encontrado = false, fuente = "OpenStreetMap Nominatim" });
+
+        return Ok(new
+        {
+            encontrado = true,
+            fuente = "OpenStreetMap Nominatim",
+            nombre = lugar.Nombre,
+            region = lugar.Region,
+            pais = lugar.Pais,
+            codigoPais = lugar.CodigoPais,
         });
     }
 

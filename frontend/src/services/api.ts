@@ -2,7 +2,7 @@ import type {
   ActividadId,
   Pronostico,
   RespuestaAlertas,
-  RespuestaLluviaMapa,
+  RespuestaLugarMapa,
   RespuestaMejorDia,
   RespuestaCiclones,
   RespuestaViento,
@@ -64,8 +64,8 @@ export interface AreaVisible {
 export const getViento = (a: AreaVisible, maxPuntos: number, signal?: AbortSignal) =>
   get<RespuestaViento>('/api/mapa/viento', { ...a, maxPuntos }, signal)
 
-export const getMapaLluvia = (a: AreaVisible, maxPuntos: number, signal?: AbortSignal) =>
-  get<RespuestaLluviaMapa>('/api/mapa/lluvia', { ...a, maxPuntos }, signal)
+export const getLugarMapa = (lat: number, lon: number, signal?: AbortSignal) =>
+  get<RespuestaLugarMapa>('/api/mapa/lugar', { lat, lon }, signal)
 
 /** En desarrollo, `?fechaCiclones=2026-10-20T12:00:00Z` en la URL simula una fecha pasada. */
 export function getCiclones(signal?: AbortSignal) {

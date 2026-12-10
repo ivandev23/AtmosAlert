@@ -164,6 +164,7 @@ public class MapaLluviaTests
             new ConsultarViento(null!),
             new ConsultarLluviaMapa(new CountingRainProvider()),
             new ConsultarCiclones(null!),
+            new ObtenerLugarPorCoordenadas(new FakeReverseProvider(null)),
             TimeProvider.System,
             new FakeEnv());
 
@@ -172,5 +173,57 @@ public class MapaLluviaTests
         var bad = Assert.IsType<BadRequestObjectResult>(resp);
         var details = Assert.IsType<ValidationProblemDetails>(bad.Value);
         Assert.True(details.Errors.ContainsKey("norte"));
+    }
+
+    private sealed class FakeReverseProvider(LugarReverso? resultado) : IReverseGeocodingProvider
+    {
+        public Task<LugarReverso?> BuscarPorCoordenadasAsync(GeoPoint punto, CancellationToken ct) =>
+            Task.FromResult(resultado);
+    }
+
+    [Fact]
+    public void Reverso_mapea_ciudad_limpia_de_colombia_y_oceano_nulo()
+    {
+        const string barranquilla = """
+        {
+          "address": {
+            "city": "Perímetro Urbano Barranquilla",
+            "county": "Barranquilla",
+            "state": "Atlántico",
+            "country": "Colombia",
+            "country_code": "co"
+          }
+        }
+        """;
+        using var doc = JsonDocument.Parse(barranquilla);
+        var lugar = NominatimReverseGeocodingProvider.Mapear(doc.RootElement);
+
+        Assert.NotNull(lugar);
+        Assert.Equal("Barranquilla", lugar!.Nombre);
+        Assert.Equal("Atlántico", lugar.Region);
+        Assert.Equal("Colombia", lugar.Pais);
+        Assert.Equal("CO", lugar.CodigoPais);
+
+        using var oceano = JsonDocument.Parse("""{"error":"Unable to geocode"}""");
+        Assert.Null(NominatimReverseGeocodingProvider.Mapear(oceano.RootElement));
+    }
+
+    [Fact]
+    public async Task Controlador_lugar_devuelve_400_con_coordenadas_invalidas()
+    {
+        var ctrl = new MapaController(
+            new ConsultarViento(null!),
+            new ConsultarLluviaMapa(new CountingRainProvider()),
+            new ConsultarCiclones(null!),
+            new ObtenerLugarPorCoordenadas(new FakeReverseProvider(null)),
+            TimeProvider.System,
+            new FakeEnv());
+
+        var resp = await ctrl.GetLugar(95, -200, default);
+
+        var bad = Assert.IsType<BadRequestObjectResult>(resp);
+        var details = Assert.IsType<ValidationProblemDetails>(bad.Value);
+        Assert.True(details.Errors.ContainsKey("lat"));
+        Assert.True(details.Errors.ContainsKey("lon"));
     }
 }

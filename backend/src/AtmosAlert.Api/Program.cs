@@ -13,6 +13,7 @@ builder.Services.AddScoped<ConsultarMejorDia>();
 builder.Services.AddScoped<ConsultarViento>();
 builder.Services.AddScoped<ConsultarLluviaMapa>();
 builder.Services.AddScoped<ConsultarCiclones>();
+builder.Services.AddScoped<ObtenerLugarPorCoordenadas>();
 builder.Services.AddScoped<RegistrarUsuario>();
 builder.Services.AddScoped<IniciarSesion>();
 builder.Services.AddScoped<ObtenerUsuarioActual>();
