@@ -1,3 +1,9 @@
+export interface Usuario {
+  id: string
+  email: string
+  creadoEn: string
+}
+
 export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje'
 
 export interface Ubicacion {

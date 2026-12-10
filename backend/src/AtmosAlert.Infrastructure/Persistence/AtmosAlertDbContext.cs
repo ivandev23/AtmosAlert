@@ -10,4 +10,7 @@ public class AtmosAlertDbContext(DbContextOptions<AtmosAlertDbContext> options) 
     public DbSet<LugarFavorito> LugaresFavoritos => Set<LugarFavorito>();
     public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<Alerta> Alertas => Set<Alerta>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AtmosAlertDbContext).Assembly);
 }

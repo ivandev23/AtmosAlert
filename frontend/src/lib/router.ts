@@ -2,9 +2,10 @@ export type Ruta = '/' | '/login' | '/registro' | '/app'
 
 export const EVENTO_NAV = 'atmos:navegar'
 
-export function navegar(path: string) {
+export function navegar(path: string, opciones: { reemplazar?: boolean } = {}) {
   if (window.location.pathname === path) return
-  window.history.pushState({}, '', path)
+  if (opciones.reemplazar) window.history.replaceState({}, '', path)
+  else window.history.pushState({}, '', path)
   window.dispatchEvent(new Event(EVENTO_NAV))
   window.scrollTo({ top: 0 })
 }
