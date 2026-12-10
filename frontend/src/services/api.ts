@@ -3,6 +3,8 @@ import type {
   Pronostico,
   RespuestaAlertas,
   RespuestaMejorDia,
+  RespuestaCiclones,
+  RespuestaViento,
   Ubicacion,
 } from '../types'
 
@@ -50,3 +52,19 @@ export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
 
 export const getMejorDia = (u: Ubicacion, actividad: ActividadId, signal?: AbortSignal) =>
   get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad }, signal)
+
+export interface AreaVisible {
+  norte: number
+  sur: number
+  este: number
+  oeste: number
+}
+
+export const getViento = (a: AreaVisible, maxPuntos: number, signal?: AbortSignal) =>
+  get<RespuestaViento>('/api/mapa/viento', { ...a, maxPuntos }, signal)
+
+/** En desarrollo, `?fechaCiclones=2026-10-20T12:00:00Z` en la URL simula una fecha pasada. */
+export function getCiclones(signal?: AbortSignal) {
+  const fecha = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('fechaCiclones') : null
+  return get<RespuestaCiclones>('/api/mapa/ciclones', fecha ? { fecha } : {}, signal)
+}

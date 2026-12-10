@@ -10,6 +10,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ConsultarAlertas>();
 builder.Services.AddScoped<ConsultarPronostico>();
 builder.Services.AddScoped<ConsultarMejorDia>();
+builder.Services.AddScoped<ConsultarViento>();
+builder.Services.AddScoped<ConsultarCiclones>();
 builder.Services.AddScoped<RegistrarUsuario>();
 builder.Services.AddScoped<IniciarSesion>();
 builder.Services.AddScoped<ObtenerUsuarioActual>();

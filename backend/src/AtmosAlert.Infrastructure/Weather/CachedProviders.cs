@@ -34,3 +34,53 @@ public sealed class CachedAlertProvider(IAlertProvider inner, IMemoryCache cache
             return inner.GetActiveAsync(point, ct);
         })!;
 }
+
+/// <summary>
+/// Caché en memoria del viento por punto (10 min). Solo se piden al proveedor, en una
+/// sola petición, los puntos que no están en caché. Los fallos no se guardan.
+/// </summary>
+public sealed class CachedWindProvider(IWindProvider inner, IMemoryCache cache) : IWindProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
+
+    public async Task<IReadOnlyList<VientoPunto>> GetCurrentWindAsync(IReadOnlyList<GeoPoint> puntos, CancellationToken ct)
+    {
+        var encontrados = new Dictionary<GeoPoint, VientoPunto>();
+        var faltan = new List<GeoPoint>();
+        foreach (var p in puntos)
+        {
+            if (cache.TryGetValue(Key(p), out VientoPunto? v) && v is not null) encontrados[p] = v;
+            else faltan.Add(p);
+        }
+
+        if (faltan.Count > 0)
+        {
+            foreach (var v in await inner.GetCurrentWindAsync(faltan, ct))
+            {
+                cache.Set(Key(v.Punto), v, Ttl);
+                encontrados[v.Punto] = v;
+            }
+        }
+
+        return puntos.Where(encontrados.ContainsKey).Select(p => encontrados[p]).ToList();
+    }
+
+    private static string Key(GeoPoint p) =>
+        $"viento:{p.Latitud.ToString("0.####", CultureInfo.InvariantCulture)},{p.Longitud.ToString("0.####", CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>Caché en memoria de ciclones (10 min por franja de 10 min). Los fallos no se guardan.</summary>
+public sealed class CachedCycloneProvider(ICycloneProvider inner, IMemoryCache cache) : ICycloneProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
+
+    public Task<IReadOnlyList<CiclonTropical>> GetRecientesAsync(DateTimeOffset ahora, CancellationToken ct)
+    {
+        var franja = ahora.ToUnixTimeSeconds() / (long)Ttl.TotalSeconds;
+        return cache.GetOrCreateAsync($"ciclones:{franja}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = Ttl;
+            return inner.GetRecientesAsync(ahora, ct);
+        })!;
+    }
+}
