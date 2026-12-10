@@ -102,3 +102,20 @@ public sealed class CachedGeocodingProvider(IGeocodingProvider inner, IMemoryCac
         })!;
     }
 }
+
+/// <summary>Caché en memoria de geocodificación inversa (24 h). Los fallos no se guardan.</summary>
+public sealed class CachedReverseGeocodingProvider(IReverseGeocodingProvider inner, IMemoryCache cache)
+    : IReverseGeocodingProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+
+    public Task<LugarReverso?> BuscarPorCoordenadasAsync(GeoPoint punto, CancellationToken ct) =>
+        cache.GetOrCreateAsync($"reverso:{Key(punto)}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = Ttl;
+            return inner.BuscarPorCoordenadasAsync(punto, ct);
+        });
+
+    private static string Key(GeoPoint p) =>
+        $"{Math.Round(p.Latitud, 3).ToString(CultureInfo.InvariantCulture)},{Math.Round(p.Longitud, 3).ToString(CultureInfo.InvariantCulture)}";
+}

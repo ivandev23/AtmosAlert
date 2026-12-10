@@ -32,6 +32,15 @@ export interface RespuestaBusquedaLugares {
   lugares: LugarBusqueda[]
 }
 
+export interface RespuestaLugarReverso {
+  encontrado: boolean
+  fuente: string
+  nombre?: string
+  region?: string
+  pais?: string
+  codigoPais?: string
+}
+
 export interface ClimaActual {
   actualizado: string
   temperatura: number

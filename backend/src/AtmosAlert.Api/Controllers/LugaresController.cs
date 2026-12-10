@@ -6,7 +6,9 @@ namespace AtmosAlert.Api.Controllers;
 
 [ApiController]
 [Route("api/lugares")]
-public sealed class LugaresController(BuscarLugares buscarLugares) : ControllerBase
+public sealed class LugaresController(
+    BuscarLugares buscarLugares,
+    ObtenerLugarPorCoordenadas lugarPorCoordenadas) : ControllerBase
 {
     [HttpGet("buscar")]
     public async Task<IActionResult> Buscar(
@@ -32,6 +34,30 @@ public sealed class LugaresController(BuscarLugares buscarLugares) : ControllerB
                 longitud = l.Longitud,
                 zonaHoraria = l.ZonaHoraria,
             }),
+        });
+    }
+
+    [HttpGet("reverso")]
+    public async Task<IActionResult> Reverso(
+        [FromQuery] double? lat,
+        [FromQuery] double? lon,
+        CancellationToken ct)
+    {
+        if (!SolicitudClima.TryCrear(lat, lon, null, false, out var punto, out _, out var errores))
+            return BadRequest(new ValidationProblemDetails(errores));
+
+        var lugar = await lugarPorCoordenadas.EjecutarAsync(punto, ct);
+        if (lugar is null)
+            return Ok(new { encontrado = false, fuente = "OpenStreetMap Nominatim" });
+
+        return Ok(new
+        {
+            encontrado = true,
+            fuente = "OpenStreetMap Nominatim",
+            nombre = lugar.Nombre,
+            region = lugar.Region,
+            pais = lugar.Pais,
+            codigoPais = lugar.CodigoPais,
         });
     }
 }

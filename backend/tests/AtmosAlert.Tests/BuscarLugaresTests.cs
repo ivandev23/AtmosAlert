@@ -228,7 +228,9 @@ public class BuscarLugaresTests
     [Fact]
     public async Task Controlador_devuelve_problem_details_400_si_la_busqueda_es_invalida()
     {
-        var ctrl = new LugaresController(new BuscarLugares(new CountingGeocodingProvider((_, _, _) => [])));
+        var ctrl = new LugaresController(
+            new BuscarLugares(new CountingGeocodingProvider((_, _, _) => [])),
+            new ObtenerLugarPorCoordenadas(new FakeReverseProvider(null)));
 
         var resp = await ctrl.Buscar("a", "COL", default);
 
@@ -236,5 +238,36 @@ public class BuscarLugaresTests
         var details = Assert.IsType<ValidationProblemDetails>(bad.Value);
         Assert.True(details.Errors.ContainsKey("q"));
         Assert.True(details.Errors.ContainsKey("pais"));
+    }
+
+    private sealed class FakeReverseProvider(LugarReverso? lugar) : IReverseGeocodingProvider
+    {
+        public Task<LugarReverso?> BuscarPorCoordenadasAsync(AtmosAlert.Domain.ValueObjects.GeoPoint punto, CancellationToken ct) =>
+            Task.FromResult(lugar);
+    }
+
+    [Fact]
+    public void Reverso_mapea_ciudad_y_oceano_nulo()
+    {
+        using var doc = JsonDocument.Parse("""
+        {
+          "address": {
+            "city": "Perímetro Urbano Barranquilla",
+            "county": "Barranquilla",
+            "state": "Atlántico",
+            "country": "Colombia",
+            "country_code": "co"
+          }
+        }
+        """);
+        var lugar = NominatimReverseGeocodingProvider.Mapear(doc.RootElement);
+        Assert.NotNull(lugar);
+        Assert.Equal("Barranquilla", lugar!.Nombre);
+        Assert.Equal("Atlántico", lugar.Region);
+        Assert.Equal("Colombia", lugar.Pais);
+        Assert.Equal("CO", lugar.CodigoPais);
+
+        using var oceano = JsonDocument.Parse("""{"error":"Unable to geocode"}""");
+        Assert.Null(NominatimReverseGeocodingProvider.Mapear(oceano.RootElement));
     }
 }
