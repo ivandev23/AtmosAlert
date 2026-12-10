@@ -66,16 +66,20 @@ export function BotonTip({ tip, lado = 'top', atajo, limite, className = '', chi
       setPosicion({ lado: nuevoLado, dx: 0, dy: 0 })
       return
     }
-    let dx = 0
-    let dy = 0
+    let deltaX = 0
+    let deltaY = 0
     if (nuevoLado === 'top' || nuevoLado === 'bottom') {
-      if (caja.left < cont.left + m) dx = cont.left + m - caja.left
-      else if (caja.right > cont.right - m) dx = cont.right - m - caja.right
+      if (caja.left < cont.left + m) deltaX = cont.left + m - caja.left
+      else if (caja.right > cont.right - m) deltaX = cont.right - m - caja.right
     } else {
-      if (caja.top < cont.top + m) dy = cont.top + m - caja.top
-      else if (caja.bottom > cont.bottom - m) dy = cont.bottom - m - caja.bottom
+      if (caja.top < cont.top + m) deltaY = cont.top + m - caja.top
+      else if (caja.bottom > cont.bottom - m) deltaY = cont.bottom - m - caja.bottom
     }
-    if (dx !== posicion.dx || dy !== posicion.dy) setPosicion({ lado: nuevoLado, dx, dy })
+    const nextDx = Math.round(posicion.dx + deltaX)
+    const nextDy = Math.round(posicion.dy + deltaY)
+    if (nuevoLado !== posicion.lado || nextDx !== posicion.dx || nextDy !== posicion.dy) {
+      setPosicion({ lado: nuevoLado, dx: nextDx, dy: nextDy })
+    }
   }, [visible, posicion, lado, limite])
 
   const { onPointerEnter, onPointerLeave, onPointerDown, onPointerUp, onFocus, onBlur, onKeyDown, onClick } = boton
