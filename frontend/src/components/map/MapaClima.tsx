@@ -6,11 +6,11 @@ import {
 } from 'react-leaflet'
 import { useReducedMotion } from 'motion/react'
 import {
-  CircleAlert, CloudRain, Droplets, EyeOff, Info, LoaderCircle, MapPin, Maximize, Minimize, Minus,
-  Pause, Play, Plus, RefreshCw, Satellite, Wind, X,
+  CircleAlert, CloudRain, Droplets, ExternalLink, EyeOff, Info, LoaderCircle, MapPin, Maximize, Minimize, Minus,
+  Pause, Play, Plus, RefreshCw, Satellite, Tornado, Wind, X,
 } from 'lucide-react'
-import type { RespuestaViento, VientoPunto } from '../../types'
-import { getViento, type AreaVisible } from '../../services/api'
+import type { Ciclon, RespuestaViento, VientoPunto } from '../../types'
+import { getCiclones, getViento, type AreaVisible } from '../../services/api'
 import { useFetch } from '../../hooks/useFetch'
 import { horaDe } from '../../lib/format'
 import {
@@ -24,11 +24,16 @@ import {
 import { LEYENDA_VIENTO, VIENTO_ATRIBUCION, VIENTO_FUENTE, nivelViento, puntoCardinal } from '../../lib/viento'
 import { MotorParticulas, crearCampo, crearRejilla } from '../../lib/particulas'
 import { BotonTip } from '../ui/Tooltip'
+import { CapaCiclones } from './CapaCiclones'
+import {
+  ALERTA_TEXTO, CICLONES_ATRIBUCION, CICLONES_FUENTE, COLOR_CATEGORIA, ORDEN_CATEGORIAS, nombreCategoria,
+} from '../../lib/ciclones'
 
 /** Centro aproximado de EE. UU. continental. */
 const CENTRO: L.LatLngTuple = [39.5, -98.35]
 const ZOOM_INICIAL = 4
-const LIMITES_MUNDO: L.LatLngBoundsExpression = [[-85, -180], [85, 180]]
+/** Solo se limita el norte y el sur: hacia los lados el mapa se repite y da la vuelta al mundo. */
+const LIMITES_MUNDO: L.LatLngBoundsExpression = [[-85.05, -100000], [85.05, 100000]]
 
 /** Mosaicos públicos de OpenStreetMap: válidos para la demo, no para producción. */
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -58,27 +63,44 @@ interface ConsultaPunto {
   lon: number
   /** Fuente e imagen de lluvia al momento del toque; null si la capa está apagada. */
   lluvia: { fuente: FuenteLluvia; tiempo: string } | null
+  /** Se tocó fuera de la cobertura del radar con el radar activo. */
+  fueraRadar: boolean
+  /** Ciclón elegido al tocar su ícono. */
+  ciclon: Ciclon | null
 }
+
+/** Longitud llevada a [-180, 180) (el mapa repetido usa valores fuera de ese rango). */
+const lonNormal = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180
 
 function leerArea(map: L.Map): AreaVisible {
   const b = map.getBounds()
   const r = (n: number) => Math.round(n * 100) / 100
+  // Al alejarse mucho se ve más de una vuelta: se pide como mucho 360° alrededor del centro.
+  let oeste = b.getWest()
+  let este = b.getEast()
+  if (este - oeste > 360) {
+    const centro = (este + oeste) / 2
+    oeste = centro - 180
+    este = centro + 180
+  }
   return {
     norte: r(Math.min(90, b.getNorth())),
     sur: r(Math.max(-90, b.getSouth())),
-    este: r(Math.min(180, b.getEast())),
-    oeste: r(Math.max(-180, b.getWest())),
+    este: r(Math.min(540, este)),
+    oeste: r(Math.max(-540, oeste)),
   }
 }
 
 const mismaArea = (a: AreaVisible | null, b: AreaVisible) =>
   a !== null && a.norte === b.norte && a.sur === b.sur && a.este === b.este && a.oeste === b.oeste
 
-function EventosMapa({ onArea, onClick }: {
+function EventosMapa({ onArea, onClick, onZoom }: {
   onArea: (a: AreaVisible) => void
   onClick: (latlng: L.LatLng) => void
+  onZoom: (z: number) => void
 }) {
   const map = useMapEvents({
+    zoomend: () => onZoom(map.getZoom()),
     moveend: () => onArea(leerArea(map)),
     resize: () => onArea(leerArea(map)),
     click: (e) => onClick(e.latlng),
@@ -171,11 +193,13 @@ function hace(iso: string, ahora: number): string {
   const min = Math.max(0, Math.round((ahora - Date.parse(iso)) / 60000))
   if (min === 0) return 'ahora'
   if (min < 90) return `hace ${min} min`
-  return `hace ${Math.round(min / 60)} h`
+  if (min < 48 * 60) return `hace ${Math.round(min / 60)} h`
+  return `hace ${Math.round(min / 1440)} d`
 }
 
-function coordenadas(lat: number, lon: number): string {
+function coordenadas(lat: number, lonMapa: number): string {
   const f = (n: number) => Math.abs(n).toFixed(2)
+  const lon = lonNormal(lonMapa)
   return `${f(lat)}° ${lat >= 0 ? 'N' : 'S'}, ${f(lon)}° ${lon >= 0 ? 'E' : 'O'}`
 }
 
@@ -199,7 +223,7 @@ const progreso = (pct: number) => ({ '--progreso': `${pct}%` }) as CSSProperties
 function Seccion({ icono, titulo, tipo, children }: {
   icono: ReactNode
   titulo: string
-  tipo: 'radar' | 'viento'
+  tipo: 'radar' | 'viento' | 'ciclon'
   children: ReactNode
 }) {
   return (
@@ -299,6 +323,56 @@ function SeccionViento({ punto }: { punto: VientoPunto | null }) {
   )
 }
 
+function SeccionFueraRadar() {
+  return (
+    <Seccion icono={<Droplets size={14} />} titulo="Lluvia · radar" tipo="radar">
+      <p className="punto__aviso">
+        El radar de NOAA no cubre este punto. Centra el mapa fuera de EE. UU. para ver la lluvia estimada por satélite.
+      </p>
+    </Seccion>
+  )
+}
+
+function SeccionCiclon({ c, ahora }: { c: Ciclon; ahora: number }) {
+  const a = c.actual
+  const color = COLOR_CATEGORIA[c.categoria]
+  const siguiente = c.pronostico[0]
+  return (
+    <Seccion icono={<Tornado size={14} />} titulo="Ciclón tropical" tipo="ciclon">
+      <p className="punto__ciclon-nombre">{c.nombre}</p>
+      <div className="punto__principal">
+        <span className="punto__valor" style={{ color }}>
+          {Math.round(a.vientoKmh)}<small> km/h</small>
+        </span>
+        <span className="punto__pill">
+          <i style={{ background: color }} aria-hidden="true" />
+          {nombreCategoria(c.categoria, a.lat, a.lon)}
+        </span>
+      </div>
+      <dl className="punto__datos">
+        {a.rafagaKmh !== null && <Dato etiqueta="Ráfagas" valor={kmh(a.rafagaKmh)} />}
+        {a.presionHpa !== null && <Dato etiqueta="Presión" valor={`${Math.round(a.presionHpa)} hPa`} />}
+        <Dato etiqueta="Último aviso" valor={`${horaDe(a.fecha)} (${hace(a.fecha, ahora)})`} />
+        <Dato etiqueta="Alerta GDACS" valor={<span className={`punto__alerta punto__alerta--${c.alerta}`}>{ALERTA_TEXTO[c.alerta]}</span>} />
+        {siguiente && (
+          <Dato etiqueta="Pronóstico" valor={`${Math.round(siguiente.vientoKmh)} km/h · ${horaDe(siguiente.fecha)}`} />
+        )}
+      </dl>
+      <p className="punto__fuente">
+        Fuente: {CICLONES_FUENTE} · avisos de {c.agencia}
+        {c.reporte && (
+          <>
+            {' · '}
+            <a href={c.reporte} target="_blank" rel="noopener noreferrer">
+              Reporte <ExternalLink size={11} aria-hidden="true" />
+            </a>
+          </>
+        )}
+      </p>
+    </Seccion>
+  )
+}
+
 function Leyenda({ titulo, colores, etiquetas, extremos }: {
   titulo: string
   colores: string[]
@@ -338,6 +412,8 @@ export default function MapaClima() {
   const [ancho, setAncho] = useState(1024)
   const [pantallaNativa, setPantallaNativa] = useState(false)
   const [pantallaCss, setPantallaCss] = useState(false)
+  const [ciclonesOn, setCiclonesOn] = useState(false)
+  const [zoom, setZoom] = useState(ZOOM_INICIAL)
 
   const compacto = ancho < ANCHO_COMPACTO
   const enPantalla = pantallaNativa || pantallaCss
@@ -442,19 +518,40 @@ export default function MapaClima() {
   const vientoVisible = viento && vientoDatos.estado.status !== 'error' ? ultimoViento : null
   const vientoPunto = consulta && vientoVisible ? puntoMasCercano(vientoVisible.puntos, consulta.lat, consulta.lon) : null
 
+  // ---- Ciclones: se consultan siempre (caché de 10 min) para avisar aunque la capa esté apagada ----
+  const ciclonesDatos = useFetch(`ciclones:${Math.floor(refresco / 2)}`, getCiclones)
+  const listaCiclones = ciclonesDatos.estado.status === 'ready' ? ciclonesDatos.estado.data.ciclones : []
+  const masFuerte = listaCiclones[0] ?? null
+
+  const elegirCiclon = (c: Ciclon, lon: number) =>
+    setConsulta({ lat: c.actual.lat, lon, lluvia: null, fueraRadar: false, ciclon: c })
+
+  const verCiclones = () => {
+    setCiclonesOn(true)
+    if (masFuerte && mapa) mapa.flyTo([masFuerte.actual.lat, masFuerte.actual.lon], Math.max(mapa.getZoom(), 4), { animate: !reducido })
+  }
+
+  // Suavizado según el zoom: los datos de lluvia tienen celdas fijas (radar ~1 km, satélite ~10 km)
+  // que al acercarse se ven como cuadros; un desenfoque proporcional las funde sin perder la forma.
+  const suavizado = {
+    '--suavizado-satelite': `${Math.min(12, Math.max(1.5, 2 ** (zoom - 5) * 4))}px`,
+    '--suavizado-radar': `${zoom >= 7 ? Math.min(3, 2 ** (zoom - 9) * 2) : 0}px`,
+  } as CSSProperties
+
   // ---- Interacción ----
   const actualizarArea = useCallback((a: AreaVisible) => setArea((prev) => (mismaArea(prev, a) ? prev : a)), [])
 
   const alClic = (latlng: L.LatLng) => {
     const lat = Number(latlng.lat.toFixed(4))
     const lon = Number(latlng.lng.toFixed(4))
-    // Con el radar no se informa "sin lluvia" fuera de su cobertura: ahí no hay dato.
+    // Con el radar no se informa "sin lluvia" fuera de su cobertura: se avisa que ahí no hay dato.
     const lluviaAplica = lluvia && tiempoActual !== null && (fuente === 'satelite' || radarCubrePunto(lat, lon))
-    if (!lluviaAplica && !viento) {
+    const fueraRadar = lluvia && tiempoActual !== null && !lluviaAplica
+    if (!lluviaAplica && !fueraRadar && !viento) {
       setConsulta(null)
       return
     }
-    setConsulta({ lat, lon, lluvia: lluviaAplica ? { fuente, tiempo: tiempoActual } : null })
+    setConsulta({ lat, lon, lluvia: lluviaAplica ? { fuente, tiempo: tiempoActual } : null, fueraRadar, ciclon: null })
 
     // En celular la hoja inferior tapa la mitad de abajo: se sube el punto al tercio superior.
     if (compacto && mapa) {
@@ -486,10 +583,11 @@ export default function MapaClima() {
     return () => window.removeEventListener('keydown', tecla)
   }, [alternarPantalla, mapa])
 
-  const sinCapas = !lluvia && !viento
+  const sinCapas = !lluvia && !viento && !ciclonesOn
   const elegirSinCapas = () => {
     setLluvia(false)
     setViento(false)
+    setCiclonesOn(false)
     setAnimando(false)
     setConsulta(null)
   }
@@ -523,7 +621,9 @@ export default function MapaClima() {
           ahora={ahora}
         />
       )}
-      {viento && <SeccionViento punto={vientoPunto} />}
+      {consulta.fueraRadar && <SeccionFueraRadar />}
+      {consulta.ciclon && <SeccionCiclon c={consulta.ciclon} ahora={ahora} />}
+      {viento && !consulta.ciclon && <SeccionViento punto={vientoPunto} />}
     </div>
   )
 
@@ -532,7 +632,7 @@ export default function MapaClima() {
 
   return (
     <div ref={raiz} className={clasesRaiz}>
-      <div ref={lienzoRef} className="mapa__canvas">
+      <div ref={lienzoRef} className="mapa__canvas" style={suavizado}>
         <MapContainer
           ref={setMapa}
           center={CENTRO}
@@ -541,12 +641,12 @@ export default function MapaClima() {
           maxZoom={11}
           maxBounds={LIMITES_MUNDO}
           maxBoundsViscosity={1}
-          worldCopyJump={false}
+          worldCopyJump
           zoomControl={false}
           className="mapa__leaflet"
         >
           <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} className="mapa__base" />
-          <EventosMapa onArea={actualizarArea} onClick={alClic} />
+          <EventosMapa onArea={actualizarArea} onClick={alClic} onZoom={setZoom} />
 
           {lluvia && esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
@@ -559,6 +659,8 @@ export default function MapaClima() {
                 opacity={i === indice ? opacidad : 0}
                 attribution={RADAR_ATRIBUCION}
                 zIndex={10}
+                className="mapa__radar"
+                detectRetina
               />
             )
           })}
@@ -580,6 +682,9 @@ export default function MapaClima() {
 
           {viento && <Atribucion texto={VIENTO_ATRIBUCION} />}
           {vientoVisible && <CapaParticulas datos={vientoVisible} estatico={reducido} />}
+
+          {ciclonesOn && <Atribucion texto={CICLONES_ATRIBUCION} />}
+          {ciclonesOn && <CapaCiclones ciclones={listaCiclones} onElegir={elegirCiclon} />}
 
           {consulta && compacto && (
             <CircleMarker
@@ -615,11 +720,11 @@ export default function MapaClima() {
                 lado="bottom"
                 limite={LIMITE_TIP}
                 className="mapa-seg__btn"
-                aria-label="Ninguna"
+                aria-label="Sin capas"
                 aria-pressed={sinCapas}
                 onClick={elegirSinCapas}
               >
-                <EyeOff size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Ninguna</span>
+                <EyeOff size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Sin capas</span>
               </BotonTip>
               <BotonTip
                 tip={esRadar ? 'Lluvia: radar NOAA (EE. UU.)' : 'Lluvia: satélite NASA (mundial)'}
@@ -643,6 +748,23 @@ export default function MapaClima() {
               >
                 <Wind size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Viento</span>
               </BotonTip>
+              <BotonTip
+                tip={listaCiclones.length > 0
+                  ? `Ciclones tropicales: ${listaCiclones.length} activo${listaCiclones.length === 1 ? '' : 's'}`
+                  : 'Ciclones tropicales (GDACS)'}
+                lado="bottom"
+                limite={LIMITE_TIP}
+                className="mapa-seg__btn"
+                aria-label="Ciclones"
+                aria-pressed={ciclonesOn}
+                onClick={() => {
+                  setCiclonesOn((v) => !v)
+                  setConsulta(null)
+                }}
+              >
+                <Tornado size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Ciclones</span>
+                {listaCiclones.length > 0 && <span className="mapa-seg__cuenta" aria-hidden="true">{listaCiclones.length}</span>}
+              </BotonTip>
             </div>
             {lluvia && (
               <label className="mapa-opacidad">
@@ -665,6 +787,33 @@ export default function MapaClima() {
           </div>
 
           <div className="mapa__avisos" aria-live="polite">
+            {masFuerte && !ciclonesOn && (
+              <button type="button" className="mapa-aviso mapa-aviso--ciclon" onClick={verCiclones}>
+                <Tornado size={16} aria-hidden="true" />
+                <span>
+                  {listaCiclones.length === 1 ? 'Ciclón activo: ' : `${listaCiclones.length} ciclones activos · `}
+                  <strong>{masFuerte.nombre}</strong> ({nombreCategoria(masFuerte.categoria, masFuerte.actual.lat, masFuerte.actual.lon)})
+                </span>
+                <span className="mapa-aviso__ver">Ver</span>
+              </button>
+            )}
+            {ciclonesOn && ciclonesDatos.estado.status === 'loading' && (
+              <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Buscando ciclones…</p>
+            )}
+            {ciclonesOn && ciclonesDatos.estado.status === 'error' && (
+              <div className="mapa-aviso mapa-aviso--error" role="alert">
+                <CircleAlert size={16} aria-hidden="true" />
+                <span title={ciclonesDatos.estado.message}>No se pudo consultar GDACS.</span>
+                <button type="button" className="mapa-aviso__btn" onClick={ciclonesDatos.reintentar}>
+                  <RefreshCw size={14} aria-hidden="true" /> Reintentar
+                </button>
+              </div>
+            )}
+            {ciclonesOn && ciclonesDatos.estado.status === 'ready' && listaCiclones.length === 0 && (
+              <p className="mapa-aviso" role="status">
+                <Tornado size={16} aria-hidden="true" /> Sin ciclones tropicales activos en el mundo ahora.
+              </p>
+            )}
             {lluvia && tiempos.estado.status === 'loading' && (
               <p className="mapa-aviso"><LoaderCircle size={16} className="mapa__girar" aria-hidden="true" /> Cargando lluvia…</p>
             )}
@@ -720,7 +869,7 @@ export default function MapaClima() {
 
         {/* Abajo: leyendas y línea de tiempo */}
         <div className={`mapa__abajo${consulta && compacto ? ' mapa__abajo--oculto' : ''}`}>
-          {(lluvia || viento) && (
+          {(lluvia || viento || (ciclonesOn && listaCiclones.length > 0)) && (
             <div className="mapa__leyendas">
               {lluvia && esRadar && (
                 <Leyenda
@@ -744,6 +893,14 @@ export default function MapaClima() {
                   colores={LEYENDA_VIENTO.map((n) => n.color)}
                   etiquetas={LEYENDA_VIENTO.map((n) => `${n.etiqueta} km/h`)}
                   extremos={['0', '20', '40', '60+']}
+                />
+              )}
+              {ciclonesOn && listaCiclones.length > 0 && (
+                <Leyenda
+                  titulo="Ciclones · categoría"
+                  colores={ORDEN_CATEGORIAS.map((c) => COLOR_CATEGORIA[c])}
+                  etiquetas={ORDEN_CATEGORIAS.map((c) => nombreCategoria(c, 20, -60))}
+                  extremos={['DT', 'TT', '1', '3', '5']}
                 />
               )}
             </div>

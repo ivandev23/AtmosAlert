@@ -8,7 +8,7 @@
 | 2026-12-09 | Mapa: área fuera de EE. UU. (Europa) | OK | Muestra "Sin cobertura de radar aquí" y botón para volver |
 | 2026-12-09 | Mapa: backend apagado con la capa de viento activa | OK | Mensaje de error claro con botón Reintentar |
 | 2026-12-09 | Mapa: vista de celular (390 px) | OK | Barra de capas con desplazamiento horizontal y leyenda compacta |
-| 2026-12-09 | Mapa: radar contra weather.gov en 2 puntos | Pendiente | Revisión manual del equipo |
+| 2026-12-09 | Mapa: radar contra weather.gov en 2 puntos | OK | Mismo punto en nowCOAST y en opengeo.ncep.noaa.gov (servidor de radar.weather.gov): (34.6,-84.6) 27 dBZ vs. verde 25-30 dBZ; (30.0,-86.8) 29 dBZ vs. verde oscuro ~30 dBZ |
 | 2026-12-09 | Mapa: partículas de viento con radar activo (escritorio) | OK | 60 FPS estables, peor cuadro 17 ms; un solo canvas |
 | 2026-12-09 | Mapa: tarjeta del punto con radar y viento | OK | Se corrigió un bucle de render al desplazar el mapa para encajar la tarjeta |
 | 2026-12-09 | Mapa: modo compacto (mapa de ~230 px de ancho) | OK | Capas solo con íconos, leyendas mini y línea de tiempo en una fila |
@@ -16,3 +16,7 @@
 | 2026-12-09 | Mapa: pantalla completa y salida con Escape | OK | En el navegador de pruebas cayó al modo CSS; el mapa se redimensiona |
 | 2026-12-09 | Mapa: celular (390 px) con hoja inferior al tocar un punto | OK | El punto sube para no quedar bajo la hoja |
 | 2026-12-09 | Mapa: tooltips con mouse, teclado (Tab/Escape) y pulsación larga | OK | Se voltean si no caben en el mapa |
+| 2026-12-09 | Mapa: vuelta al mundo (Asia al oeste de EE. UU.) con viento | OK | El viento cruza el antimeridiano (lon > 180) sin cortes |
+| 2026-12-09 | Mapa: suavizado de lluvia según el zoom | OK | Radar a zoom 7 y satélite sin cuadros visibles |
+| 2026-12-09 | Mapa: detector de ciclones con fecha simulada 2026-10-20 | OK | Champi, tifón cat. 5 (287 km/h, JTWC): aviso, trayectoria, pronóstico y tarjeta |
+| 2026-12-09 | Mapa: ciclones hoy | OK | GDACS sin ciclones activos: se muestra "Sin ciclones tropicales activos" |

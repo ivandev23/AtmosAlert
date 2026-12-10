@@ -23,7 +23,10 @@ export function radarCubre(l: AreaVisible): boolean {
 }
 
 /** Si un punto cae dentro del mosaico de radar de NOAA. */
-export const radarCubrePunto = (lat: number, lon: number) => radarCubre({ norte: lat, sur: lat, este: lon, oeste: lon })
+export function radarCubrePunto(lat: number, lonMapa: number): boolean {
+  const lon = ((((lonMapa + 180) % 360) + 360) % 360) - 180
+  return radarCubre({ norte: lat, sur: lat, este: lon, oeste: lon })
+}
 
 /** Horas (ISO) de las últimas imágenes disponibles, de la más vieja a la más reciente. */
 export async function getTiemposRadar(signal?: AbortSignal): Promise<string[]> {
@@ -48,7 +51,8 @@ export async function getTiemposRadar(signal?: AbortSignal): Promise<string[]> {
 }
 
 /** Reflectividad (dBZ) en un punto para una imagen dada; null si no hay eco. */
-export async function getValorRadar(lat: number, lon: number, tiempo: string, signal?: AbortSignal): Promise<number | null> {
+export async function getValorRadar(lat: number, lonMapa: number, tiempo: string, signal?: AbortSignal): Promise<number | null> {
+  const lon = ((((lonMapa + 180) % 360) + 360) % 360) - 180
   const d = 0.01
   const qs = new URLSearchParams({
     service: 'WMS',

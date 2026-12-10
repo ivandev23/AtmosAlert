@@ -1106,7 +1106,8 @@ button { cursor: pointer; }
 
 /* Mapa base apagado para que resalten lluvia y viento */
 .mapa__base { filter: saturate(0.45) brightness(1.04) contrast(0.92); }
-.mapa__satelite { image-rendering: auto; }
+.mapa__satelite { filter: blur(var(--suavizado-satelite, 2px)) saturate(1.15); }
+.mapa__radar { filter: blur(var(--suavizado-radar, 0px)); }
 .mapa__particulas { position: absolute; top: 0; left: 0; pointer-events: none; }
 
 /* Pantalla completa */
@@ -1520,12 +1521,12 @@ button { cursor: pointer; }
 .mapa__leaflet .punto .leaflet-popup-scrolled { border: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c5d0dc transparent; }
 
 .mapa__leaflet .punto a.leaflet-popup-close-button {
-  top: 6px;
-  right: 6px;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  font: 400 20px/36px var(--font-text);
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font: 400 22px/44px var(--font-text);
   color: var(--text-2);
 }
 
@@ -1558,8 +1559,8 @@ button { cursor: pointer; }
 .mapa-hoja__cerrar {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 12px;
   background: rgb(20 33 61 / 5%);
@@ -1660,6 +1661,89 @@ button { cursor: pointer; }
 .punto__cargando span:first-child { width: 60%; height: 22px; }
 @keyframes punto-brillo { to { background-position: -200% 0; } }
 
+/* Ciclones */
+.ciclon-icono { position: relative; }
+.ciclon-icono__giro {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 4px rgb(20 33 61 / 35%));
+  animation: ciclon-gira 2.4s linear infinite;
+}
+
+/* Gira en sentido contrario a las agujas del reloj, como en el hemisferio norte */
+@keyframes ciclon-gira { to { transform: rotate(-360deg); } }
+.ciclon-icono--sur .ciclon-icono__giro { animation-direction: reverse; }
+.ciclon-icono--sur svg { transform: scaleX(-1); }
+
+.ciclon-icono__cat {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  font: 700 10px/14px var(--font-text);
+  text-align: center;
+}
+
+.ciclon-icono__nombre {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(20 33 61 / 85%);
+  color: #fff;
+  font: 700 11px/16px var(--font-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mapa-seg__btn { position: relative; }
+.mapa-seg__cuenta {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bad);
+  color: #fff;
+  font: 700 10px/16px var(--font-text);
+}
+
+.mapa-aviso--ciclon {
+  border: 0;
+  background: #fdeef2;
+  color: #8e1a3a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.mapa-aviso--ciclon:hover { background: #fbe0e7; }
+.mapa-aviso--ciclon:focus-visible { outline: 3px solid rgb(142 26 58 / 35%); outline-offset: 2px; }
+.mapa-aviso__ver { margin-left: 4px; padding: 2px 10px; border-radius: 999px; background: #fff; }
+
+.punto__chip--ciclon { background: #fdeef2; color: #8e1a3a; }
+.punto__cuerpo .punto__ciclon-nombre { margin-top: 6px; font-family: var(--font-title); font-size: 18px; font-weight: 700; color: var(--text); }
+.punto__cuerpo .punto__aviso { margin: 8px 0 4px; font-size: 13px; color: var(--text-2); }
+.punto__alerta--verde { color: var(--ok); }
+.punto__alerta--naranja { color: var(--warn); }
+.punto__alerta--roja { color: var(--bad); }
+.punto__fuente a { display: inline-flex; align-items: center; gap: 2px; color: var(--brand); font-weight: 600; }
+
 /* Diseño compacto (según el ancho del mapa, no de la pantalla) */
 .mapa--compacto .mapa__canvas { border-radius: 20px; }
 .mapa--compacto.mapa--pantalla .mapa__canvas { border-radius: 0; }
@@ -1715,7 +1799,8 @@ button { cursor: pointer; }
   .mapa-linea__badge--ok::before,
   .punto__cargando span,
   .tip__burbuja,
-  .mapa-hoja { animation: none; }
+  .mapa-hoja,
+  .ciclon-icono__giro { animation: none; }
   .mapa-seg__btn,
   .mapa-linea__play,
   .mapa__abajo,

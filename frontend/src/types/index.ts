@@ -84,3 +84,36 @@ export interface RespuestaViento {
   pasoGrados: number
   puntos: VientoPunto[]
 }
+
+export type CategoriaCiclon = 'depresion' | 'tormenta' | 'cat1' | 'cat2' | 'cat3' | 'cat4' | 'cat5'
+
+export interface PuntoCiclon {
+  lat: number
+  lon: number
+  fecha: string
+  vientoKmh: number
+  rafagaKmh: number | null
+  presionHpa: number | null
+  categoria: CategoriaCiclon
+}
+
+export interface Ciclon {
+  id: string
+  nombre: string
+  agencia: string
+  alerta: 'verde' | 'naranja' | 'roja'
+  categoria: CategoriaCiclon
+  esHuracan: boolean
+  actual: PuntoCiclon
+  trayectoria: PuntoCiclon[]
+  pronostico: PuntoCiclon[]
+  /** Polígono [lat, lon] del cono de incertidumbre; vacío si no hay. */
+  cono: [number, number][]
+  reporte: string | null
+}
+
+export interface RespuestaCiclones {
+  fuente: string
+  consultado: string
+  ciclones: Ciclon[]
+}

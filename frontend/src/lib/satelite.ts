@@ -80,7 +80,9 @@ function getPaleta(): Promise<EntradaColor[]> {
  * Lluvia (mm/h) en un punto: se lee el píxel de la imagen y se busca su color en la
  * paleta oficial. null si el píxel es transparente (sin lluvia).
  */
-export async function getValorSatelite(lat: number, lon: number, tiempo: string, signal?: AbortSignal): Promise<number | null> {
+export async function getValorSatelite(lat: number, lonMapa: number, tiempo: string, signal?: AbortSignal): Promise<number | null> {
+  // El mapa repetido usa longitudes fuera de ±180: el mosaico se busca en la vuelta principal.
+  const lon = ((((lonMapa + 180) % 360) + 360) % 360) - 180
   const z = SATELITE_ZOOM_NATIVO
   const n = 2 ** z
   const rad = (lat * Math.PI) / 180
