@@ -1,8 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { CircleAlert, Globe, History, Info, LoaderCircle, MapPin, RefreshCw, Search, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { CircleAlert, History, Info, LoaderCircle, MapPin, RefreshCw, Search, X } from 'lucide-react'
 import type { LugarBusqueda, Ubicacion } from '../../types'
 import { buscarLugares } from '../../services/api'
-import { FILTROS_REGION, type FiltroRegionId } from '../../lib/cities'
 import { guardarLugarReciente, leerLugaresRecientes } from '../../lib/lugaresRecientes'
 
 const DEBOUNCE_MS = 300
@@ -42,7 +41,6 @@ interface Props {
 
 export function BuscadorLugares({ ubicacion, onSelect }: Props) {
   const [texto, setTexto] = useState('')
-  const [regionId, setRegionId] = useState<FiltroRegionId>('mundo')
   const [abierto, setAbierto] = useState(false)
   const [indiceActivo, setIndiceActivo] = useState(-1)
   const [intento, setIntento] = useState(0)
@@ -53,11 +51,6 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
   const listboxId = useId()
   const contenedorRef = useRef<HTMLDivElement>(null)
   const opcionesRef = useRef<(HTMLButtonElement | null)[]>([])
-
-  const regionActual = useMemo(
-    () => FILTROS_REGION.find((r) => r.id === regionId) ?? FILTROS_REGION[0],
-    [regionId],
-  )
 
   useEffect(() => {
     const alClickFuera = (e: PointerEvent) => {
@@ -70,14 +63,14 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
   }, [])
 
   const consulta = texto.trim()
-  const claveBusqueda = consulta.length >= MIN_BUSQUEDA ? `${regionId}:${consulta}#${intento}` : null
+  const claveBusqueda = consulta.length >= MIN_BUSQUEDA ? `${consulta}#${intento}` : null
 
   useEffect(() => {
     if (claveBusqueda === null) return
 
     const ctrl = new AbortController()
     const timer = window.setTimeout(() => {
-      buscarLugares(consulta, regionActual.paisParam, ctrl.signal)
+      buscarLugares(consulta, undefined, ctrl.signal)
         .then((res) => {
           if (ctrl.signal.aborted) return
           if (res.lugares.length === 0) {
@@ -100,7 +93,7 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
       window.clearTimeout(timer)
       ctrl.abort()
     }
-  }, [claveBusqueda, consulta, regionActual.paisParam])
+  }, [claveBusqueda, consulta])
 
   const estado: EstadoBusqueda =
     consulta.length === 0
@@ -155,25 +148,6 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
 
   return (
     <div className="buscador">
-      <div className="buscador__filtros" role="group" aria-label="Filtrar búsqueda por región">
-        {FILTROS_REGION.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="filtro-chip"
-            aria-pressed={regionId === r.id}
-            onClick={() => {
-              setRegionId(r.id)
-              setIndiceActivo(-1)
-              if (texto.trim().length >= MIN_BUSQUEDA) setAbierto(true)
-            }}
-          >
-            <Globe size={14} aria-hidden="true" />
-            <span>{r.etiqueta}</span>
-          </button>
-        ))}
-      </div>
-
       <div className="buscador__caja" ref={contenedorRef}>
         <label htmlFor={inputId} className="sr-only">
           Buscar ciudad o lugar
@@ -192,7 +166,7 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
                 ? `${listboxId}-opt-${indiceActivo}`
                 : undefined
             }
-            placeholder={`Buscar lugar en ${regionActual.etiqueta.toLowerCase()}…`}
+            placeholder="Buscar ciudad o lugar…"
             value={texto}
             maxLength={MAX_BUSQUEDA}
             onFocus={() => {
@@ -256,18 +230,8 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
               <div className="buscador__estado" role="status">
                 <Search size={16} aria-hidden="true" />
                 <span className="buscador__estado-txt">
-                  Sin resultados para «{estado.consulta}»
-                  {regionId !== 'mundo' ? ` en ${regionActual.etiqueta}` : ''}.
+                  Sin resultados para «{estado.consulta}».
                 </span>
-                {regionId !== 'mundo' && (
-                  <button
-                    type="button"
-                    className="buscador__accion"
-                    onClick={() => setRegionId('mundo')}
-                  >
-                    Buscar en todo el mundo
-                  </button>
-                )}
               </div>
             )}
 
