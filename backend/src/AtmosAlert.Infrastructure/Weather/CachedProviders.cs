@@ -154,3 +154,20 @@ public sealed class CachedGeocodingProvider(IGeocodingProvider inner, IMemoryCac
         })!;
     }
 }
+
+/// <summary>Caché en memoria de observación real METAR (5 min). Los fallos no se guardan.</summary>
+public sealed class CachedObservationProvider(IObservationProvider inner, IMemoryCache cache) : IObservationProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
+
+    public async Task<ResultadoObservacion> GetNearestAsync(GeoPoint point, CancellationToken ct)
+    {
+        var clave = $"obs:{CachedWeatherProvider.Key(point)}";
+        if (cache.TryGetValue(clave, out ResultadoObservacion? cached) && cached is not null)
+            return cached;
+
+        var resultado = await inner.GetNearestAsync(point, ct);
+        cache.Set(clave, resultado, Ttl);
+        return resultado;
+    }
+}

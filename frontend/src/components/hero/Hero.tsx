@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { CalendarCheck, LocateFixed, MapPin } from 'lucide-react'
+import { CalendarCheck, CircleAlert, Cpu, LocateFixed, MapPin, Radio } from 'lucide-react'
 import type { Pronostico, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { categoriaCielo, etiquetaClima } from '../../lib/weather'
@@ -87,8 +87,34 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
                   </p>
                   <p className="hero__cond">{etiquetaClima(pronostico.data.actual.codigoClima)}</p>
                   <p className="hero__feels">
-                    Sensación térmica <strong>{Math.round(pronostico.data.actual.sensacionTermica)}°C</strong> ·
-                    Actualizado {horaLocal(pronostico.data.actual.actualizado)}
+                    Sensación térmica <strong>{Math.round(pronostico.data.actual.sensacionTermica)}°C</strong> ·{' '}
+                    {pronostico.data.fuenteActual?.estado === 'real'
+                      ? `Reporte ${horaLocal(pronostico.data.actual.actualizado)}`
+                      : `Bloque modelo ${horaLocal(pronostico.data.actual.actualizado)}`}
+                  </p>
+                  <p
+                    className={`hero__fuente hero__fuente--${pronostico.data.fuenteActual?.estado ?? 'modelo'}`}
+                    title={pronostico.data.fuenteActual?.estacionNombre ?? undefined}
+                  >
+                    {pronostico.data.fuenteActual?.estado === 'real' ? (
+                      <>
+                        <Radio size={14} aria-hidden="true" />
+                        <span>
+                          Estación real {pronostico.data.fuenteActual.estacionId}
+                          {pronostico.data.fuenteActual.distanciaKm != null && ` (${pronostico.data.fuenteActual.distanciaKm} km)`}
+                        </span>
+                      </>
+                    ) : pronostico.data.fuenteActual?.estado === 'no_disponible' ? (
+                      <>
+                        <CircleAlert size={14} aria-hidden="true" />
+                        <span>Estación METAR no disponible · Estimación Open-Meteo</span>
+                      </>
+                    ) : (
+                      <>
+                        <Cpu size={14} aria-hidden="true" />
+                        <span>Estimación de modelo · Open-Meteo (sin estación cercana)</span>
+                      </>
+                    )}
                   </p>
                 </>
               )}

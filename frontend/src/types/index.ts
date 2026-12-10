@@ -60,8 +60,16 @@ export interface DiaPronostico {
   uv: number
 }
 
+export interface FuenteObservacion {
+  estado: 'real' | 'modelo' | 'no_disponible'
+  estacionId?: string | null
+  estacionNombre?: string | null
+  distanciaKm?: number | null
+}
+
 export interface Pronostico {
   zonaHoraria: string
+  fuenteActual?: FuenteObservacion | null
   actual: ClimaActual
   dias: DiaPronostico[]
 }

@@ -16,7 +16,8 @@ public record ClimaActual(
 
 public record Pronostico(
     string ZonaHoraria, ClimaActual Actual, IReadOnlyList<PronosticoDiario> Dias,
-    IReadOnlyList<PronosticoHorario>? Horas = null);
+    IReadOnlyList<PronosticoHorario>? Horas = null,
+    FuenteObservacion? FuenteActual = null);
 
 public interface IWeatherProvider
 {

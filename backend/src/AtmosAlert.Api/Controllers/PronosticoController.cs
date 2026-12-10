@@ -1,4 +1,5 @@
 using AtmosAlert.Api.Validation;
+using AtmosAlert.Application.Ports;
 using AtmosAlert.Application.UseCases;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,6 +23,18 @@ public sealed class PronosticoController(ConsultarPronostico pronostico) : Contr
         return Ok(new
         {
             zonaHoraria = p.ZonaHoraria,
+            fuenteActual = p.FuenteActual is null ? null : new
+            {
+                estado = p.FuenteActual.Estado switch
+                {
+                    EstadoObservacion.Real => "real",
+                    EstadoObservacion.NoDisponible => "no_disponible",
+                    _ => "modelo",
+                },
+                estacionId = p.FuenteActual.EstacionId,
+                estacionNombre = p.FuenteActual.EstacionNombre,
+                distanciaKm = p.FuenteActual.DistanciaKm,
+            },
             actual = new
             {
                 actualizado = p.Actual.ActualizadoLocal,

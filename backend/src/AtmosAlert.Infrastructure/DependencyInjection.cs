@@ -70,6 +70,13 @@ public static class DependencyInjection
             AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
         });
 
+        services.AddHttpClient<AviationWeatherMetarProvider>(c =>
+        {
+            c.BaseAddress = new Uri("https://aviationweather.gov/");
+            c.Timeout = TimeSpan.FromSeconds(4);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
+        });
+
         services.AddHttpClient<NominatimReverseGeocodingProvider>(c => ConfigurarNominatim(c, config));
         services.AddHttpClient<NominatimGeocodingProvider>(c => ConfigurarNominatim(c, config));
 
@@ -90,6 +97,8 @@ public static class DependencyInjection
             sp.GetRequiredService<NominatimReverseGeocodingProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<ICycloneProvider>(sp => new CachedCycloneProvider(
             sp.GetRequiredService<GdacsCycloneProvider>(), sp.GetRequiredService<IMemoryCache>()));
+        services.AddScoped<IObservationProvider>(sp => new CachedObservationProvider(
+            sp.GetRequiredService<AviationWeatherMetarProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
         return services;
     }
