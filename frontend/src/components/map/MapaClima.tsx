@@ -6,8 +6,8 @@ import {
 } from 'react-leaflet'
 import { useReducedMotion } from 'motion/react'
 import {
-  CircleAlert, CloudRain, Droplets, ExternalLink, EyeOff, Info, LoaderCircle, MapPin, Maximize, Minimize, Minus,
-  Pause, Play, Plus, RefreshCw, Satellite, Tornado, Umbrella, Wind, X,
+  ChevronDown, ChevronUp, CircleAlert, CloudRain, Droplets, ExternalLink, EyeOff, Globe, Info, Layers, LoaderCircle,
+  MapPin, Maximize, Minimize, Minus, Pause, Play, Plus, RefreshCw, Satellite, Tornado, Umbrella, Wind, X,
 } from 'lucide-react'
 import type {
   Ciclon, RespuestaViento, Ubicacion, VientoPunto,
@@ -484,6 +484,21 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   const [pantallaNativa, setPantallaNativa] = useState(false)
   const [pantallaCss, setPantallaCss] = useState(false)
   const [ciclonesOn, setCiclonesOn] = useState(false)
+  const [capasColapsadas, setCapasColapsadas] = useState(false)
+  const [zonasColapsadas, setZonasColapsadas] = useState(false)
+
+  const resumenCapas = useMemo(() => {
+    const activas: string[] = []
+    if (lluvia) activas.push('Lluvia')
+    if (viento) activas.push('Viento')
+    if (ciclonesOn) activas.push('Ciclones')
+    return activas.length > 0 ? activas.join(' · ') : 'Sin capas'
+  }, [lluvia, viento, ciclonesOn])
+
+  const etiquetaZonaActiva = useMemo(
+    () => ZONAS_MAPA.find((z) => z.id === zonaActiva)?.etiqueta ?? null,
+    [zonaActiva],
+  )
 
   const compacto = tamano.ancho < ANCHO_COMPACTO
   const enPantalla = pantallaNativa || pantallaCss
@@ -874,60 +889,96 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
 
         {/* Arriba a la izquierda: capas y avisos */}
         <div className="mapa__arriba">
-          <div className="mapa-panel mapa-capas" role="toolbar" aria-label="Capas del mapa">
-            <div className="mapa-seg" role="group" aria-label="Capas visibles">
+          <div
+            className={`mapa-panel mapa-capas${capasColapsadas ? ' mapa-capas--colapsada' : ''}`}
+            role="toolbar"
+            aria-label="Capas del mapa"
+          >
+            <div className="mapa-capas__fila">
+              {!capasColapsadas && (
+                <div id="mapa-capas-contenido" className="mapa-seg" role="group" aria-label="Capas visibles">
+                  <BotonTip
+                    tip="Ocultar capas"
+                    lado="bottom"
+                    limite={LIMITE_TIP}
+                    className="mapa-seg__btn"
+                    aria-label="Sin capas"
+                    aria-pressed={sinCapas}
+                    onClick={elegirSinCapas}
+                  >
+                    <EyeOff size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Sin capas</span>
+                  </BotonTip>
+                  <BotonTip
+                    tip={esRadar ? 'Lluvia: radar NOAA (EE. UU.)' : 'Lluvia: satélite NASA (mundial)'}
+                    lado="bottom"
+                    limite={LIMITE_TIP}
+                    className="mapa-seg__btn"
+                    aria-label="Lluvia"
+                    aria-pressed={lluvia}
+                    onClick={alternarLluvia}
+                  >
+                    <CloudRain size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Lluvia</span>
+                  </BotonTip>
+                  <BotonTip
+                    tip="Viento en movimiento (Open-Meteo)"
+                    lado="bottom"
+                    limite={LIMITE_TIP}
+                    className="mapa-seg__btn"
+                    aria-label="Viento"
+                    aria-pressed={viento}
+                    onClick={() => setViento((v) => !v)}
+                  >
+                    <Wind size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Viento</span>
+                  </BotonTip>
+                  <BotonTip
+                    tip={listaCiclones.length > 0
+                      ? `Ciclones tropicales: ${listaCiclones.length} activo${listaCiclones.length === 1 ? '' : 's'}`
+                      : 'Ciclones tropicales (GDACS)'}
+                    lado="bottom"
+                    limite={LIMITE_TIP}
+                    className="mapa-seg__btn"
+                    aria-label="Ciclones"
+                    aria-pressed={ciclonesOn}
+                    onClick={() => {
+                      setCiclonesOn((v) => !v)
+                      setConsulta(null)
+                    }}
+                  >
+                    <Tornado size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Ciclones</span>
+                    {listaCiclones.length > 0 && <span className="mapa-seg__cuenta" aria-hidden="true">{listaCiclones.length}</span>}
+                  </BotonTip>
+                </div>
+              )}
+
               <BotonTip
-                tip="Ocultar capas"
+                tip={capasColapsadas ? 'Mostrar capas del mapa' : 'Ocultar capas del mapa'}
                 lado="bottom"
                 limite={LIMITE_TIP}
-                className="mapa-seg__btn"
-                aria-label="Sin capas"
-                aria-pressed={sinCapas}
-                onClick={elegirSinCapas}
+                className="mapa-plegar__btn"
+                aria-label={capasColapsadas ? `Mostrar capas del mapa (${resumenCapas})` : 'Ocultar capas del mapa'}
+                aria-expanded={!capasColapsadas}
+                aria-controls={!capasColapsadas ? 'mapa-capas-contenido' : undefined}
+                onClick={() => setCapasColapsadas((v) => !v)}
               >
-                <EyeOff size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Sin capas</span>
-              </BotonTip>
-              <BotonTip
-                tip={esRadar ? 'Lluvia: radar NOAA (EE. UU.)' : 'Lluvia: satélite NASA (mundial)'}
-                lado="bottom"
-                limite={LIMITE_TIP}
-                className="mapa-seg__btn"
-                aria-label="Lluvia"
-                aria-pressed={lluvia}
-                onClick={alternarLluvia}
-              >
-                <CloudRain size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Lluvia</span>
-              </BotonTip>
-              <BotonTip
-                tip="Viento en movimiento (Open-Meteo)"
-                lado="bottom"
-                limite={LIMITE_TIP}
-                className="mapa-seg__btn"
-                aria-label="Viento"
-                aria-pressed={viento}
-                onClick={() => setViento((v) => !v)}
-              >
-                <Wind size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Viento</span>
-              </BotonTip>
-              <BotonTip
-                tip={listaCiclones.length > 0
-                  ? `Ciclones tropicales: ${listaCiclones.length} activo${listaCiclones.length === 1 ? '' : 's'}`
-                  : 'Ciclones tropicales (GDACS)'}
-                lado="bottom"
-                limite={LIMITE_TIP}
-                className="mapa-seg__btn"
-                aria-label="Ciclones"
-                aria-pressed={ciclonesOn}
-                onClick={() => {
-                  setCiclonesOn((v) => !v)
-                  setConsulta(null)
-                }}
-              >
-                <Tornado size={16} aria-hidden="true" /> <span className="mapa-seg__txt">Ciclones</span>
-                {listaCiclones.length > 0 && <span className="mapa-seg__cuenta" aria-hidden="true">{listaCiclones.length}</span>}
+                {capasColapsadas ? (
+                  <>
+                    <Layers size={16} aria-hidden="true" />
+                    <span className="mapa-plegar__titulo">Capas</span>
+                    <span className="mapa-plegar__resumen">{resumenCapas}</span>
+                    <ChevronDown size={16} className="mapa-plegar__flecha" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    <span className="mapa-plegar__titulo mapa-plegar__titulo--solo-compacto">
+                      <Layers size={15} aria-hidden="true" /> Capas
+                    </span>
+                    <ChevronUp size={16} className="mapa-plegar__flecha" aria-hidden="true" />
+                  </>
+                )}
               </BotonTip>
             </div>
-            {lluvia && (
+
+            {!capasColapsadas && lluvia && (
               <label className="mapa-opacidad">
                 <span>Opacidad</span>
                 <input
@@ -947,18 +998,49 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
             )}
           </div>
 
-          <div className="mapa-panel mapa-zonas" role="group" aria-label="Zonas del mapa">
-            {ZONAS_MAPA.map((z) => (
-              <button
-                key={z.id}
-                type="button"
-                className="mapa-zonas__btn"
-                aria-pressed={zonaActiva === z.id}
-                onClick={() => irAZona(z.id)}
-              >
-                {z.etiqueta}
-              </button>
-            ))}
+          <div
+            className={`mapa-panel mapa-zonas${zonasColapsadas ? ' mapa-zonas--colapsada' : ''}`}
+            role="group"
+            aria-label="Zonas del mapa"
+          >
+            {!zonasColapsadas && (
+              <div id="mapa-zonas-contenido" className="mapa-zonas__lista">
+                {ZONAS_MAPA.map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className="mapa-zonas__btn"
+                    aria-pressed={zonaActiva === z.id}
+                    onClick={() => irAZona(z.id)}
+                  >
+                    {z.etiqueta}
+                  </button>
+                ))}
+              </div>
+            )}
+            <BotonTip
+              tip={zonasColapsadas ? 'Mostrar zonas del mapa' : 'Ocultar zonas del mapa'}
+              lado="bottom"
+              limite={LIMITE_TIP}
+              className="mapa-plegar__btn"
+              aria-label={zonasColapsadas
+                ? `Mostrar zonas del mapa${etiquetaZonaActiva ? ` (${etiquetaZonaActiva})` : ''}`
+                : 'Ocultar zonas del mapa'}
+              aria-expanded={!zonasColapsadas}
+              aria-controls={!zonasColapsadas ? 'mapa-zonas-contenido' : undefined}
+              onClick={() => setZonasColapsadas((v) => !v)}
+            >
+              {zonasColapsadas ? (
+                <>
+                  <Globe size={16} aria-hidden="true" />
+                  <span className="mapa-plegar__titulo">Zonas</span>
+                  {etiquetaZonaActiva && <span className="mapa-plegar__resumen">{etiquetaZonaActiva}</span>}
+                  <ChevronDown size={16} className="mapa-plegar__flecha" aria-hidden="true" />
+                </>
+              ) : (
+                <ChevronUp size={16} className="mapa-plegar__flecha" aria-hidden="true" />
+              )}
+            </BotonTip>
           </div>
 
           <div className="mapa__avisos" aria-live="polite">
