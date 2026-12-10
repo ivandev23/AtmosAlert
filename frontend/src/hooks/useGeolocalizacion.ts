@@ -1,26 +1,51 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Ubicacion } from '../types'
+import { getLugarMapa } from '../services/api'
 
 export function useGeolocalizacion(onUbicacion: (u: Ubicacion) => void) {
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const ctrlRef = useRef<AbortController | null>(null)
+
+  useEffect(() => () => ctrlRef.current?.abort(), [])
 
   const pedir = useCallback(() => {
     if (!('geolocation' in navigator)) {
       setError('Tu navegador no permite obtener la ubicación.')
       return
     }
+    ctrlRef.current?.abort()
     setBuscando(true)
     setError(null)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setBuscando(false)
-        onUbicacion({
-          id: 'mi-ubicacion',
-          nombre: 'Tu ubicación',
-          lat: Math.round(pos.coords.latitude * 1000) / 1000,
-          lon: Math.round(pos.coords.longitude * 1000) / 1000,
-        })
+        const lat = Math.round(pos.coords.latitude * 1000) / 1000
+        const lon = Math.round(pos.coords.longitude * 1000) / 1000
+        const coordsNombre = `Tu ubicación (${lat.toFixed(2)}, ${lon.toFixed(2)})`
+
+        onUbicacion({ id: 'mi-ubicacion', nombre: 'Identificando tu ubicación…', lat, lon })
+
+        const ctrl = new AbortController()
+        ctrlRef.current = ctrl
+        getLugarMapa(lat, lon, ctrl.signal)
+          .then((res) => {
+            if (ctrl.signal.aborted) return
+            setBuscando(false)
+            const lugar = res.encontrado
+              ? [res.nombre, res.region, res.pais].filter(Boolean).join(', ')
+              : ''
+            onUbicacion({
+              id: 'mi-ubicacion',
+              nombre: lugar || coordsNombre,
+              lat,
+              lon,
+            })
+          })
+          .catch((err: unknown) => {
+            if (err instanceof DOMException && err.name === 'AbortError') return
+            setBuscando(false)
+            onUbicacion({ id: 'mi-ubicacion', nombre: coordsNombre, lat, lon })
+          })
       },
       (e) => {
         setBuscando(false)
