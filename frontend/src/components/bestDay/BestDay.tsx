@@ -89,7 +89,7 @@ export function BestDay({ ubicacion, actividad, onActividad, estado, onRetry }: 
               </p>
             )}
             {estado.data.estadoAlertas === 'sin_cobertura' && (
-              <p className="note">Sin cobertura de alertas del NWS en este lugar: los puntajes solo usan el pronóstico.</p>
+              <p className="note">Sin cobertura de alertas oficiales para este lugar: los puntajes solo usan el pronóstico.</p>
             )}
             {estado.data.mejorFecha === null && estado.data.estadoAlertas !== 'no_disponible' && (
               <p className="note note--bad">Ningún día de la semana conviene para esta actividad.</p>

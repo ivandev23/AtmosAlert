@@ -9,8 +9,27 @@ export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje'
 export interface Ubicacion {
   id: string
   nombre: string
+  region?: string
+  pais?: string
+  codigoPais?: string
+  zonaHoraria?: string
   lat: number
   lon: number
+}
+
+export interface LugarBusqueda {
+  nombre: string
+  region: string
+  pais: string
+  codigoPais: string
+  latitud: number
+  longitud: number
+  zonaHoraria: string
+}
+
+export interface RespuestaBusquedaLugares {
+  fuente: string
+  lugares: LugarBusqueda[]
 }
 
 export interface ClimaActual {

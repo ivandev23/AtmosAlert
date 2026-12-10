@@ -2,6 +2,7 @@ import type {
   ActividadId,
   Pronostico,
   RespuestaAlertas,
+  RespuestaBusquedaLugares,
   RespuestaMejorDia,
   RespuestaCiclones,
   RespuestaViento,
@@ -52,6 +53,9 @@ export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
 
 export const getMejorDia = (u: Ubicacion, actividad: ActividadId, signal?: AbortSignal) =>
   get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad }, signal)
+
+export const buscarLugares = (q: string, pais?: string, signal?: AbortSignal) =>
+  get<RespuestaBusquedaLugares>('/api/lugares/buscar', pais ? { q, pais } : { q }, signal)
 
 export interface AreaVisible {
   norte: number

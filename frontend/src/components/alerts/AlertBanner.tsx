@@ -31,12 +31,12 @@ export function AlertBanner({ estado, onRetry }: Props) {
 
   if (estado.data.estado === 'sin_cobertura') {
     return (
-      <section className="banner banner--info" aria-label="Sin cobertura de alertas">
+      <section className="banner banner--info" aria-label="Sin cobertura de alertas oficiales">
         <Ban size={24} aria-hidden="true" />
         <div className="banner__body">
-          <h2 className="banner__title">Alertas sin cobertura en este lugar</h2>
+          <h2 className="banner__title">Sin cobertura de alertas oficiales para este lugar</h2>
           <p className="banner__text">
-            Las alertas del NWS solo cubren Estados Unidos. Consulta a las autoridades locales.
+            Las alertas oficiales del NWS solo cubren Estados Unidos. Consulta a las autoridades locales.
           </p>
         </div>
       </section>
