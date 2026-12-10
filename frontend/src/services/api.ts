@@ -3,6 +3,7 @@ import type {
   Pronostico,
   RespuestaAlertas,
   RespuestaBusquedaLugares,
+  RespuestaLluvia,
   RespuestaLugarReverso,
   RespuestaMejorDia,
   RespuestaCiclones,
@@ -48,6 +49,9 @@ export async function getHealth(): Promise<{ status: string; app: string }> {
 
 export const getPronostico = (u: Ubicacion, signal?: AbortSignal) =>
   get<Pronostico>('/api/pronostico', { lat: u.lat, lon: u.lon }, signal)
+
+export const getLluvia = (u: Ubicacion, signal?: AbortSignal) =>
+  get<RespuestaLluvia>('/api/lluvia', { lat: u.lat, lon: u.lon }, signal)
 
 export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
   get<RespuestaAlertas>('/api/alertas', { lat: u.lat, lon: u.lon }, signal)
