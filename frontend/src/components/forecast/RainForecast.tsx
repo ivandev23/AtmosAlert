@@ -108,7 +108,7 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
         const maxDiaMm = Math.max(1, ...d.dias.map((dia) => dia.precipitacionMm))
 
         return (
-          <Reveal>
+          <Reveal className="lluvia__cuerpo">
             {/* Tarjeta resumen "Lluvia" */}
             <div className="lluvia__resumen" aria-label="Resumen actual de lluvia">
               <div className="lluvia__dato">
@@ -271,22 +271,24 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
                 </li>
               </ul>
 
-              <table className="sr-only">
-                <caption>Pronóstico de lluvia por hora</caption>
-                <thead>
-                  <tr><th>Hora local</th><th>Precipitación (mm)</th><th>Probabilidad</th><th>Intensidad</th></tr>
-                </thead>
-                <tbody>
-                  {horasVisibles.map((h) => (
-                    <tr key={h.hora}>
-                      <td>{formatearHoraLluviaLocal(h.hora, fechaHoy)}</td>
-                      <td>{formatearMm(h.precipitacionMm)} mm</td>
-                      <td>{Math.round(h.probabilidadLluvia)}%</td>
-                      <td>{clasificarIntensidadLluvia(h.precipitacionMm).etiqueta}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="sr-only">
+                <table>
+                  <caption>Pronóstico de lluvia por hora</caption>
+                  <thead>
+                    <tr><th>Hora local</th><th>Precipitación (mm)</th><th>Probabilidad</th><th>Intensidad</th></tr>
+                  </thead>
+                  <tbody>
+                    {horasVisibles.map((h) => (
+                      <tr key={h.hora}>
+                        <td>{formatearHoraLluviaLocal(h.hora, fechaHoy)}</td>
+                        <td>{formatearMm(h.precipitacionMm)} mm</td>
+                        <td>{Math.round(h.probabilidadLluvia)}%</td>
+                        <td>{clasificarIntensidadLluvia(h.precipitacionMm).etiqueta}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* Resumen de 7 días */}
