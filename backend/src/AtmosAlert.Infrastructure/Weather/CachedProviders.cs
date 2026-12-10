@@ -68,3 +68,19 @@ public sealed class CachedWindProvider(IWindProvider inner, IMemoryCache cache) 
     private static string Key(GeoPoint p) =>
         $"viento:{p.Latitud.ToString("0.####", CultureInfo.InvariantCulture)},{p.Longitud.ToString("0.####", CultureInfo.InvariantCulture)}";
 }
+
+/// <summary>Caché en memoria de ciclones (10 min por franja de 10 min). Los fallos no se guardan.</summary>
+public sealed class CachedCycloneProvider(ICycloneProvider inner, IMemoryCache cache) : ICycloneProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
+
+    public Task<IReadOnlyList<CiclonTropical>> GetRecientesAsync(DateTimeOffset ahora, CancellationToken ct)
+    {
+        var franja = ahora.ToUnixTimeSeconds() / (long)Ttl.TotalSeconds;
+        return cache.GetOrCreateAsync($"ciclones:{franja}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = Ttl;
+            return inner.GetRecientesAsync(ahora, ct);
+        })!;
+    }
+}

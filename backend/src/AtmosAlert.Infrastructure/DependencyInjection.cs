@@ -36,12 +36,20 @@ public static class DependencyInjection
             c.Timeout = TimeSpan.FromSeconds(8);
         });
 
+        services.AddHttpClient<GdacsCycloneProvider>(c =>
+        {
+            c.BaseAddress = new Uri("https://www.gdacs.org/");
+            c.Timeout = TimeSpan.FromSeconds(15);
+        });
+
         services.AddScoped<IAlertProvider>(sp => new CachedAlertProvider(
             sp.GetRequiredService<NwsAlertProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IWeatherProvider>(sp => new CachedWeatherProvider(
             sp.GetRequiredService<OpenMeteoProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IWindProvider>(sp => new CachedWindProvider(
             sp.GetRequiredService<OpenMeteoWindProvider>(), sp.GetRequiredService<IMemoryCache>()));
+        services.AddScoped<ICycloneProvider>(sp => new CachedCycloneProvider(
+            sp.GetRequiredService<GdacsCycloneProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
         return services;
     }

@@ -10,6 +10,7 @@ builder.Services.AddScoped<ConsultarAlertas>();
 builder.Services.AddScoped<ConsultarPronostico>();
 builder.Services.AddScoped<ConsultarMejorDia>();
 builder.Services.AddScoped<ConsultarViento>();
+builder.Services.AddScoped<ConsultarCiclones>();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 
