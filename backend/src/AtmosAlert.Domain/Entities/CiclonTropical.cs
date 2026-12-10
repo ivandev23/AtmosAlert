@@ -29,7 +29,13 @@ public sealed record CiclonTropical(
 
     public IEnumerable<PuntoTrayectoria> Pronosticados => Trayectoria.Where(p => p.Pronostico).OrderBy(p => p.Fecha);
 
-    /// <summary>Activo si tuvo un aviso observado en las últimas <paramref name="ventana"/> horas.</summary>
+    /// <summary>
+    /// Activo si tuvo un aviso observado en las últimas <paramref name="ventana"/> horas, o hasta 36 h
+    /// mientras el pronóstico oficial siga vigente en el futuro.
+    /// </summary>
     public bool EstaActivo(DateTimeOffset ahora, TimeSpan ventana) =>
-        Actual is { } a && a.Fecha <= ahora + TimeSpan.FromHours(1) && ahora - a.Fecha <= ventana;
+        Actual is { } a
+        && a.Fecha <= ahora + TimeSpan.FromHours(1)
+        && (ahora - a.Fecha <= ventana
+            || (Pronosticados.Any(p => p.Fecha > ahora) && ahora - a.Fecha <= TimeSpan.FromHours(36)));
 }

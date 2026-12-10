@@ -150,7 +150,7 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
     <div className="buscador">
       <div className="buscador__caja" ref={contenedorRef}>
         <label htmlFor={inputId} className="sr-only">
-          Buscar ciudad o lugar
+          Buscar ciudad, barrio o lugar
         </label>
         <div className="search">
           <Search size={18} aria-hidden="true" />
@@ -166,7 +166,7 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
                 ? `${listboxId}-opt-${indiceActivo}`
                 : undefined
             }
-            placeholder="Buscar ciudad o lugar…"
+            placeholder="Buscar ciudad, barrio o lugar…"
             value={texto}
             maxLength={MAX_BUSQUEDA}
             onFocus={() => {

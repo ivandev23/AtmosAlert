@@ -26,14 +26,25 @@ public sealed class NwsAlertProvider(HttpClient http) : IAlertProvider
 
         await using var stream = await resp.Content.ReadAsStreamAsync(ct);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        return Mapear(doc.RootElement);
+    }
+
+    public static ResultadoAlertas Mapear(JsonElement root, DateTimeOffset? respaldoExpira = null)
+    {
+        if (!root.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array)
+            return ResultadoAlertas.Ok([]);
 
         var alertas = new List<AlertaClima>();
-        foreach (var f in doc.RootElement.GetProperty("features").EnumerateArray())
+        foreach (var f in features.EnumerateArray())
         {
-            var p = f.GetProperty("properties");
-            var inicio = Fecha(p, "onset") ?? Fecha(p, "effective");
+            if (!f.TryGetProperty("properties", out var p) || p.ValueKind != JsonValueKind.Object)
+                continue;
+
+            // effective marca cuando entra en vigor el aviso del NWS; onset puede apuntar horas
+            // adelante al inicio físico del fenómeno (p. ej. tormenta invernal o viento mañana).
+            var inicio = Fecha(p, "effective") ?? Fecha(p, "sent") ?? Fecha(p, "onset");
             var expira = Fecha(p, "ends") ?? Fecha(p, "expires")
-                         ?? DateTimeOffset.UtcNow.AddDays(1); // sin fecha de fin: se conserva la alerta
+                         ?? respaldoExpira ?? DateTimeOffset.UtcNow.AddDays(1); // sin fecha de fin: se conserva la alerta
 
             alertas.Add(new AlertaClima(
                 Texto(p, "event") ?? "Alerta meteorológica",
