@@ -18,11 +18,12 @@ import {
   getTiemposRadar, getValorRadar, intensidadRadar, radarCubrePunto,
 } from '../../lib/radar'
 import {
-  LEYENDA_SATELITE, SATELITE_ATRIBUCION, SATELITE_FUENTE, SATELITE_VIGENCIA_MS, SATELITE_ZOOM_NATIVO,
-  getTiemposSatelite, getValorSatelite, intensidadSatelite, urlSatelite,
+  MMH_MINIMO, SATELITE_ATRIBUCION, SATELITE_FUENTE, SATELITE_VIGENCIA_MS,
+  getTiemposSatelite, getValorSatelite, mmhADbz,
 } from '../../lib/satelite'
 import { LEYENDA_VIENTO, VIENTO_ATRIBUCION, VIENTO_FUENTE, nivelViento, puntoCardinal } from '../../lib/viento'
 import { MotorParticulas, crearCampo, crearRejilla } from '../../lib/particulas'
+import { CapaLluviaSatelite } from '../../lib/lluviaSatelite'
 import { BotonTip } from '../ui/Tooltip'
 import { CapaCiclones } from './CapaCiclones'
 import {
@@ -94,13 +95,11 @@ function leerArea(map: L.Map): AreaVisible {
 const mismaArea = (a: AreaVisible | null, b: AreaVisible) =>
   a !== null && a.norte === b.norte && a.sur === b.sur && a.este === b.este && a.oeste === b.oeste
 
-function EventosMapa({ onArea, onClick, onZoom }: {
+function EventosMapa({ onArea, onClick }: {
   onArea: (a: AreaVisible) => void
   onClick: (latlng: L.LatLng) => void
-  onZoom: (z: number) => void
 }) {
   const map = useMapEvents({
-    zoomend: () => onZoom(map.getZoom()),
     moveend: () => onArea(leerArea(map)),
     resize: () => onArea(leerArea(map)),
     click: (e) => onClick(e.latlng),
@@ -187,6 +186,34 @@ function CapaParticulas({ datos, estatico }: { datos: RespuestaViento; estatico:
   return null
 }
 
+/** Lluvia satelital dibujada en canvas con la misma escala de colores que el radar. */
+function CapaSatelite({ tiempo, opacidad }: { tiempo: string; opacidad: number }) {
+  const map = useMap()
+  const capa = useRef<CapaLluviaSatelite | null>(null)
+
+  useEffect(() => {
+    const c = new CapaLluviaSatelite(tiempo, {
+      opacity: 0,
+      zIndex: 10,
+      attribution: SATELITE_ATRIBUCION,
+      className: 'mapa__satelite',
+    })
+    c.addTo(map)
+    capa.current = c
+    return () => {
+      c.remove()
+      capa.current = null
+    }
+  }, [map, tiempo])
+
+  // Corre después de crear la capa (y cada vez que cambia la imagen o la opacidad).
+  useEffect(() => {
+    capa.current?.setOpacity(opacidad)
+  }, [opacidad, tiempo])
+
+  return null
+}
+
 const kmh = (n: number) => `${Math.round(n)} km/h`
 
 function hace(iso: string, ahora: number): string {
@@ -264,9 +291,10 @@ function SeccionLluvia({ fuente, valor, cargando, error, tiempo, ahora }: {
   ahora: number
 }) {
   const esRadar = fuente === 'radar'
-  const leyenda = esRadar ? LEYENDA_RADAR : LEYENDA_SATELITE
-  const nivel = valor === null ? null : [...leyenda].reverse().find((n) => valor >= n.desde)
-  const intensidad = esRadar ? intensidadRadar(valor) : intensidadSatelite(valor)
+  // El satélite da mm/h: se pasa a dBZ para usar la misma escala y los mismos nombres que el radar.
+  const dbz = valor === null ? null : esRadar ? valor : valor < MMH_MINIMO ? null : mmhADbz(valor)
+  const nivel = dbz === null ? null : [...LEYENDA_RADAR].reverse().find((n) => dbz >= n.desde)
+  const intensidad = intensidadRadar(dbz)
   const numero = valor === null ? '—' : esRadar ? Math.round(valor) : valor < 10 ? valor.toFixed(1) : Math.round(valor)
   return (
     <Seccion icono={esRadar ? <Droplets size={14} /> : <Satellite size={14} />} titulo={esRadar ? 'Lluvia · radar' : 'Lluvia · satélite'} tipo="radar">
@@ -413,7 +441,6 @@ export default function MapaClima() {
   const [pantallaNativa, setPantallaNativa] = useState(false)
   const [pantallaCss, setPantallaCss] = useState(false)
   const [ciclonesOn, setCiclonesOn] = useState(false)
-  const [zoom, setZoom] = useState(ZOOM_INICIAL)
 
   const compacto = ancho < ANCHO_COMPACTO
   const enPantalla = pantallaNativa || pantallaCss
@@ -531,12 +558,6 @@ export default function MapaClima() {
     if (masFuerte && mapa) mapa.flyTo([masFuerte.actual.lat, masFuerte.actual.lon], Math.max(mapa.getZoom(), 4), { animate: !reducido })
   }
 
-  // Suavizado según el zoom: los datos de lluvia tienen celdas fijas (radar ~1 km, satélite ~10 km)
-  // que al acercarse se ven como cuadros; un desenfoque proporcional las funde sin perder la forma.
-  const suavizado = {
-    '--suavizado-satelite': `${Math.min(12, Math.max(1.5, 2 ** (zoom - 5) * 4))}px`,
-    '--suavizado-radar': `${zoom >= 7 ? Math.min(3, 2 ** (zoom - 9) * 2) : 0}px`,
-  } as CSSProperties
 
   // ---- Interacción ----
   const actualizarArea = useCallback((a: AreaVisible) => setArea((prev) => (mismaArea(prev, a) ? prev : a)), [])
@@ -632,7 +653,7 @@ export default function MapaClima() {
 
   return (
     <div ref={raiz} className={clasesRaiz}>
-      <div ref={lienzoRef} className="mapa__canvas" style={suavizado}>
+      <div ref={lienzoRef} className="mapa__canvas">
         <MapContainer
           ref={setMapa}
           center={CENTRO}
@@ -646,7 +667,7 @@ export default function MapaClima() {
           className="mapa__leaflet"
         >
           <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} className="mapa__base" />
-          <EventosMapa onArea={actualizarArea} onClick={alClic} onZoom={setZoom} />
+          <EventosMapa onArea={actualizarArea} onClick={alClic} />
 
           {lluvia && esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
@@ -660,24 +681,13 @@ export default function MapaClima() {
                 attribution={RADAR_ATRIBUCION}
                 zIndex={10}
                 className="mapa__radar"
-                detectRetina
               />
             )
           })}
 
           {lluvia && !esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
-            return (
-              <TileLayer
-                key={`s:${t}`}
-                url={urlSatelite(t)}
-                maxNativeZoom={SATELITE_ZOOM_NATIVO}
-                opacity={i === indice ? opacidad : 0}
-                attribution={SATELITE_ATRIBUCION}
-                zIndex={10}
-                className="mapa__satelite"
-              />
-            )
+            return <CapaSatelite key={`s:${t}`} tiempo={t} opacidad={i === indice ? opacidad : 0} />
           })}
 
           {viento && <Atribucion texto={VIENTO_ATRIBUCION} />}
@@ -881,10 +891,10 @@ export default function MapaClima() {
               )}
               {lluvia && !esRadar && (
                 <Leyenda
-                  titulo="Lluvia · satélite (mm/h)"
-                  colores={LEYENDA_SATELITE.map((n) => n.color)}
-                  etiquetas={LEYENDA_SATELITE.map((n) => `${n.etiqueta} desde ${n.desde} mm/h`)}
-                  extremos={['0.1', '2', '10', '20+']}
+                  titulo="Lluvia · satélite"
+                  colores={LEYENDA_RADAR.map((n) => n.color)}
+                  etiquetas={LEYENDA_RADAR.map((n) => n.etiqueta)}
+                  extremos={['Llovizna', 'Moderada', 'Tormenta']}
                 />
               )}
               {viento && (

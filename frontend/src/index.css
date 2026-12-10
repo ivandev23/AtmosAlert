@@ -1106,8 +1106,7 @@ button { cursor: pointer; }
 
 /* Mapa base apagado para que resalten lluvia y viento */
 .mapa__base { filter: saturate(0.45) brightness(1.04) contrast(0.92); }
-.mapa__satelite { filter: blur(var(--suavizado-satelite, 2px)) saturate(1.15); }
-.mapa__radar { filter: blur(var(--suavizado-radar, 0px)); }
+
 .mapa__particulas { position: absolute; top: 0; left: 0; pointer-events: none; }
 
 /* Pantalla completa */

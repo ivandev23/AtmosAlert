@@ -20,3 +20,4 @@
 | 2026-12-09 | Mapa: suavizado de lluvia según el zoom | OK | Radar a zoom 7 y satélite sin cuadros visibles |
 | 2026-12-09 | Mapa: detector de ciclones con fecha simulada 2026-10-20 | OK | Champi, tifón cat. 5 (287 km/h, JTWC): aviso, trayectoria, pronóstico y tarjeta |
 | 2026-12-09 | Mapa: ciclones hoy | OK | GDACS sin ciclones activos: se muestra "Sin ciclones tropicales activos" |
+| 2026-12-09 | Mapa: lluvia satelital en Colombia/Ecuador a zoom 2, 5, 8 y 11 | OK | Misma paleta que el radar, bordes nítidos, sin cuadros ni uniones entre mosaicos; zoom 11 dibuja en ~0,8 s |

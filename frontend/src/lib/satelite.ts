@@ -43,7 +43,7 @@ export async function getTiemposSatelite(signal?: AbortSignal): Promise<string[]
   return Array.from({ length: CUADROS }, (_, i) => iso(finMs - (CUADROS - 1 - i) * PASO_MS))
 }
 
-interface EntradaColor {
+export interface EntradaColor {
   r: number
   g: number
   b: number
@@ -53,7 +53,7 @@ interface EntradaColor {
 let paleta: Promise<EntradaColor[]> | null = null
 
 /** Paleta oficial de la capa (color -> mm/h), se descarga una sola vez. */
-function getPaleta(): Promise<EntradaColor[]> {
+export function getPaleta(): Promise<EntradaColor[]> {
   paleta ??= fetch(`${GIBS}/colormaps/v1.3/GPM_Precipitation_Rate.xml`)
     .then((r) => {
       if (!r.ok) throw new Error(`Error ${r.status}`)
@@ -116,23 +116,12 @@ export async function getValorSatelite(lat: number, lonMapa: number, tiempo: str
   return mejor.mmh
 }
 
-export interface NivelSatelite {
-  desde: number
-  etiqueta: string
-  color: string
-}
+/**
+ * Relación de Marshall-Palmer (Z = 200·R^1.6): pasa lluvia en mm/h a reflectividad (dBZ),
+ * para dibujar y nombrar la lluvia satelital con la misma escala que el radar.
+ */
+export const mmhADbz = (mmh: number) => 10 * Math.log10(200 * mmh ** 1.6)
+export const dbzAMmh = (dbz: number) => (10 ** (dbz / 10) / 200) ** (1 / 1.6)
 
-/** Escala simplificada de la paleta oficial (mm/h). */
-export const LEYENDA_SATELITE: NivelSatelite[] = [
-  { desde: 0.1, etiqueta: 'Llovizna', color: 'rgb(0,118,78)' },
-  { desde: 0.5, etiqueta: 'Lluvia ligera', color: 'rgb(78,195,0)' },
-  { desde: 2, etiqueta: 'Moderada', color: 'rgb(255,176,6)' },
-  { desde: 5, etiqueta: 'Fuerte', color: 'rgb(255,66,51)' },
-  { desde: 10, etiqueta: 'Muy fuerte', color: 'rgb(231,0,0)' },
-  { desde: 20, etiqueta: 'Torrencial', color: 'rgb(113,0,0)' },
-]
-
-export function intensidadSatelite(mmh: number | null): string {
-  if (mmh === null || mmh < LEYENDA_SATELITE[0].desde) return 'Sin lluvia'
-  return [...LEYENDA_SATELITE].reverse().find((n) => mmh >= n.desde)!.etiqueta
-}
+/** Por debajo de esto no se dibuja (equivale a ~7 dBZ, el umbral visible del radar). */
+export const MMH_MINIMO = 0.1
