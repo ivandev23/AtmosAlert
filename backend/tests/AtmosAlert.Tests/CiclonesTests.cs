@@ -467,12 +467,48 @@ public class CiclonesTests
     }
 
     [Fact]
-    public void Ciclon_con_pronostico_futuro_sigue_activo_hasta_36_horas_desde_ultimo_aviso()
+    public async Task Gdacs_descarta_ciclones_finalizados_con_iscurrent_false()
     {
-        var recienteConFuturo = Ciclon("a", P(-30, 120), P(12, 130, pronostico: true));
-        var muyViejo = Ciclon("b", P(-40, 120), P(12, 130, pronostico: true));
+        var handler = new StubHttpHandler(uri =>
+        {
+            if (uri.AbsolutePath == "/xml/rss.xml")
+            {
+                const string rss = """
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org">
+                  <channel><item>
+                    <gdacs:eventtype>TC</gdacs:eventtype>
+                    <gdacs:eventid>1001353</gdacs:eventid>
+                    <gdacs:eventname>BERTRAND-27</gdacs:eventname>
+                    <gdacs:iscurrent>false</gdacs:iscurrent>
+                    <gdacs:todate>Tue, 20 Oct 2026 06:00:00 GMT</gdacs:todate>
+                  </item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.GatewayTimeout);
+        });
 
-        Assert.True(recienteConFuturo.EstaActivo(Ahora, ConsultarCiclones.Ventana));
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://www.gdacs.org/") };
+        var proveedor = new GdacsCycloneProvider(http, NullLogger<GdacsCycloneProvider>.Instance);
+
+        var res = await proveedor.GetRecientesAsync(Ahora, default);
+
+        Assert.Empty(res);
+    }
+
+    [Fact]
+    public void Ciclon_con_pronostico_futuro_sigue_activo_durante_horizonte_oficial()
+    {
+        var vigenteConPronostico = Ciclon("a", P(-48, 120), P(12, 130, pronostico: true));
+        var pronosticoExpirado = Ciclon("b", P(-48, 120), P(-6, 130, pronostico: true));
+        var muyViejo = Ciclon("c", P(-150, 120), P(12, 130, pronostico: true));
+
+        Assert.True(vigenteConPronostico.EstaActivo(Ahora, ConsultarCiclones.Ventana));
+        Assert.False(pronosticoExpirado.EstaActivo(Ahora, ConsultarCiclones.Ventana));
         Assert.False(muyViejo.EstaActivo(Ahora, ConsultarCiclones.Ventana));
     }
 }

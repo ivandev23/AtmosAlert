@@ -376,9 +376,13 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
             .OrderBy(p => p.Fecha)
             .ToList();
 
-    private static bool EstaEnVentana(string? isCurrent, string? toDate, DateTimeOffset ahora) =>
-        string.Equals(isCurrent, "true", StringComparison.OrdinalIgnoreCase)
-        || (FechaGdacs(toDate) is { } fin && ahora - fin <= TimeSpan.FromDays(2));
+    private static bool EstaEnVentana(string? isCurrent, string? toDate, DateTimeOffset ahora)
+    {
+        if (string.Equals(isCurrent, "false", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return string.Equals(isCurrent, "true", StringComparison.OrdinalIgnoreCase)
+            || (FechaGdacs(toDate) is { } fin && ahora - fin <= TimeSpan.FromDays(2));
+    }
 
     private static string? BuscarUrlRecurso(XElement contenedor, string idRecurso) =>
         NormalizarUrlHttps(contenedor.Descendants()
