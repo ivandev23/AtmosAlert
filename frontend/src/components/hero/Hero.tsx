@@ -1,9 +1,7 @@
-import { useId, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { CalendarCheck, LocateFixed, MapPin, Search } from 'lucide-react'
+import { CalendarCheck, LocateFixed, MapPin } from 'lucide-react'
 import type { Pronostico, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
-import { CIUDADES } from '../../lib/cities'
 import { categoriaCielo, etiquetaClima } from '../../lib/weather'
 import { horaLocal } from '../../lib/format'
 import { useGeolocalizacion } from '../../hooks/useGeolocalizacion'
@@ -11,6 +9,7 @@ import { AnimatedNumber } from '../ui/AnimatedNumber'
 import { Skeleton } from '../ui/Skeleton'
 import { ErrorCard } from '../ui/ErrorCard'
 import { Sky } from './Sky'
+import { BuscadorLugares } from './BuscadorLugares'
 
 interface Props {
   ubicacion: Ubicacion
@@ -22,16 +21,10 @@ interface Props {
 
 export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true }: Props) {
   const reducido = useReducedMotion()
-  const [texto, setTexto] = useState('')
-  const inputId = useId()
   const geo = useGeolocalizacion(onSelect)
 
-  const coincidencias = useMemo(() => {
-    const q = texto.trim().toLowerCase()
-    return q ? CIUDADES.filter((c) => c.nombre.toLowerCase().includes(q)) : CIUDADES
-  }, [texto])
-
   const categoria = pronostico.status === 'ready' ? categoriaCielo(pronostico.data.actual.codigoClima) : 'parcial'
+  const detalleLugar = [ubicacion.region, ubicacion.pais].filter(Boolean).join(', ')
 
   const entrada = (i: number) =>
     reducido
@@ -64,6 +57,7 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
           <p className="hero__place">
             <MapPin size={18} aria-hidden="true" />
             <span id="hero-ciudad">{ubicacion.nombre}</span>
+            {detalleLugar && <small className="hero__place-sub">{detalleLugar}</small>}
           </p>
 
           <AnimatePresence mode="wait">
@@ -103,39 +97,7 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
         </motion.div>
 
         <motion.div className="hero__search" {...entrada(1)}>
-          <label htmlFor={inputId} className="sr-only">
-            Buscar ciudad
-          </label>
-          <div className="search">
-            <Search size={18} aria-hidden="true" />
-            <input
-              id={inputId}
-              type="search"
-              placeholder="Buscar ciudad"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-
-          <ul className="chips" aria-label="Ciudades disponibles">
-            {coincidencias.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  className="chip"
-                  aria-pressed={c.id === ubicacion.id}
-                  onClick={() => {
-                    setTexto('')
-                    onSelect(c)
-                  }}
-                >
-                  {c.nombre}
-                </button>
-              </li>
-            ))}
-            {coincidencias.length === 0 && <li className="muted">Sin resultados. Prueba con otra ciudad de la lista.</li>}
-          </ul>
+          <BuscadorLugares ubicacion={ubicacion} onSelect={onSelect} />
 
           <div className="hero__actions">
             <button type="button" className="btn btn--soft" onClick={geo.pedir} disabled={geo.buscando}>

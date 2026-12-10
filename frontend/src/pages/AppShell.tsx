@@ -5,11 +5,12 @@ import {
 } from 'lucide-react'
 import type { ActividadId, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
-import { useAlertas, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { CIUDADES } from '../lib/cities'
 import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
+import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
 import { BestDay } from '../components/bestDay/BestDay'
 import { Hero } from '../components/hero/Hero'
@@ -38,6 +39,7 @@ const titulos: Record<Vista, { titulo: string; sub: string }> = {
 }
 
 type PronosticoHook = ReturnType<typeof usePronostico>
+type LluviaHook = ReturnType<typeof useLluvia>
 type AlertasHook = ReturnType<typeof useAlertas>
 
 export default function AppShell() {
@@ -46,6 +48,7 @@ export default function AppShell() {
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const pronostico = usePronostico(ubicacion)
+  const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
   const { titulo, sub } = titulos[vista]
   const categoria = pronostico.estado.status === 'ready'
@@ -129,11 +132,19 @@ export default function AppShell() {
               exit={reducido ? undefined : { opacity: 0, y: -8 }}
               transition={{ duration: 0.25, ease: 'easeOut' }}
             >
-              {vista === 'mapa' && <VistaMapa />}
+              {vista === 'mapa' && (
+                <VistaMapa
+                  onVerPronostico={(u) => {
+                    setUbicacion(u)
+                    setVista('pronostico')
+                  }}
+                />
+              )}
               {vista === 'pronostico' && (
                 <VistaPronostico
                   ubicacion={ubicacion}
                   pronostico={pronostico}
+                  lluvia={lluvia}
                   alertas={alertas}
                   onSelect={setUbicacion}
                 />
@@ -150,17 +161,18 @@ export default function AppShell() {
   )
 }
 
-function VistaMapa() {
+function VistaMapa({ onVerPronostico }: { onVerPronostico: (u: Ubicacion) => void }) {
   return (
     <Suspense fallback={<Skeleton className="mapa__skeleton" label="Cargando mapa" />}>
-      <MapaClima />
+      <MapaClima onVerPronostico={onVerPronostico} />
     </Suspense>
   )
 }
 
-function VistaPronostico({ ubicacion, pronostico, alertas, onSelect }: {
+function VistaPronostico({ ubicacion, pronostico, lluvia, alertas, onSelect }: {
   ubicacion: Ubicacion
   pronostico: PronosticoHook
+  lluvia: LluviaHook
   alertas: AlertasHook
   onSelect: (u: Ubicacion) => void
 }) {
@@ -177,6 +189,7 @@ function VistaPronostico({ ubicacion, pronostico, alertas, onSelect }: {
         <div className="pronostico-app__content">
           <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
           <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
+          <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} onRetry={lluvia.reintentar} />
         </div>
       </div>
     </div>

@@ -9,8 +9,36 @@ export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje'
 export interface Ubicacion {
   id: string
   nombre: string
+  region?: string
+  pais?: string
+  codigoPais?: string
+  zonaHoraria?: string
   lat: number
   lon: number
+}
+
+export interface LugarBusqueda {
+  nombre: string
+  region: string
+  pais: string
+  codigoPais: string
+  latitud: number
+  longitud: number
+  zonaHoraria: string
+}
+
+export interface RespuestaBusquedaLugares {
+  fuente: string
+  lugares: LugarBusqueda[]
+}
+
+export interface RespuestaLugarReverso {
+  encontrado: boolean
+  fuente: string
+  nombre?: string
+  region?: string
+  pais?: string
+  codigoPais?: string
 }
 
 export interface ClimaActual {
@@ -36,6 +64,30 @@ export interface Pronostico {
   zonaHoraria: string
   actual: ClimaActual
   dias: DiaPronostico[]
+}
+
+export interface HoraLluvia {
+  hora: string
+  probabilidadLluvia: number
+  precipitacionMm: number
+}
+
+export interface DiaLluvia {
+  fecha: string
+  probabilidadMaxLluvia: number
+  precipitacionMm: number
+}
+
+export interface RespuestaLluvia {
+  fuente: string
+  zonaHoraria: string
+  actualizado: string
+  ahora: {
+    probabilidadLluvia: number
+    precipitacionMm: number
+  }
+  horas: HoraLluvia[]
+  dias: DiaLluvia[]
 }
 
 export type EstadoAlertas = 'ok' | 'sin_cobertura' | 'no_disponible'
@@ -89,6 +141,15 @@ export interface RespuestaViento {
   fuente: string
   pasoGrados: number
   puntos: VientoPunto[]
+}
+
+export interface RespuestaLugarMapa {
+  encontrado: boolean
+  fuente: string
+  nombre?: string
+  region?: string
+  pais?: string
+  codigoPais?: string
 }
 
 export type CategoriaCiclon = 'depresion' | 'tormenta' | 'cat1' | 'cat2' | 'cat3' | 'cat4' | 'cat5'

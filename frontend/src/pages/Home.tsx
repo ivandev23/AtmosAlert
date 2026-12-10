@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ActividadId, Ubicacion } from '../types'
 import { CIUDADES } from '../lib/cities'
-import { useAlertas, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { Navbar } from '../components/layout/Navbar'
 import { Footer } from '../components/layout/Footer'
 import { Hero } from '../components/hero/Hero'
 import { AlertBanner } from '../components/alerts/AlertBanner'
 import { Metrics } from '../components/metrics/Metrics'
+import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
 import { BestDay } from '../components/bestDay/BestDay'
 
@@ -17,6 +18,7 @@ export default function Home() {
   const [actividad, setActividad] = useState<ActividadId>('correr')
 
   const pronostico = usePronostico(ubicacion)
+  const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
   const mejorDia = useMejorDia(ubicacion, actividad)
 
@@ -43,6 +45,7 @@ export default function Home() {
             >
               <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
               <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
+              <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} onRetry={lluvia.reintentar} />
               <TemperatureChart pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
               <BestDay
                 ubicacion={ubicacion}

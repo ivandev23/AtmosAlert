@@ -10,7 +10,9 @@ namespace AtmosAlert.Api.Controllers;
 [Route("api/mapa")]
 public sealed class MapaController(
     ConsultarViento viento,
+    ConsultarLluviaMapa lluvia,
     ConsultarCiclones ciclones,
+    ObtenerLugarPorCoordenadas lugarPorCoordenadas,
     TimeProvider reloj,
     IHostEnvironment entorno) : ControllerBase
 {
@@ -42,6 +44,62 @@ public sealed class MapaController(
                 rafagaKmh = p.RafagaKmh,
                 hora = p.Hora,
             }),
+        });
+    }
+
+    /// <summary>Pronóstico de lluvia actual en una cuadrícula (máximo 100 puntos) del área visible del mapa.</summary>
+    [HttpGet("lluvia")]
+    public async Task<IActionResult> GetLluvia(
+        [FromQuery] double? norte,
+        [FromQuery] double? sur,
+        [FromQuery] double? este,
+        [FromQuery] double? oeste,
+        [FromQuery] int? maxPuntos,
+        CancellationToken ct)
+    {
+        if (!SolicitudMapa.TryCrear(norte, sur, este, oeste, maxPuntos, out var area, out var max, out var errores))
+            return BadRequest(new ValidationProblemDetails(errores));
+
+        var r = await lluvia.EjecutarAsync(area, max, ct);
+
+        return Ok(new
+        {
+            fuente = "Open-Meteo",
+            esModelo = true,
+            pasoGrados = r.PasoGrados,
+            puntos = r.Puntos.Select(p => new
+            {
+                lat = p.Punto.Latitud,
+                lon = p.Punto.Longitud,
+                precipitacionMmh = p.PrecipitacionMmh,
+                probabilidadPct = p.ProbabilidadPct,
+                hora = p.Hora,
+            }),
+        });
+    }
+
+    /// <summary>Nombre del lugar más cercano a unas coordenadas tocadas en el mapa.</summary>
+    [HttpGet("lugar")]
+    public async Task<IActionResult> GetLugar(
+        [FromQuery] double? lat,
+        [FromQuery] double? lon,
+        CancellationToken ct)
+    {
+        if (!SolicitudClima.TryCrear(lat, lon, null, false, out var punto, out _, out var errores))
+            return BadRequest(new ValidationProblemDetails(errores));
+
+        var lugar = await lugarPorCoordenadas.EjecutarAsync(punto, ct);
+        if (lugar is null)
+            return Ok(new { encontrado = false, fuente = "OpenStreetMap Nominatim" });
+
+        return Ok(new
+        {
+            encontrado = true,
+            fuente = "OpenStreetMap Nominatim",
+            nombre = lugar.Nombre,
+            region = lugar.Region,
+            pais = lugar.Pais,
+            codigoPais = lugar.CodigoPais,
         });
     }
 

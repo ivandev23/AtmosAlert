@@ -2,6 +2,10 @@ import type {
   ActividadId,
   Pronostico,
   RespuestaAlertas,
+  RespuestaBusquedaLugares,
+  RespuestaLluvia,
+  RespuestaLugarMapa,
+  RespuestaLugarReverso,
   RespuestaMejorDia,
   RespuestaCiclones,
   RespuestaViento,
@@ -47,11 +51,20 @@ export async function getHealth(): Promise<{ status: string; app: string }> {
 export const getPronostico = (u: Ubicacion, signal?: AbortSignal) =>
   get<Pronostico>('/api/pronostico', { lat: u.lat, lon: u.lon }, signal)
 
+export const getLluvia = (u: Ubicacion, signal?: AbortSignal) =>
+  get<RespuestaLluvia>('/api/lluvia', { lat: u.lat, lon: u.lon }, signal)
+
 export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
   get<RespuestaAlertas>('/api/alertas', { lat: u.lat, lon: u.lon }, signal)
 
 export const getMejorDia = (u: Ubicacion, actividad: ActividadId, signal?: AbortSignal) =>
   get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad }, signal)
+
+export const buscarLugares = (q: string, pais?: string, signal?: AbortSignal) =>
+  get<RespuestaBusquedaLugares>('/api/lugares/buscar', pais ? { q, pais } : { q }, signal)
+
+export const getLugarReverso = (lat: number, lon: number, signal?: AbortSignal) =>
+  get<RespuestaLugarReverso>('/api/lugares/reverso', { lat, lon }, signal)
 
 export interface AreaVisible {
   norte: number
@@ -62,6 +75,9 @@ export interface AreaVisible {
 
 export const getViento = (a: AreaVisible, maxPuntos: number, signal?: AbortSignal) =>
   get<RespuestaViento>('/api/mapa/viento', { ...a, maxPuntos }, signal)
+
+export const getLugarMapa = (lat: number, lon: number, signal?: AbortSignal) =>
+  get<RespuestaLugarMapa>('/api/mapa/lugar', { lat, lon }, signal)
 
 /** En desarrollo, `?fechaCiclones=2026-10-20T12:00:00Z` en la URL simula una fecha pasada. */
 export function getCiclones(signal?: AbortSignal) {
