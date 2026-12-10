@@ -1273,7 +1273,7 @@ button { cursor: pointer; }
 .app__sky-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(20 33 61 / 18%) 0%, rgb(136 19 55 / 14%) 100%);
+  background: linear-gradient(180deg, rgb(242 246 250 / 50%) 0%, rgb(235 241 247 / 58%) 100%);
   pointer-events: none;
 }
 
@@ -2494,19 +2494,45 @@ button { cursor: pointer; }
 .pronostico-app--ciclon .metric,
 .pronostico-app--ciclon .lluvia,
 .pronostico-app--ciclon .error-card {
-  background: rgb(255 250 251 / 68%);
-  border: 1px solid rgb(159 18 57 / 32%);
-  box-shadow: 0 12px 32px rgb(20 33 61 / 14%);
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 45%);
+  box-shadow: none;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
+.pronostico-app--ciclon .ciclon-kpi,
+.pronostico-app--ciclon .ciclon-kpi--principal,
+.pronostico-app--ciclon .ciclon-escala__paso,
+.pronostico-app--ciclon .ciclon-inspector,
+.pronostico-app--ciclon .ciclon-lista__item,
 .pronostico-app--ciclon .lluvia__dato,
 .pronostico-app--ciclon .lluvia__detalle-hora,
 .pronostico-app--ciclon .lluvia__dia,
 .pronostico-app--ciclon .lluvia__rango-btn:not(.lluvia__rango-btn--activo) {
-  background: rgb(255 255 255 / 62%);
-  border-color: rgb(159 18 57 / 20%);
+  background: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 45%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.pronostico-app--ciclon .muted,
+.pronostico-app--ciclon .ciclon-hero__meta,
+.pronostico-app--ciclon .ciclon-kpi__label,
+.pronostico-app--ciclon .ciclon-kpi__nota,
+.pronostico-app--ciclon .ciclon-escala__paso,
+.pronostico-app--ciclon .metric__label,
+.pronostico-app--ciclon .metric__note,
+.pronostico-app--ciclon .lluvia__dato-label,
+.pronostico-app--ciclon .lluvia__dato-nota,
+.pronostico-app--ciclon .lluvia__dia-nombre span,
+.pronostico-app--ciclon .lluvia__dia-datos,
+.pronostico-app--ciclon .lluvia__pie {
+  color: #1c2d4a;
+}
+
+.pronostico-app--ciclon .lluvia__eje {
+  fill: #1c2d4a;
 }
 
 .ciclon-detalle {
@@ -2544,8 +2570,8 @@ button { cursor: pointer; }
   min-height: 36px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgb(159 18 57 / 12%);
-  border: 1px solid rgb(159 18 57 / 32%);
+  background: rgb(255 232 236 / 52%);
+  border: 1px solid rgb(159 18 57 / 36%);
   color: #881337;
   font-size: 12px;
   font-weight: 800;
@@ -2628,7 +2654,7 @@ button { cursor: pointer; }
   padding: 6px 12px;
   border-radius: 999px;
   border: 1.5px solid;
-  background: #fff;
+  background: rgb(255 255 255 / 45%);
   font-size: 13px;
   font-weight: 700;
 }
@@ -2669,8 +2695,8 @@ button { cursor: pointer; }
   gap: 2px;
   padding: 8px 4px;
   border-radius: 12px;
-  border: 1px solid rgb(20 33 61 / 12%);
-  background: rgb(255 255 255 / 55%);
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 22%);
   text-align: center;
   font-size: 11px;
   color: var(--text-2);
@@ -2698,13 +2724,13 @@ button { cursor: pointer; }
   gap: 4px;
   padding: 12px 14px;
   border-radius: 14px;
-  border: 1px solid rgb(20 33 61 / 12%);
-  background: rgb(255 255 255 / 66%);
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 22%);
 }
 
 .ciclon-kpi--principal {
-  border-color: rgb(159 18 57 / 30%);
-  background: rgb(255 255 255 / 78%);
+  border-color: rgb(159 18 57 / 35%);
+  background: rgb(255 255 255 / 28%);
 }
 
 .ciclon-kpi__label {
@@ -2740,8 +2766,8 @@ button { cursor: pointer; }
   gap: 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid rgb(20 33 61 / 12%);
-  background: rgb(255 255 255 / 70%);
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 22%);
   font-size: 14px;
 }
 
@@ -2787,8 +2813,8 @@ button { cursor: pointer; }
   gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgb(20 33 61 / 10%);
-  background: rgb(255 255 255 / 66%);
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 22%);
   font-size: 13px;
 }
 
