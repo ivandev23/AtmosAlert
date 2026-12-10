@@ -64,6 +64,20 @@ export default function AppShell() {
       {vista === 'pronostico' && (
         <div className="app__sky" aria-hidden="true">
           <Sky categoria={categoria} />
+          {ciclonActivo && (
+            <>
+              <video
+                className="app__sky-video"
+                src="/video/videodefondo.mp4"
+                autoPlay={!reducido}
+                loop={!reducido}
+                muted
+                playsInline
+                preload="auto"
+              />
+              <div className="app__sky-scrim" />
+            </>
+          )}
         </div>
       )}
 

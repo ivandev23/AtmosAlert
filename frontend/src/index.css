@@ -1257,6 +1257,23 @@ button { cursor: pointer; }
   position: absolute;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.app__sky-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.app__sky-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(20 33 61 / 18%) 0%, rgb(136 19 55 / 14%) 100%);
   pointer-events: none;
 }
 
@@ -2477,11 +2494,11 @@ button { cursor: pointer; }
 .pronostico-app--ciclon .metric,
 .pronostico-app--ciclon .lluvia,
 .pronostico-app--ciclon .error-card {
-  background: rgb(255 249 250 / 78%);
-  border: 1px solid rgb(159 18 57 / 30%);
-  box-shadow: 0 12px 32px rgb(20 33 61 / 12%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgb(255 250 251 / 68%);
+  border: 1px solid rgb(159 18 57 / 32%);
+  box-shadow: 0 12px 32px rgb(20 33 61 / 14%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .pronostico-app--ciclon .lluvia__dato,
