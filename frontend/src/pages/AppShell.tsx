@@ -3,13 +3,14 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, UserRound,
 } from 'lucide-react'
-import type { ActividadId, Pronostico, Ubicacion } from '../types'
+import type { ActividadId, Ciclon, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { CIUDADES } from '../lib/cities'
 import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
+import { CiclonDetalle } from '../components/forecast/CiclonDetalle'
 import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
 import { BestDay } from '../components/bestDay/BestDay'
@@ -47,13 +48,16 @@ export default function AppShell() {
   const { usuario, cerrarSesion } = useAuth()
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
+  const [ciclonActivo, setCiclonActivo] = useState<Ciclon | null>(null)
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
   const { titulo, sub } = titulos[vista]
-  const categoria = pronostico.estado.status === 'ready'
-    ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
-    : 'parcial'
+  const categoria = ciclonActivo && vista === 'pronostico'
+    ? 'tormenta'
+    : pronostico.estado.status === 'ready'
+      ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
+      : 'parcial'
 
   return (
     <div className={`app${vista === 'mapa' ? ' app--mapa' : ''}`}>
@@ -134,8 +138,9 @@ export default function AppShell() {
             >
               {vista === 'mapa' && (
                 <VistaMapa
-                  onVerPronostico={(u) => {
+                  onVerPronostico={(u, ciclon) => {
                     setUbicacion(u)
+                    setCiclonActivo(ciclon ?? null)
                     setVista('pronostico')
                   }}
                 />
@@ -143,10 +148,16 @@ export default function AppShell() {
               {vista === 'pronostico' && (
                 <VistaPronostico
                   ubicacion={ubicacion}
+                  ciclon={ciclonActivo}
                   pronostico={pronostico}
                   lluvia={lluvia}
                   alertas={alertas}
-                  onSelect={setUbicacion}
+                  onSelect={(u) => {
+                    setCiclonActivo(null)
+                    setUbicacion(u)
+                  }}
+                  onVolverMapa={() => setVista('mapa')}
+                  onSalirCiclon={() => setCiclonActivo(null)}
                 />
               )}
               {vista === 'mejor-dia' && <VistaMejorDia ubicacion={ubicacion} />}
@@ -161,7 +172,7 @@ export default function AppShell() {
   )
 }
 
-function VistaMapa({ onVerPronostico }: { onVerPronostico: (u: Ubicacion) => void }) {
+function VistaMapa({ onVerPronostico }: { onVerPronostico: (u: Ubicacion, ciclon?: Ciclon) => void }) {
   return (
     <Suspense fallback={<Skeleton className="mapa__skeleton" label="Cargando mapa" />}>
       <MapaClima onVerPronostico={onVerPronostico} />
@@ -169,25 +180,46 @@ function VistaMapa({ onVerPronostico }: { onVerPronostico: (u: Ubicacion) => voi
   )
 }
 
-function VistaPronostico({ ubicacion, pronostico, lluvia, alertas, onSelect }: {
+function VistaPronostico({
+  ubicacion,
+  ciclon,
+  pronostico,
+  lluvia,
+  alertas,
+  onSelect,
+  onVolverMapa,
+  onSalirCiclon,
+}: {
   ubicacion: Ubicacion
+  ciclon: Ciclon | null
   pronostico: PronosticoHook
   lluvia: LluviaHook
   alertas: AlertasHook
   onSelect: (u: Ubicacion) => void
+  onVolverMapa: () => void
+  onSalirCiclon: () => void
 }) {
   return (
-    <div className="pronostico-app">
+    <div className={`pronostico-app${ciclon ? ' pronostico-app--ciclon' : ''}`}>
       <div className="pronostico-app__scroll">
-        <Hero
-          conFondo={false}
-          ubicacion={ubicacion}
-          pronostico={pronostico.estado}
-          onSelect={onSelect}
-          onRetry={pronostico.reintentar}
-        />
+        {ciclon ? (
+          <CiclonDetalle
+            ciclon={ciclon}
+            ubicacion={ubicacion}
+            onVolverMapa={onVolverMapa}
+            onVerClimaNormal={onSalirCiclon}
+          />
+        ) : (
+          <Hero
+            conFondo={false}
+            ubicacion={ubicacion}
+            pronostico={pronostico.estado}
+            onSelect={onSelect}
+            onRetry={pronostico.reintentar}
+          />
+        )}
         <div className="pronostico-app__content">
-          <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
+          {!ciclon && <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />}
           <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
           <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} onRetry={lluvia.reintentar} />
         </div>

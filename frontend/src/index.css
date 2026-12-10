@@ -2471,6 +2471,328 @@ button { cursor: pointer; }
   padding-bottom: var(--s2);
 }
 
+/* Vista de seguimiento tenso para huracanes y ciclones tropicales */
+.pronostico-app--ciclon .ciclon-hero,
+.pronostico-app--ciclon .ciclon-card,
+.pronostico-app--ciclon .metric,
+.pronostico-app--ciclon .lluvia,
+.pronostico-app--ciclon .error-card {
+  background: rgb(255 249 250 / 78%);
+  border: 1px solid rgb(159 18 57 / 30%);
+  box-shadow: 0 12px 32px rgb(20 33 61 / 12%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.pronostico-app--ciclon .lluvia__dato,
+.pronostico-app--ciclon .lluvia__detalle-hora,
+.pronostico-app--ciclon .lluvia__dia,
+.pronostico-app--ciclon .lluvia__rango-btn:not(.lluvia__rango-btn--activo) {
+  background: rgb(255 255 255 / 62%);
+  border-color: rgb(159 18 57 / 20%);
+}
+
+.ciclon-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2) 0 0;
+}
+
+.ciclon-hero {
+  border-radius: var(--radius);
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  border-top: 4px solid #9f1239;
+}
+
+.ciclon-hero--roja { border-top-color: #9f1239; }
+.ciclon-hero--naranja { border-top-color: #9a3412; }
+.ciclon-hero--verde { border-top-color: #9f1239; }
+
+.ciclon-hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ciclon-hero__estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(159 18 57 / 12%);
+  border: 1px solid rgb(159 18 57 / 32%);
+  color: #881337;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.ciclon-hero__pulso {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 0 rgb(159 18 57 / 40%);
+  animation: ciclon-pulso 2s ease-out infinite;
+}
+
+@keyframes ciclon-pulso {
+  0% { box-shadow: 0 0 0 0 rgb(159 18 57 / 38%); }
+  70% { box-shadow: 0 0 0 10px rgb(159 18 57 / 0%); }
+  100% { box-shadow: 0 0 0 0 rgb(159 18 57 / 0%); }
+}
+
+.ciclon-hero__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ciclon-hero__acciones .btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.ciclon-hero__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s3);
+}
+
+.ciclon-hero__identidad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.ciclon-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.ciclon-hero__nombre {
+  font-family: var(--font-title);
+  font-size: clamp(36px, 6vw, 56px);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 2px 0 4px;
+}
+
+.ciclon-hero__sublinea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ciclon-hero__cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ciclon-hero__cat-pill i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ciclon-hero__tendencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgb(20 33 61 / 8%);
+  color: var(--text);
+}
+
+.ciclon-hero__tendencia--sube { background: #ffe4e6; color: #881337; }
+.ciclon-hero__tendencia--baja { background: #e3f2f5; color: var(--brand); }
+
+.ciclon-escala {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: var(--s2) 0 0;
+  padding: 0;
+}
+
+.ciclon-escala__paso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid rgb(20 33 61 / 12%);
+  background: rgb(255 255 255 / 55%);
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.ciclon-escala__paso strong { font-family: var(--font-title); font-size: 14px; }
+.ciclon-escala__paso span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ciclon-escala__paso--activa { border-width: 2px; color: var(--text); font-weight: 700; }
+
+.ciclon-hero__telemetria {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ciclon-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s1);
+}
+
+.ciclon-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgb(20 33 61 / 12%);
+  background: rgb(255 255 255 / 66%);
+}
+
+.ciclon-kpi--principal {
+  border-color: rgb(159 18 57 / 30%);
+  background: rgb(255 255 255 / 78%);
+}
+
+.ciclon-kpi__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+
+.ciclon-kpi__valor {
+  font-family: var(--font-title);
+  font-size: clamp(34px, 5vw, 46px);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.ciclon-kpi__valor small { font-size: 16px; color: var(--text-2); }
+.ciclon-kpi__texto { font-family: var(--font-title); font-size: 17px; color: var(--text); line-height: 1.2; }
+.ciclon-kpi__nota { font-size: 12px; color: var(--text-2); }
+
+.ciclon-card { display: flex; flex-direction: column; gap: var(--s2); }
+.ciclon-card__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s1); }
+.ciclon-card__eyebrow { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #881337; }
+
+.ciclon-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgb(20 33 61 / 12%);
+  background: rgb(255 255 255 / 70%);
+  font-size: 14px;
+}
+
+.ciclon-tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ciclon-tag--obs { background: #ffe4e6; color: #881337; }
+.ciclon-tag--pron { background: var(--brand-soft); color: var(--brand); }
+
+.ciclon-svg { width: 100%; height: auto; display: block; }
+.ciclon-svg__umbral { stroke: rgb(159 18 57 / 24%); stroke-width: 1; stroke-dasharray: 4 4; }
+.ciclon-svg__obs { stroke: #9f1239; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ciclon-svg__pron { stroke: #0b6e85; stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linecap: round; stroke-linejoin: round; }
+
+.ciclon-swatch { display: inline-block; width: 24px; height: 0; }
+.ciclon-swatch--obs { border-top: 3px solid #9f1239; }
+.ciclon-swatch--pron { border-top: 2.5px dashed #0b6e85; }
+
+.ciclon-columnas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s2);
+}
+
+.ciclon-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.ciclon-lista__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgb(20 33 61 / 10%);
+  background: rgb(255 255 255 / 66%);
+  font-size: 13px;
+}
+
+.ciclon-lista__item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ciclon-lista__der { align-items: flex-end; text-align: right; font-variant-numeric: tabular-nums; }
+.ciclon-lista__cat { font-size: 12px; font-weight: 700; }
+
+@media (min-width: 960px) {
+  .ciclon-hero__grid { grid-template-columns: 1.15fr 1fr; align-items: stretch; }
+  .ciclon-columnas { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 560px) {
+  .ciclon-escala { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 /* Vista mejor día: reutiliza el mismo bloque del home */
 .mejor-home {
   height: 100%;
@@ -2537,5 +2859,6 @@ button { cursor: pointer; }
   .btn, .card--hover, .chip, .filtro-chip, .buscador__opcion { transition: none; }
   .btn:hover, .card--hover:hover { transform: none; }
   .auth__cloud .cloud-body,
-  .auth__cloud .cloud-rain rect { animation: none; }
+  .auth__cloud .cloud-rain rect,
+  .ciclon-hero__pulso { animation: none; }
 }

@@ -462,7 +462,7 @@ function Leyenda({ titulo, colores, etiquetas, extremos }: {
 // ---------- Vista ----------
 
 interface Props {
-  onVerPronostico?: (u: Ubicacion) => void
+  onVerPronostico?: (u: Ubicacion, ciclon?: Ciclon) => void
 }
 
 export default function MapaClima({ onVerPronostico }: Props = {}) {
@@ -778,16 +778,20 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
             type="button"
             className="btn btn--primary punto__ver-pronostico"
             onClick={() => onVerPronostico({
-              id: `mapa:${consulta.lat.toFixed(3)},${lonNormal(consulta.lon).toFixed(3)}`,
-              nombre: lugarData?.nombre ?? coordsTexto,
-              region: lugarData?.region || undefined,
-              pais: lugarData?.pais || undefined,
+              id: consulta.ciclon
+                ? `ciclon:${consulta.ciclon.id}`
+                : `mapa:${consulta.lat.toFixed(3)},${lonNormal(consulta.lon).toFixed(3)}`,
+              nombre: lugarData?.nombre ?? (consulta.ciclon ? `Ciclón ${consulta.ciclon.nombre}` : coordsTexto),
+              region: lugarData?.region || (consulta.ciclon ? coordsTexto : undefined),
+              pais: lugarData?.pais || consulta.ciclon?.agencia || undefined,
               codigoPais: lugarData?.codigoPais || undefined,
               lat: consulta.lat,
               lon: Number(lonNormal(consulta.lon).toFixed(4)),
-            })}
+            }, consulta.ciclon ?? undefined)}
           >
-            <Umbrella size={16} aria-hidden="true" /> Ver pronóstico de este lugar
+            {consulta.ciclon
+              ? <><Tornado size={16} aria-hidden="true" /> Ver seguimiento del ciclón</>
+              : <><Umbrella size={16} aria-hidden="true" /> Ver pronóstico de este lugar</>}
           </button>
         </div>
       )}
