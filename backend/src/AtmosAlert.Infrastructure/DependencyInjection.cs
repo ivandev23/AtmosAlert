@@ -62,7 +62,7 @@ public static class DependencyInjection
         services.AddHttpClient<GdacsCycloneProvider>(c =>
         {
             c.BaseAddress = new Uri("https://www.gdacs.org/");
-            c.Timeout = TimeSpan.FromSeconds(15);
+            c.Timeout = TimeSpan.FromSeconds(25);
         });
 
         services.AddHttpClient<NominatimReverseGeocodingProvider>(c => ConfigurarNominatim(c, config));

@@ -22,7 +22,10 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
     {
         var desde = ahora.AddDays(-DiasAtras).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var hasta = ahora.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        using var resp = await http.GetAsync($"gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&fromDate={desde}&toDate={hasta}", ct);
+        // GDACS SEARCH omite alertas Green (ciclones en mar abierto) si no se pide alertlevel explícito.
+        using var resp = await http.GetAsync(
+            $"gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green,Orange,Red&fromDate={desde}&toDate={hasta}",
+            ct);
         // GDACS responde 204 cuando no hay eventos en el rango.
         if (resp.StatusCode == HttpStatusCode.NoContent) return [];
         resp.EnsureSuccessStatusCode();
@@ -30,7 +33,8 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
         using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var eventos = doc.RootElement.GetProperty("features").EnumerateArray()
             .Select(f => f.GetProperty("properties"))
-            .Where(p => FechaGdacs(Texto(p, "todate")) is { } fin && ahora - fin <= TimeSpan.FromDays(2))
+            .Where(p => string.Equals(Texto(p, "iscurrent"), "true", StringComparison.OrdinalIgnoreCase)
+                        || (FechaGdacs(Texto(p, "todate")) is { } fin && ahora - fin <= TimeSpan.FromDays(2)))
             .Take(MaximoCiclones)
             .Select(p => new
             {
@@ -50,10 +54,21 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
             {
                 var trayectoria = e.Detalle is null ? [] : await TrayectoriaAsync(e.Detalle, ct);
                 if (trayectoria.Count == 0) return null;
-                var cono = e.Geometria is null ? [] : await ConoAsync(e.Geometria, ct);
+                IReadOnlyList<GeoPoint> cono = [];
+                if (e.Geometria is not null)
+                {
+                    try
+                    {
+                        cono = await ConoAsync(e.Geometria, ct);
+                    }
+                    catch (Exception ex) when (EsFalloTransitorio(ex, ct))
+                    {
+                        log.LogWarning(ex, "No se pudo leer el cono del ciclón {Id} de GDACS; se muestra solo la trayectoria", e.Id);
+                    }
+                }
                 return new CiclonTropical(e.Id, Nombre(e.Nombre), e.Agencia, e.Alerta, trayectoria, cono, e.Reporte);
             }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException)
+            catch (Exception ex) when (EsFalloTransitorio(ex, ct))
             {
                 // Si falla un ciclón se muestran los demás.
                 log.LogWarning(ex, "No se pudo leer el ciclón {Id} de GDACS", e.Id);
@@ -148,6 +163,10 @@ public sealed class GdacsCycloneProvider(HttpClient http, ILogger<GdacsCyclonePr
     /// <summary>"2026-10-25T18:00:00" (UTC).</summary>
     private static DateTimeOffset? FechaGdacs(string? s) =>
         DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var f) ? f : null;
+
+    private static bool EsFalloTransitorio(Exception ex, CancellationToken ct) =>
+        ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException
+        || (ex is OperationCanceledException && !ct.IsCancellationRequested);
 
     private static string? Texto(JsonElement e, string campo) =>
         e.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
