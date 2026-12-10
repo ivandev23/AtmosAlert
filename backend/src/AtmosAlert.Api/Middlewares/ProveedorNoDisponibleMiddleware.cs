@@ -23,7 +23,7 @@ public sealed class ProveedorNoDisponibleMiddleware(
             await context.Response.WriteAsJsonAsync(new ProblemDetails
             {
                 Title = "Servicio externo no disponible",
-                Detail = "No se pudo obtener la información del clima. Intenta de nuevo en unos minutos.",
+                Detail = "No se pudo obtener la respuesta del servicio externo. Intenta de nuevo en unos minutos.",
                 Status = StatusCodes.Status502BadGateway,
             });
         }

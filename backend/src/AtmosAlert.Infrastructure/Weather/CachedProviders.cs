@@ -84,3 +84,21 @@ public sealed class CachedCycloneProvider(ICycloneProvider inner, IMemoryCache c
         })!;
     }
 }
+
+/// <summary>Caché en memoria de búsqueda de lugares (24 h). Los fallos no se guardan.</summary>
+public sealed class CachedGeocodingProvider(IGeocodingProvider inner, IMemoryCache cache) : IGeocodingProvider
+{
+    public static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+
+    public Task<IReadOnlyList<LugarEncontrado>> BuscarAsync(
+        string consulta, string? codigoPais, int limite, CancellationToken ct)
+    {
+        var q = consulta.Trim().ToLowerInvariant();
+        var pais = string.IsNullOrWhiteSpace(codigoPais) ? "*" : codigoPais.Trim().ToUpperInvariant();
+        return cache.GetOrCreateAsync($"lugares:{q}:{pais}:{limite}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = Ttl;
+            return inner.BuscarAsync(consulta, codigoPais, limite, ct);
+        })!;
+    }
+}

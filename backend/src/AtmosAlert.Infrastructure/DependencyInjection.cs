@@ -47,6 +47,12 @@ public static class DependencyInjection
             c.Timeout = TimeSpan.FromSeconds(8);
         });
 
+        services.AddHttpClient<OpenMeteoGeocodingProvider>(c =>
+        {
+            c.BaseAddress = new Uri("https://geocoding-api.open-meteo.com/");
+            c.Timeout = TimeSpan.FromSeconds(8);
+        });
+
         services.AddHttpClient<GdacsCycloneProvider>(c =>
         {
             c.BaseAddress = new Uri("https://www.gdacs.org/");
@@ -59,6 +65,8 @@ public static class DependencyInjection
             sp.GetRequiredService<OpenMeteoProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IWindProvider>(sp => new CachedWindProvider(
             sp.GetRequiredService<OpenMeteoWindProvider>(), sp.GetRequiredService<IMemoryCache>()));
+        services.AddScoped<IGeocodingProvider>(sp => new CachedGeocodingProvider(
+            sp.GetRequiredService<OpenMeteoGeocodingProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<ICycloneProvider>(sp => new CachedCycloneProvider(
             sp.GetRequiredService<GdacsCycloneProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
