@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CircleAlert, Globe, History, Info, LoaderCircle, MapPin, RefreshCw, Search, X } from 'lucide-react'
 import type { LugarBusqueda, Ubicacion } from '../../types'
 import { buscarLugares } from '../../services/api'
-import { CIUDADES, FILTROS_REGION, type FiltroRegionId } from '../../lib/cities'
+import { FILTROS_REGION, type FiltroRegionId } from '../../lib/cities'
 import { guardarLugarReciente, leerLugaresRecientes } from '../../lib/lugaresRecientes'
 
 const DEBOUNCE_MS = 300
@@ -58,13 +58,6 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
     () => FILTROS_REGION.find((r) => r.id === regionId) ?? FILTROS_REGION[0],
     [regionId],
   )
-
-  const atajos = useMemo(() => {
-    const codigos = regionActual.codigos
-    if (!codigos) return CIUDADES
-    const permitidos = new Set(codigos)
-    return CIUDADES.filter((c) => c.codigoPais && permitidos.has(c.codigoPais))
-  }, [regionActual])
 
   useEffect(() => {
     const alClickFuera = (e: PointerEvent) => {
@@ -329,24 +322,6 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
           </ul>
         </div>
       )}
-
-      <div className="buscador__bloque">
-        <p className="buscador__etiqueta">Atajos ({regionActual.etiqueta})</p>
-        <ul className="chips" aria-label="Ciudades recomendadas">
-          {atajos.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                className="chip"
-                aria-pressed={c.id === ubicacion.id}
-                onClick={() => seleccionarLugar(c, false)}
-              >
-                {c.nombre}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   )
 }
