@@ -143,6 +143,15 @@ export interface RespuestaViento {
   puntos: VientoPunto[]
 }
 
+export interface RespuestaLugarMapa {
+  encontrado: boolean
+  fuente: string
+  nombre?: string
+  region?: string
+  pais?: string
+  codigoPais?: string
+}
+
 export type CategoriaCiclon = 'depresion' | 'tormenta' | 'cat1' | 'cat2' | 'cat3' | 'cat4' | 'cat5'
 
 export interface PuntoCiclon {

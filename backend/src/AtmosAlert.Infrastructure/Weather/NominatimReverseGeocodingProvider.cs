@@ -23,6 +23,7 @@ public sealed class NominatimReverseGeocodingProvider(HttpClient http) : IRevers
 
     public static LugarReverso? Mapear(JsonElement root)
     {
+        // Nominatim devuelve {"error":"Unable to geocode"} en océanos o zonas sin registro.
         if (root.TryGetProperty("error", out _)) return null;
         if (!root.TryGetProperty("address", out var addr) || addr.ValueKind != JsonValueKind.Object)
             return null;

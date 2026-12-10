@@ -7,10 +7,12 @@ import {
 import { useReducedMotion } from 'motion/react'
 import {
   CircleAlert, CloudRain, Droplets, ExternalLink, EyeOff, Info, LoaderCircle, MapPin, Maximize, Minimize, Minus,
-  Pause, Play, Plus, RefreshCw, Satellite, Tornado, Wind, X,
+  Pause, Play, Plus, RefreshCw, Satellite, Tornado, Umbrella, Wind, X,
 } from 'lucide-react'
-import type { Ciclon, RespuestaViento, VientoPunto } from '../../types'
-import { getCiclones, getViento, type AreaVisible } from '../../services/api'
+import type {
+  Ciclon, RespuestaViento, Ubicacion, VientoPunto,
+} from '../../types'
+import { getCiclones, getLugarMapa, getViento, type AreaVisible } from '../../services/api'
 import { useFetch } from '../../hooks/useFetch'
 import { horaDe } from '../../lib/format'
 import {
@@ -21,6 +23,7 @@ import {
   MMH_MINIMO, SATELITE_ATRIBUCION, SATELITE_FUENTE, SATELITE_VIGENCIA_MS,
   getTiemposSatelite, getValorSatelite, mmhADbz,
 } from '../../lib/satelite'
+import { ZONAS_MAPA, type ZonaMapaId } from '../../lib/zonasMapa'
 import { LEYENDA_VIENTO, VIENTO_ATRIBUCION, VIENTO_FUENTE, nivelViento, puntoCardinal } from '../../lib/viento'
 import { MotorParticulas, crearCampo, crearRejilla } from '../../lib/particulas'
 import { CapaLluviaSatelite } from '../../lib/lluviaSatelite'
@@ -95,11 +98,13 @@ function leerArea(map: L.Map): AreaVisible {
 const mismaArea = (a: AreaVisible | null, b: AreaVisible) =>
   a !== null && a.norte === b.norte && a.sur === b.sur && a.este === b.este && a.oeste === b.oeste
 
-function EventosMapa({ onArea, onClick }: {
+function EventosMapa({ onArea, onDrag, onClick }: {
   onArea: (a: AreaVisible) => void
+  onDrag: () => void
   onClick: (latlng: L.LatLng) => void
 }) {
   const map = useMapEvents({
+    dragstart: () => onDrag(),
     moveend: () => onArea(leerArea(map)),
     resize: () => onArea(leerArea(map)),
     click: (e) => onClick(e.latlng),
@@ -230,8 +235,8 @@ function coordenadas(lat: number, lonMapa: number): string {
   return `${f(lat)}° ${lat >= 0 ? 'N' : 'S'}, ${f(lon)}° ${lon >= 0 ? 'E' : 'O'}`
 }
 
-function puntoMasCercano(puntos: VientoPunto[], lat: number, lon: number): VientoPunto | null {
-  let mejor: VientoPunto | null = null
+function puntoMasCercano<T extends { lat: number; lon: number }>(puntos: T[], lat: number, lon: number): T | null {
+  let mejor: T | null = null
   let dist = Infinity
   for (const p of puntos) {
     const d = (p.lat - lat) ** 2 + (p.lon - lon) ** 2
@@ -297,7 +302,7 @@ function SeccionLluvia({ fuente, valor, cargando, error, tiempo, ahora }: {
   const intensidad = intensidadRadar(dbz)
   const numero = valor === null ? '—' : esRadar ? Math.round(valor) : valor < 10 ? valor.toFixed(1) : Math.round(valor)
   return (
-    <Seccion icono={esRadar ? <Droplets size={14} /> : <Satellite size={14} />} titulo={esRadar ? 'Lluvia · radar' : 'Lluvia · satélite'} tipo="radar">
+    <Seccion icono={esRadar ? <Droplets size={14} /> : <Satellite size={14} />} titulo={esRadar ? 'Radar' : 'Lluvia · satélite'} tipo="radar">
       {cargando && (
         <div className="punto__cargando" role="status" aria-label="Consultando lluvia"><span /><span /></div>
       )}
@@ -423,12 +428,17 @@ function Leyenda({ titulo, colores, etiquetas, extremos }: {
 
 // ---------- Vista ----------
 
-export default function MapaClima() {
+interface Props {
+  onVerPronostico?: (u: Ubicacion) => void
+}
+
+export default function MapaClima({ onVerPronostico }: Props = {}) {
   const reducido = useReducedMotion() ?? false
   const raiz = useRef<HTMLDivElement>(null)
   const lienzoRef = useRef<HTMLDivElement>(null)
   const [mapa, setMapa] = useState<L.Map | null>(null)
   const [lluvia, setLluvia] = useState(true)
+  const [zonaActiva, setZonaActiva] = useState<ZonaMapaId | null>('eeuu')
   const [viento, setViento] = useState(false)
   const [opacidad, setOpacidad] = useState(0.7)
   const [animando, setAnimando] = useState(false)
@@ -533,6 +543,12 @@ export default function MapaClima() {
     },
   )
 
+  const lonConsulta = consulta ? Number(lonNormal(consulta.lon).toFixed(4)) : null
+  const lugarPunto = useFetch(
+    consulta && lonConsulta !== null ? `lugar:${consulta.lat.toFixed(3)},${lonConsulta.toFixed(3)}` : null,
+    (s) => getLugarMapa(consulta!.lat, lonConsulta!, s),
+  )
+
   // ---- Viento ----
   const claveViento = viento && area ? `viento:${area.norte},${area.sur},${area.este},${area.oeste}` : null
   const vientoDatos = useFetch(claveViento, (s) => getViento(area!, PUNTOS_VIENTO, s))
@@ -561,6 +577,15 @@ export default function MapaClima() {
 
   // ---- Interacción ----
   const actualizarArea = useCallback((a: AreaVisible) => setArea((prev) => (mismaArea(prev, a) ? prev : a)), [])
+  const limpiarZona = useCallback(() => setZonaActiva(null), [])
+
+  const irAZona = (id: ZonaMapaId) => {
+    const z = ZONAS_MAPA.find((item) => item.id === id)
+    if (!z || !mapa) return
+    setZonaActiva(id)
+    setConsulta(null)
+    mapa.flyToBounds(z.limites, { padding: [24, 24], animate: !reducido })
+  }
 
   const alClic = (latlng: L.LatLng) => {
     const lat = Number(latlng.lat.toFixed(4))
@@ -568,11 +593,17 @@ export default function MapaClima() {
     // Con el radar no se informa "sin lluvia" fuera de su cobertura: se avisa que ahí no hay dato.
     const lluviaAplica = lluvia && tiempoActual !== null && (fuente === 'satelite' || radarCubrePunto(lat, lon))
     const fueraRadar = lluvia && tiempoActual !== null && !lluviaAplica
-    if (!lluviaAplica && !fueraRadar && !viento) {
+    if (!lluviaAplica && !fueraRadar && !viento && !onVerPronostico) {
       setConsulta(null)
       return
     }
-    setConsulta({ lat, lon, lluvia: lluviaAplica ? { fuente, tiempo: tiempoActual } : null, fueraRadar, ciclon: null })
+    setConsulta({
+      lat,
+      lon,
+      lluvia: lluviaAplica ? { fuente, tiempo: tiempoActual } : null,
+      fueraRadar,
+      ciclon: null,
+    })
 
     // En celular la hoja inferior tapa la mitad de abajo: se sube el punto al tercio superior.
     if (compacto && mapa) {
@@ -627,11 +658,42 @@ export default function MapaClima() {
   const altoTarjeta = tamano ? Math.max(160, tamano.y - 150) : undefined
   const anchoTarjeta = tamano ? Math.min(260, tamano.x - 40) : 260
 
+  const coordsTexto = consulta ? coordenadas(consulta.lat, consulta.lon) : ''
+  const lugarData = lugarPunto.estado.status === 'ready' && lugarPunto.estado.data.encontrado
+    ? lugarPunto.estado.data
+    : null
+  const nombreUbicacion = lugarData
+    ? [lugarData.nombre, lugarData.region, lugarData.pais].filter(Boolean).join(', ')
+    : null
+
   const cuerpoPunto = consulta && (
     <div className="punto__cuerpo">
-      <p className="punto__lugar">
-        <MapPin size={14} aria-hidden="true" /> {coordenadas(consulta.lat, consulta.lon)}
-      </p>
+      <div className="punto__lugar">
+        <MapPin size={15} className="punto__lugar-ic" aria-hidden="true" />
+        <div className="punto__lugar-texto">
+          {lugarPunto.estado.status === 'loading' && (
+            <span className="punto__lugar-nombre">Identificando lugar…</span>
+          )}
+          {lugarPunto.estado.status === 'ready' && nombreUbicacion && (
+            <strong className="punto__lugar-nombre">{nombreUbicacion}</strong>
+          )}
+          {lugarPunto.estado.status === 'ready' && !nombreUbicacion && (
+            <strong className="punto__lugar-nombre">{coordsTexto}</strong>
+          )}
+          {lugarPunto.estado.status === 'error' && (
+            <strong className="punto__lugar-nombre">{coordsTexto}</strong>
+          )}
+          {(lugarPunto.estado.status === 'loading' || nombreUbicacion) && (
+            <span className="punto__coords">{coordsTexto}</span>
+          )}
+          {lugarPunto.estado.status === 'ready' && !nombreUbicacion && (
+            <span className="punto__coords">Zona sin localidad registrada</span>
+          )}
+          {lugarPunto.estado.status === 'error' && (
+            <span className="punto__coords">No se pudo identificar el nombre del lugar</span>
+          )}
+        </div>
+      </div>
       {consulta.lluvia && (
         <SeccionLluvia
           fuente={consulta.lluvia.fuente}
@@ -645,6 +707,25 @@ export default function MapaClima() {
       {consulta.fueraRadar && <SeccionFueraRadar />}
       {consulta.ciclon && <SeccionCiclon c={consulta.ciclon} ahora={ahora} />}
       {viento && !consulta.ciclon && <SeccionViento punto={vientoPunto} />}
+      {onVerPronostico && (
+        <div className="punto__accion-wrap">
+          <button
+            type="button"
+            className="btn btn--primary punto__ver-pronostico"
+            onClick={() => onVerPronostico({
+              id: `mapa:${consulta.lat.toFixed(3)},${lonNormal(consulta.lon).toFixed(3)}`,
+              nombre: lugarData?.nombre ?? coordsTexto,
+              region: lugarData?.region || undefined,
+              pais: lugarData?.pais || undefined,
+              codigoPais: lugarData?.codigoPais || undefined,
+              lat: consulta.lat,
+              lon: Number(lonNormal(consulta.lon).toFixed(4)),
+            })}
+          >
+            <Umbrella size={16} aria-hidden="true" /> Ver pronóstico de este lugar
+          </button>
+        </div>
+      )}
     </div>
   )
 
@@ -667,7 +748,7 @@ export default function MapaClima() {
           className="mapa__leaflet"
         >
           <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} className="mapa__base" />
-          <EventosMapa onArea={actualizarArea} onClick={alClic} />
+          <EventosMapa onArea={actualizarArea} onDrag={limpiarZona} onClick={alClic} />
 
           {lluvia && esRadar && listaTiempos.map((t, i) => {
             if (!animando && i !== indice) return null
@@ -794,6 +875,20 @@ export default function MapaClima() {
                 <output>{Math.round(opacidad * 100)}%</output>
               </label>
             )}
+          </div>
+
+          <div className="mapa-panel mapa-zonas" role="group" aria-label="Zonas del mapa">
+            {ZONAS_MAPA.map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                className="mapa-zonas__btn"
+                aria-pressed={zonaActiva === z.id}
+                onClick={() => irAZona(z.id)}
+              >
+                {z.etiqueta}
+              </button>
+            ))}
           </div>
 
           <div className="mapa__avisos" aria-live="polite">

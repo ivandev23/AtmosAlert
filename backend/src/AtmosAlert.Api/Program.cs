@@ -12,6 +12,7 @@ builder.Services.AddScoped<ConsultarPronostico>();
 builder.Services.AddScoped<ConsultarLluvia>();
 builder.Services.AddScoped<ConsultarMejorDia>();
 builder.Services.AddScoped<ConsultarViento>();
+builder.Services.AddScoped<ConsultarLluviaMapa>();
 builder.Services.AddScoped<ConsultarCiclones>();
 builder.Services.AddScoped<BuscarLugares>();
 builder.Services.AddScoped<ObtenerLugarPorCoordenadas>();
