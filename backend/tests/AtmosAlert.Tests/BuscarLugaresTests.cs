@@ -270,4 +270,160 @@ public class BuscarLugaresTests
         using var oceano = JsonDocument.Parse("""{"error":"Unable to geocode"}""");
         Assert.Null(NominatimReverseGeocodingProvider.Mapear(oceano.RootElement));
     }
+
+    [Fact]
+    public async Task Reverso_solicita_zoom_15_y_combina_barrio_con_ciudad()
+    {
+        const string villaCountry = """
+        {
+          "addresstype": "neighbourhood",
+          "name": "Villa Country",
+          "address": {
+            "neighbourhood": "Villa Country",
+            "city_district": "Localidad Norte - Centro Histórico",
+            "city": "Perímetro Urbano Barranquilla",
+            "county": "Barranquilla",
+            "state": "Atlántico",
+            "country": "Colombia",
+            "country_code": "co"
+          }
+        }
+        """;
+        var handler = new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(villaCountry, Encoding.UTF8, "application/json"),
+        });
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://nominatim.openstreetmap.org/") };
+        var proveedor = new NominatimReverseGeocodingProvider(http);
+
+        var lugar = await proveedor.BuscarPorCoordenadasAsync(
+            new AtmosAlert.Domain.ValueObjects.GeoPoint(11.004, -74.805), default);
+
+        Assert.NotNull(handler.UltimaUri);
+        Assert.Contains("zoom=15", handler.UltimaUri!.Query);
+        Assert.NotNull(lugar);
+        Assert.Equal("Villa Country, Barranquilla", lugar!.Nombre);
+        Assert.Equal("Atlántico", lugar.Region);
+        Assert.Equal("Colombia", lugar.Pais);
+        Assert.Equal("CO", lugar.CodigoPais);
+    }
+
+    [Fact]
+    public void OpenMeteo_incluye_admin2_en_region_para_barrios_o_comunas()
+    {
+        const string json = """
+        {
+          "results": [
+            {
+              "name": "Ríomar",
+              "admin1": "Atlántico",
+              "admin2": "Barranquilla",
+              "country": "Colombia",
+              "country_code": "CO",
+              "latitude": 11.02579,
+              "longitude": -74.81672,
+              "timezone": "America/Bogota"
+            }
+          ]
+        }
+        """;
+
+        using var doc = JsonDocument.Parse(json);
+        var lugares = OpenMeteoGeocodingProvider.Mapear(doc.RootElement, 10);
+
+        Assert.Single(lugares);
+        Assert.Equal("Ríomar", lugares[0].Nombre);
+        Assert.Equal("Barranquilla, Atlántico", lugares[0].Region);
+    }
+
+    [Fact]
+    public void Nominatim_busqueda_mapea_barrios_filtra_calles_y_deduplica_cercanos()
+    {
+        const string json = """
+        [
+          {
+            "lat": "11.0109",
+            "lon": "-74.8334",
+            "category": "boundary",
+            "type": "administrative",
+            "addresstype": "neighbourhood",
+            "name": "Villa Santos",
+            "address": {
+              "neighbourhood": "Villa Santos",
+              "suburb": "Localidad Riomar",
+              "city": "Perímetro Urbano Barranquilla",
+              "county": "Barranquilla",
+              "state": "Atlántico",
+              "country": "Colombia",
+              "country_code": "co"
+            }
+          },
+          {
+            "lat": "11.0108",
+            "lon": "-74.8340",
+            "category": "place",
+            "type": "neighbourhood",
+            "addresstype": "neighbourhood",
+            "name": "Villa Santos",
+            "address": {
+              "neighbourhood": "Villa Santos",
+              "city": "Perímetro Urbano Barranquilla",
+              "county": "Barranquilla",
+              "state": "Atlántico",
+              "country": "Colombia",
+              "country_code": "co"
+            }
+          },
+          {
+            "lat": "11.0100",
+            "lon": "-74.8300",
+            "category": "highway",
+            "type": "residential",
+            "addresstype": "residential",
+            "name": "Villa Santos",
+            "address": {
+              "road": "Villa Santos",
+              "city": "Barranquilla",
+              "state": "Atlántico",
+              "country": "Colombia",
+              "country_code": "co"
+            }
+          }
+        ]
+        """;
+
+        using var doc = JsonDocument.Parse(json);
+        var lugares = NominatimGeocodingProvider.Mapear(doc.RootElement, 10);
+
+        Assert.Single(lugares);
+        Assert.Equal("Villa Santos", lugares[0].Nombre);
+        Assert.Equal("Barranquilla, Atlántico", lugares[0].Region);
+        Assert.Equal("Colombia", lugares[0].Pais);
+        Assert.Equal("CO", lugares[0].CodigoPais);
+    }
+
+    [Fact]
+    public async Task CompositeGeocoding_complementa_con_barrios_y_no_oculta_fallos()
+    {
+        var sinOpenMeteo = new CountingGeocodingProvider((_, _, _) => []);
+        var barrioNominatim = new CountingGeocodingProvider((_, _, _) =>
+            [new LugarEncontrado("El Prado", "Barranquilla, Atlántico", "Colombia", "CO", 10.9978, -74.7969, "UTC")]);
+
+        var compuesto = new CompositeGeocodingProvider(sinOpenMeteo, barrioNominatim);
+        var encontrados = await compuesto.BuscarAsync("El Prado Barranquilla", "CO", 10, default);
+
+        Assert.Single(encontrados);
+        Assert.Equal("El Prado", encontrados[0].Nombre);
+        Assert.Equal(1, barrioNominatim.Llamadas);
+
+        // Si Open-Meteo falla, se propaga el error sin ocultarlo.
+        var openMeteoFalla = new CountingGeocodingProvider((_, _, _) => throw new HttpRequestException("caído"));
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            new CompositeGeocodingProvider(openMeteoFalla, barrioNominatim).BuscarAsync("Barranquilla", "CO", 10, default));
+
+        // Si Open-Meteo no encontró nada y el complemento falla, se propaga el error claramente.
+        var nominatimFalla = new CountingGeocodingProvider((_, _, _) => throw new HttpRequestException("nominatim caído"));
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            new CompositeGeocodingProvider(sinOpenMeteo, nominatimFalla).BuscarAsync("El Prado Barranquilla", "CO", 10, default));
+    }
 }

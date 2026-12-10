@@ -65,12 +65,8 @@ public static class DependencyInjection
             c.Timeout = TimeSpan.FromSeconds(15);
         });
 
-        services.AddHttpClient<NominatimReverseGeocodingProvider>(c =>
-        {
-            c.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
-            c.Timeout = TimeSpan.FromSeconds(5);
-            c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
-        });
+        services.AddHttpClient<NominatimReverseGeocodingProvider>(c => ConfigurarNominatim(c, config));
+        services.AddHttpClient<NominatimGeocodingProvider>(c => ConfigurarNominatim(c, config));
 
         services.AddScoped<IAlertProvider>(sp => new CachedAlertProvider(
             sp.GetRequiredService<NwsAlertProvider>(), sp.GetRequiredService<IMemoryCache>()));
@@ -79,7 +75,10 @@ public static class DependencyInjection
         services.AddScoped<IWindProvider>(sp => new CachedWindProvider(
             sp.GetRequiredService<OpenMeteoWindProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IGeocodingProvider>(sp => new CachedGeocodingProvider(
-            sp.GetRequiredService<OpenMeteoGeocodingProvider>(), sp.GetRequiredService<IMemoryCache>()));
+            new CompositeGeocodingProvider(
+                sp.GetRequiredService<OpenMeteoGeocodingProvider>(),
+                sp.GetRequiredService<NominatimGeocodingProvider>()),
+            sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IRainMapProvider>(sp => new CachedRainMapProvider(
             sp.GetRequiredService<OpenMeteoRainMapProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IReverseGeocodingProvider>(sp => new CachedReverseGeocodingProvider(
@@ -88,5 +87,12 @@ public static class DependencyInjection
             sp.GetRequiredService<GdacsCycloneProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
         return services;
+    }
+
+    private static void ConfigurarNominatim(HttpClient c, IConfiguration config)
+    {
+        c.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
+        c.Timeout = TimeSpan.FromSeconds(5);
+        c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
     }
 }

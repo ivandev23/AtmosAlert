@@ -46,9 +46,17 @@ public sealed class OpenMeteoGeocodingProvider(HttpClient http) : IGeocodingProv
             var lon = Numero(item, "longitude");
             if (string.IsNullOrWhiteSpace(nombre) || lat is null || lon is null) continue;
 
+            var admin1 = Texto(item, "admin1") ?? "";
+            var admin2 = Texto(item, "admin2");
+            var region = !string.IsNullOrWhiteSpace(admin2)
+                && !admin2.Equals(nombre, StringComparison.OrdinalIgnoreCase)
+                && !admin2.Equals(admin1, StringComparison.OrdinalIgnoreCase)
+                ? (string.IsNullOrWhiteSpace(admin1) ? admin2 : $"{admin2}, {admin1}")
+                : admin1;
+
             lista.Add(new LugarEncontrado(
                 nombre,
-                Texto(item, "admin1") ?? "",
+                region,
                 Texto(item, "country") ?? "",
                 (Texto(item, "country_code") ?? "").ToUpperInvariant(),
                 lat.Value,
