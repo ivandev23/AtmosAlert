@@ -62,7 +62,12 @@ public static class DependencyInjection
         services.AddHttpClient<GdacsCycloneProvider>(c =>
         {
             c.BaseAddress = new Uri("https://www.gdacs.org/");
-            c.Timeout = TimeSpan.FromSeconds(25);
+            c.Timeout = TimeSpan.FromSeconds(20);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
+        })
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
         });
 
         services.AddHttpClient<NominatimReverseGeocodingProvider>(c => ConfigurarNominatim(c, config));
