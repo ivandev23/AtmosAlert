@@ -1,0 +1,155 @@
+/* Estilos de "Mejor día para ir": indicador óptimo, tooltip anclado a la tarjeta y escala móvil -> TV. */
+
+.day { position: relative; }
+.day .tip { position: static; }
+
+.day__visual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+  width: 100%;
+}
+
+/* Chulo minimalista para días con condiciones 100% óptimas. */
+.dia-optimo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(44px, 3.2vw, 60px);
+  height: clamp(44px, 3.2vw, 60px);
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border: 1.5px solid rgb(31 107 67 / 22%);
+}
+
+[data-theme='dark'] .dia-optimo {
+  background: #143624;
+  color: #6ee7a8;
+  border-color: rgb(110 231 168 / 28%);
+}
+
+/* Tooltip anclado al borde de toda la tarjeta para que nunca tape el anillo ni el texto. */
+.days > li:has(.tip__burbuja) { position: relative; z-index: 20; }
+
+.badge--tip {
+  border: 0;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.badge--tip:hover { box-shadow: 0 3px 10px rgb(20 33 61 / 14%); }
+.badge--tip svg { pointer-events: none; }
+
+.ilu__diagonal {
+  flex: none;
+  display: block;
+  width: clamp(56px, 5vw, 84px);
+  height: clamp(56px, 5vw, 84px);
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff, #9ad3e3);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
+  transform: rotate(-4deg);
+  clip-path: polygon(8% 0%, 100% 0%, 92% 100%, 0% 100%);
+  overflow: hidden;
+}
+
+.ilu__foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  clip-path: polygon(8% 0%, 100% 0%, 92% 100%, 0% 100%);
+}
+
+/* Mayor especificidad que .tip__burbuja--top en index.css para que el orden de estilos no afecte. */
+.tip__burbuja.tip__burbuja--dia {
+  width: clamp(260px, 24vw, 390px);
+  max-width: calc(100vw - 32px);
+  padding: clamp(10px, 1.1vw, 18px) clamp(12px, 1.3vw, 20px);
+}
+
+.tip__burbuja.tip__burbuja--dia::after { display: none; }
+
+.tip__burbuja.tip__burbuja--dia.tip__burbuja--top {
+  bottom: calc(100% + 10px);
+  left: 35%;
+  transform: translateX(var(--dx));
+}
+
+.tip__burbuja.tip__burbuja--dia.tip__burbuja--top::after {
+  display: block;
+  bottom: -4px;
+  left: 24px;
+}
+
+.tip__burbuja.tip__burbuja--dia.tip__burbuja--bottom {
+  top: 12px;
+  left: calc(100% + 10px);
+  transform: translateX(var(--dx));
+}
+
+.tip__burbuja.tip__burbuja--dia.tip__burbuja--bottom::after {
+  display: block;
+  top: 18px;
+  left: -4px;
+}
+
+.tip-dia {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1vw, 16px);
+}
+
+.tip-dia__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tip-dia__grados {
+  font-size: clamp(12.5px, 0.95vw, 17px);
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.35;
+}
+
+.tip-dia__desc {
+  font-size: clamp(12px, 0.9vw, 16px);
+  font-weight: 400;
+  color: rgb(255 255 255 / 90%);
+  line-height: 1.4;
+}
+
+/* Celular: ancho adaptado a la tarjeta sin desbordar. */
+@media (max-width: 639px) {
+  .tip__burbuja.tip__burbuja--dia {
+    width: min(320px, calc(100vw - 40px));
+  }
+  .tip__burbuja.tip__burbuja--dia.tip__burbuja--top {
+    left: 0;
+  }
+  .tip__burbuja.tip__burbuja--dia.tip__burbuja--bottom {
+    top: calc(100% + 10px);
+    left: 0;
+  }
+  .tip__burbuja.tip__burbuja--dia.tip__burbuja--bottom::after {
+    top: -4px;
+    left: 24px;
+  }
+}
+
+/* Pantallas grandes / TV (1600px+): textos, anillos y badges cómodos a distancia. */
+@media (min-width: 1600px) {
+  .day__name { font-size: 22px; }
+  .day__num { font-size: 16px; }
+  .day__reason { font-size: 16px; line-height: 1.45; }
+  .badge { font-size: 15px; padding: 7px 14px; }
+  .ring { width: 104px; height: 104px; }
+  .ring__num { font-size: 30px; }
+}

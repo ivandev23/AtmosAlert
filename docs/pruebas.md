@@ -24,3 +24,4 @@
 | 2026-12-09 | Mapa: detector de ciclones con fecha simulada 2026-10-20 | OK | Champi, tifón cat. 5 (287 km/h, JTWC): aviso, trayectoria, pronóstico y tarjeta |
 | 2026-12-09 | Mapa: ciclones hoy | OK | GDACS sin ciclones activos: se muestra "Sin ciclones tropicales activos" |
 | 2026-12-09 | Mapa: lluvia satelital en Colombia/Ecuador a zoom 2, 5, 8 y 11 | OK | Misma paleta que el radar, bordes nítidos, sin cuadros ni uniones entre mosaicos; zoom 11 dibuja en ~0,8 s |
+| 2026-12-11 | Mejor día: indicador óptimo, estados (`lluvia`, `calor`, `frio`, `soleado`), tooltip anclado por categoría y límite `Top`/`Bottom` sin bucle (`DiaCard`, `estadoDia`) | Superado (21/21 Vitest, 141/141 xUnit) | `npm run lint` (0 errores/advertencias), `npm test` (21/21), `npm run build` y `dotnet test` (141/141) superados; probado en vivo contra API y frontend |
