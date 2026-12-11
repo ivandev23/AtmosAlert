@@ -100,7 +100,13 @@ export function BestDay({ ubicacion, actividad, actividades, onActividad, select
                 transition={{ duration: 0.25 }}
               >
                 {estado.data.dias.map((d, i) => (
-                  <DiaCard key={d.fecha} dia={d} indice={i} esMejor={d.fecha === estado.data.mejorFecha} />
+                  <DiaCard
+                    key={d.fecha}
+                    dia={d}
+                    actividad={actividad}
+                    indice={i}
+                    esMejor={d.fecha === estado.data.mejorFecha}
+                  />
                 ))}
               </motion.ul>
             </AnimatePresence>

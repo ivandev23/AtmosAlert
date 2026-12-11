@@ -25,7 +25,24 @@ export default function Home() {
   const mejorDia = useMejorDia(ubicacion, actividad, { unidad })
 
   return (
-    <>
+    <div className="home">
+      <div className="home__fondo" aria-hidden="true">
+        {reducido ? (
+          <img className="home__video" src="/video/videoforhome-poster.webp" alt="" />
+        ) : (
+          <video
+            className="home__video"
+            src="/video/videoforhome.mp4"
+            poster="/video/videoforhome-poster.webp"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
+          />
+        )}
+        <div className="home__scrim" />
+      </div>
       <Navbar />
       <main className="page">
         <Hero
@@ -33,6 +50,7 @@ export default function Home() {
           pronostico={pronostico.estado}
           onSelect={setUbicacion}
           onRetry={pronostico.reintentar}
+          conFondo={false}
         />
 
         <div className="container">
@@ -61,6 +79,6 @@ export default function Home() {
         </div>
       </main>
       <Footer />
-    </>
+    </div>
   )
 }
