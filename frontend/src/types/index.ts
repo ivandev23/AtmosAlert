@@ -130,6 +130,7 @@ export interface DiaEvaluado {
   temperaturaMin: number
   temperaturaMax: number
   limiteTemperaturaMin: number
+  limiteTemperaturaMax: number
   detalle: { lluvia: number; temperatura: number; viento: number; uv: number }
 }
 
