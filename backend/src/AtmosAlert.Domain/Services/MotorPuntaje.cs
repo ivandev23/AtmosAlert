@@ -43,8 +43,8 @@ public static class MotorPuntaje
             Math.Max(0, dia.TemperaturaMaxC - l.TemperaturaMaximaC),
             Math.Max(0, l.TemperaturaMinimaC - dia.TemperaturaMinC));
         var temp = Math.Max(0, 1 - exceso / ToleranciaTemperaturaC);
-        if (dia.TemperaturaMaxC > l.TemperaturaMaximaC) motivos.Add($"Máxima de {Fmt(dia.TemperaturaMaxC)}° (ideal hasta {Fmt(l.TemperaturaMaximaC)}°).");
-        if (dia.TemperaturaMinC < l.TemperaturaMinimaC) motivos.Add($"Mínima de {Fmt(dia.TemperaturaMinC)}° (ideal desde {Fmt(l.TemperaturaMinimaC)}°).");
+        if (dia.TemperaturaMaxC > l.TemperaturaMaximaC) motivos.Add($"Máxima de {Fmt(dia.TemperaturaMaxC)} °C (ideal hasta {Fmt(l.TemperaturaMaximaC)} °C).");
+        if (dia.TemperaturaMinC < l.TemperaturaMinimaC) motivos.Add($"Mínima de {Fmt(dia.TemperaturaMinC)} °C (ideal desde {Fmt(l.TemperaturaMinimaC)} °C).");
 
         var viento = Factor(dia.VientoKmh, l.VientoMaximoKmh, ToleranciaVientoKmh);
         if (viento < 1) motivos.Add($"Viento de {Fmt(dia.VientoKmh)} km/h (límite {Fmt(l.VientoMaximoKmh)} km/h).");

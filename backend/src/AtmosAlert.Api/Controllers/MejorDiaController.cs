@@ -34,6 +34,12 @@ public sealed class MejorDiaController(ConsultarMejorDia mejorDia) : ControllerB
                 etiqueta = RespuestaMapper.Etiqueta(d.Recomendacion),
                 hayAlerta = d.HayAlerta,
                 motivo = d.Motivo,
+                codigoClima = d.CodigoClima,
+                probabilidadLluvia = d.ProbabilidadLluviaPct,
+                limiteLluvia = d.LimiteLluviaPct,
+                temperaturaMin = d.TemperaturaMinC,
+                temperaturaMax = d.TemperaturaMaxC,
+                limiteTemperaturaMin = d.LimiteTemperaturaMinC,
                 detalle = new
                 {
                     lluvia = d.Detalle.PuntosLluvia,

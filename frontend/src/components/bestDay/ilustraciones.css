@@ -1,0 +1,154 @@
+/* Ilustraciones de los días ("Mejor día para ir").
+   Todo el color sale de variables: para el modo oscuro basta con poner data-theme="dark" en <html>
+   (la app aún no tiene tema oscuro; las variantes ya están listas). */
+
+.ilu {
+  --ilu-skin: #f1c7a2;
+  --ilu-hair: #3a2a22;
+  --ilu-ink: #1d2b45;
+  --ilu-shirt: #0b6e85;
+  --ilu-handle: #4f6078;
+  --ilu-bg: #e3f2f5;
+  --ilu-canopy: #e0932b;
+  --ilu-rain: #2f7fb0;
+  --ilu-sun: #f6b20f;
+  --ilu-lens: #1d2b45;
+
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.ilu--lluvia { --ilu-bg: #dcecf5; }
+.ilu--soleado { --ilu-bg: #fff1c9; }
+
+[data-theme='dark'] .ilu {
+  --ilu-skin: #e0b08a;
+  --ilu-hair: #8a5a3c;
+  --ilu-shirt: #4fb3cc;
+  --ilu-handle: #c3d0e0;
+  --ilu-canopy: #f0a43c;
+  --ilu-rain: #7cc4ee;
+  --ilu-sun: #ffc533;
+  --ilu-lens: #0e1726;
+}
+[data-theme='dark'] .ilu--lluvia { --ilu-bg: #18344a; }
+[data-theme='dark'] .ilu--soleado { --ilu-bg: #3b3112; }
+
+.ilu__svg { display: block; width: 100%; height: 100%; }
+
+.ilu__bg { fill: var(--ilu-bg); }
+.ilu__skin { fill: var(--ilu-skin); }
+.ilu__hair { fill: var(--ilu-hair); }
+.ilu__shirt { fill: var(--ilu-shirt); }
+.ilu__ink { fill: var(--ilu-ink); }
+.ilu__canopy { fill: var(--ilu-canopy); }
+.ilu__sun { fill: var(--ilu-sun); }
+.ilu__lens { fill: var(--ilu-lens); }
+
+.ilu__line,
+.ilu__shaft,
+.ilu__sleeve,
+.ilu__ray,
+.ilu__drop { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+.ilu__line { stroke: var(--ilu-ink); stroke-width: 1.8; }
+.ilu__shaft { stroke: var(--ilu-handle); stroke-width: 2.4; }
+.ilu__sleeve { stroke: var(--ilu-shirt); stroke-width: 7; }
+.ilu__ray { stroke: var(--ilu-sun); stroke-width: 2; }
+
+/* Detalles sutiles: solo transform y opacity. */
+.ilu__drop {
+  stroke: var(--ilu-rain);
+  stroke-width: 2.2;
+  opacity: 0.85; /* así se ve la gota quieta si no hay animación */
+  animation: ilu-gota 1.5s ease-in infinite;
+}
+
+.ilu__glint {
+  fill: #fff;
+  opacity: 0; /* sin animación, no hay brillo: la imagen queda estática */
+  animation: ilu-brillo 4.2s ease-in-out 1.2s infinite;
+}
+.ilu__glint--2 { animation-delay: 1.35s; }
+
+@keyframes ilu-gota {
+  0% { transform: translateY(-8px); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translateY(14px); opacity: 0; }
+}
+
+@keyframes ilu-brillo {
+  0%, 70% { transform: translateX(0); opacity: 0; }
+  80% { opacity: 0.9; }
+  92% { transform: translateX(4px); opacity: 0; }
+  100% { transform: translateX(4px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ilu__drop,
+  .ilu__glint { animation: none; }
+}
+
+/* Tooltip del badge de cada día: ilustración circular + grados + descripción. */
+.days > li:has(.tip__burbuja) { position: relative; z-index: 20; }
+.badge--tip { border: 0; }
+.ilu--tip { width: 52px; height: 52px; }
+.ilu--tip.ilu--frio { width: 64px; height: 64px; }
+
+.ilu__diagonal {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff, #9ad3e3);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
+  transform: rotate(-6deg);
+  clip-path: polygon(10% 0%, 100% 0%, 90% 100%, 0% 100%);
+  overflow: hidden;
+}
+
+.ilu__foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  clip-path: polygon(10% 0%, 100% 0%, 90% 100%, 0% 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ilu__diagonal { transform: rotate(-6deg); }
+}
+
+.tip__burbuja--dia {
+  max-width: 290px;
+  padding: 10px 12px;
+}
+
+.tip-dia {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tip-dia__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tip-dia__grados {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.tip-dia__desc {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgb(255 255 255 / 88%);
+  line-height: 1.35;
+}

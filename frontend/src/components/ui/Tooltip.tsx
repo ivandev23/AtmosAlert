@@ -18,6 +18,10 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   atajo?: string
   /** Contenedor que limita el tooltip (selector CSS para `closest`). Por defecto, la ventana. */
   limite?: string
+  /** Clase extra para la burbuja del tooltip (p. ej. ancho o layout enriquecido). */
+  burbujaClassName?: string
+  /** Retardo al pasar el mouse en ms. Por defecto 350 ms. */
+  retardoMs?: number
 }
 
 /**
@@ -27,7 +31,17 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
  * - Táctil: aparece con pulsación larga y se oculta solo; un toque normal no lo muestra.
  * - Si no cabe del lado pedido se coloca del lado opuesto y se corre para no salirse.
  */
-export function BotonTip({ tip, lado = 'top', atajo, limite, className = '', children, ...boton }: Props) {
+export function BotonTip({
+  tip,
+  lado = 'top',
+  atajo,
+  limite,
+  burbujaClassName = '',
+  retardoMs = RETARDO_MOUSE_MS,
+  className = '',
+  children,
+  ...boton
+}: Props) {
   const [visible, setVisible] = useState(false)
   const [posicion, setPosicion] = useState<{ lado: LadoTooltip; dx: number; dy: number }>({ lado, dx: 0, dy: 0 })
   const temporizador = useRef(0)
@@ -54,6 +68,7 @@ export function BotonTip({ tip, lado = 'top', atajo, limite, className = '', chi
   useLayoutEffect(() => {
     if (!visible || !burbuja.current || !envoltura.current) return
     const caja = burbuja.current.getBoundingClientRect()
+    if (caja.width === 0 && caja.height === 0) return
     const cont = (limite ? envoltura.current.closest(limite) : null)?.getBoundingClientRect()
       ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight)
     const m = 6
@@ -92,7 +107,7 @@ export function BotonTip({ tip, lado = 'top', atajo, limite, className = '', chi
         {...boton}
         className={className}
         onPointerEnter={(e: PointerEvent<HTMLButtonElement>) => {
-          if (e.pointerType === 'mouse') mostrar(RETARDO_MOUSE_MS)
+          if (e.pointerType === 'mouse') mostrar(retardoMs)
           onPointerEnter?.(e)
         }}
         onPointerLeave={(e: PointerEvent<HTMLButtonElement>) => {
@@ -135,9 +150,9 @@ export function BotonTip({ tip, lado = 'top', atajo, limite, className = '', chi
       {visible && (
         <span
           ref={burbuja}
-          className={`tip__burbuja tip__burbuja--${posicion.lado}`}
+          className={`tip__burbuja tip__burbuja--${posicion.lado} ${burbujaClassName}`.trim()}
           style={{ '--dx': `${posicion.dx}px`, '--dy': `${posicion.dy}px` } as CSSProperties}
-          aria-hidden="true"
+          aria-hidden={typeof tip === 'string' ? true : undefined}
         >
           {tip}
           {atajo && <kbd>{atajo}</kbd>}
