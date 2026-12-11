@@ -1,3 +1,5 @@
+using AtmosAlert.Domain.ValueObjects;
+
 namespace AtmosAlert.Domain.Entities;
 
 public class Usuario
@@ -5,11 +7,16 @@ public class Usuario
     public const int EmailMaximo = 254;
     public const int PasswordMinimo = 8;
     public const int PasswordMaximo = 100;
+    public const int NombreMaximo = 60;
 
     public Guid Id { get; set; }
     public required string Email { get; set; }
     public required string PasswordHash { get; set; }
     public DateTimeOffset CreadoEn { get; set; }
+
+    /// <summary>Nombre visible; null si la persona no ha puesto ninguno.</summary>
+    public string? Nombre { get; set; }
+    public UnidadTemperatura UnidadTemperatura { get; set; }
 
     /// <summary>El email se guarda siempre sin espacios y en minúsculas.</summary>
     public static string NormalizarEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
