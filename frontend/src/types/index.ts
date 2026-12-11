@@ -124,6 +124,12 @@ export interface DiaEvaluado {
   etiqueta: string
   hayAlerta: boolean
   motivo: string
+  codigoClima: number
+  probabilidadLluvia: number
+  limiteLluvia: number
+  temperaturaMin: number
+  temperaturaMax: number
+  limiteTemperaturaMin: number
   detalle: { lluvia: number; temperatura: number; viento: number; uv: number }
 }
 
