@@ -51,7 +51,7 @@ export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520 }: Pr
               <X size={20} aria-hidden="true" />
             </button>
           </header>
-          {children}
+          <div className="dialogo__cuerpo">{children}</div>
         </div>
       )}
     </dialog>

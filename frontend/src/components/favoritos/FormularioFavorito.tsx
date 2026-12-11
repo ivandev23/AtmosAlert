@@ -60,9 +60,9 @@ function ContenidoFormulario({
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const enviandoRef = useRef(false)
+  const nombreAutoRef = useRef<string | null>(null)
 
   const aplicarUbicacion = (u: Ubicacion) => {
-    setNombre((prev) => (prev.trim() ? prev : u.nombre))
     setLatitud(String(u.lat))
     setLongitud(String(u.lon))
     setErrores((e) => {
@@ -70,6 +70,18 @@ function ContenidoFormulario({
       delete next.latitud
       delete next.longitud
       return next
+    })
+
+    // La geolocalización emite primero "Identificando tu ubicación…"; no debe quedar fija en el nombre.
+    if (u.id === 'mi-ubicacion' && u.nombre.startsWith('Identificando')) return
+
+    setNombre((prev) => {
+      const limpio = prev.trim()
+      if (!limpio || limpio === nombreAutoRef.current) {
+        nombreAutoRef.current = u.nombre
+        return u.nombre
+      }
+      return prev
     })
   }
 
@@ -209,7 +221,7 @@ function ContenidoFormulario({
 
       {errorGeneral && <p className="auth-status auth-status--error" role="alert">{errorGeneral}</p>}
 
-      <div className="dialogo__acciones">
+      <div className="dialogo__acciones favorito-form__acciones">
         <button type="button" className="btn btn--soft" onClick={onCerrar} disabled={guardando}>
           Cancelar
         </button>
