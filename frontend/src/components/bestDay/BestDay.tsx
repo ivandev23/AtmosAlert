@@ -1,25 +1,13 @@
 import { useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { CircleCheck, CircleX, Star, TriangleAlert } from 'lucide-react'
-import type { ActividadId, Recomendacion, RespuestaMejorDia, Ubicacion } from '../../types'
+import { TriangleAlert } from 'lucide-react'
+import type { ActividadId, RespuestaMejorDia, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { ACTIVIDADES } from '../../lib/cities'
-import { diaCortoDe, diaLargoDe, numeroDia } from '../../lib/format'
 import { Reveal } from '../ui/Reveal'
 import { Skeleton } from '../ui/Skeleton'
 import { ErrorCard } from '../ui/ErrorCard'
-import { ScoreRing } from './ScoreRing'
-
-const iconos = { conviene: CircleCheck, con_precaucion: TriangleAlert, no_conviene: CircleX }
-
-function Etiqueta({ rec, texto }: { rec: Recomendacion; texto: string }) {
-  const Icon = iconos[rec]
-  return (
-    <span className={`badge badge--${rec}`}>
-      <Icon size={14} aria-hidden="true" /> {texto}
-    </span>
-  )
-}
+import { DiaCard } from './DiaCard'
 
 interface Props {
   ubicacion: Ubicacion
@@ -89,7 +77,7 @@ export function BestDay({ ubicacion, actividad, onActividad, estado, onRetry }: 
               </p>
             )}
             {estado.data.estadoAlertas === 'sin_cobertura' && (
-              <p className="note">Sin cobertura de alertas oficiales para este lugar: los puntajes solo usan el pronóstico.</p>
+              <p className="note">Sin cobertura de alertas del NWS en este lugar: los puntajes solo usan el pronóstico.</p>
             )}
             {estado.data.mejorFecha === null && estado.data.estadoAlertas !== 'no_disponible' && (
               <p className="note note--bad">Ningún día de la semana conviene para esta actividad.</p>
@@ -104,32 +92,15 @@ export function BestDay({ ubicacion, actividad, onActividad, estado, onRetry }: 
                 exit={reducido ? undefined : { opacity: 0, y: -8 }}
                 transition={{ duration: 0.25 }}
               >
-                {estado.data.dias.map((d, i) => {
-                  const esMejor = d.fecha === estado.data.mejorFecha
-                  return (
-                    <motion.li
-                      key={d.fecha}
-                      initial={reducido ? false : { opacity: 0, y: 16 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.35, delay: reducido ? 0 : i * 0.05 }}
-                    >
-                      <article className={`card card--hover day day--${d.recomendacion}`} aria-label={`${diaLargoDe(d.fecha)}: ${d.puntaje} de 100, ${d.etiqueta}`}>
-                        <header className="day__head">
-                          <div>
-                            <p className="day__name">{i === 0 ? 'Hoy' : diaCortoDe(d.fecha)}</p>
-                            <p className="day__num">{numeroDia(d.fecha)}</p>
-                          </div>
-                          {esMejor && (
-                            <span className="badge badge--mejor"><Star size={14} aria-hidden="true" /> Mejor día</span>
-                          )}
-                        </header>
-                        <ScoreRing puntaje={d.puntaje} recomendacion={d.recomendacion} />
-                        <Etiqueta rec={d.recomendacion} texto={d.etiqueta} />
-                        <p className="day__reason">{d.motivo}</p>
-                      </article>
-                    </motion.li>
-                  )
-                })}
+                {estado.data.dias.map((d, i) => (
+                  <DiaCard
+                    key={d.fecha}
+                    dia={d}
+                    actividad={actividad}
+                    indice={i}
+                    esMejor={d.fecha === estado.data.mejorFecha}
+                  />
+                ))}
               </motion.ul>
             </AnimatePresence>
           </>
