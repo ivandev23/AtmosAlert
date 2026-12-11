@@ -19,6 +19,7 @@ builder.Services.AddScoped<ObtenerLugarPorCoordenadas>();
 builder.Services.AddScoped<RegistrarUsuario>();
 builder.Services.AddScoped<IniciarSesion>();
 builder.Services.AddScoped<ObtenerUsuarioActual>();
+builder.Services.AddScoped<GestionarPerfil>();
 builder.Services.AddJwtAuthentication();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
