@@ -3029,17 +3029,6 @@ button { cursor: pointer; }
   );
 }
 
-.home .hero__panel,
-.home .hero__search {
-  background: transparent;
-  border: 1px solid rgb(255 255 255 / 50%);
-  box-shadow: none;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.home .hero__feels { color: var(--text); }
-
 .home .card,
 .home .banner,
 .home .error-card {
@@ -3048,6 +3037,20 @@ button { cursor: pointer; }
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
+
+.home .hero__panel,
+.home .hero__search,
+.home .metric {
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 50%);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.home .hero__feels,
+.home .metric__label,
+.home .metric__note { color: var(--text); }
 
 .home .search,
 .home .chip,
