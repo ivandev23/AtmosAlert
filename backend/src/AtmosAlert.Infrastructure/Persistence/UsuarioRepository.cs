@@ -13,9 +13,21 @@ public sealed class UsuarioRepository(AtmosAlertDbContext db) : IUsuarioReposito
     public Task<Usuario?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
 
-    public async Task<bool> AgregarAsync(Usuario usuario, CancellationToken ct)
+    public Task<bool> AgregarAsync(Usuario usuario, CancellationToken ct)
     {
         db.Usuarios.Add(usuario);
+        return GuardarAsync(usuario, ct);
+    }
+
+    public Task<bool> ActualizarAsync(Usuario usuario, CancellationToken ct)
+    {
+        db.Usuarios.Update(usuario);
+        return GuardarAsync(usuario, ct);
+    }
+
+    /// <returns>false si el correo choca con el índice único.</returns>
+    private async Task<bool> GuardarAsync(Usuario usuario, CancellationToken ct)
+    {
         try
         {
             await db.SaveChangesAsync(ct);

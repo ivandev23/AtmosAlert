@@ -1,8 +1,8 @@
+using AtmosAlert.Api.Authentication;
 using AtmosAlert.Api.Contracts;
 using AtmosAlert.Application.UseCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace AtmosAlert.Api.Controllers;
 
@@ -52,8 +52,7 @@ public sealed class AuthController(
     [HttpGet("yo")]
     public async Task<IActionResult> Yo(CancellationToken ct)
     {
-        var sub = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-        if (!Guid.TryParse(sub, out var id)) return Unauthorized();
+        if (User.UsuarioId() is not { } id) return Unauthorized();
 
         var usuario = await obtenerUsuario.EjecutarAsync(id, ct);
         return usuario is null ? Unauthorized() : Ok(usuario);
