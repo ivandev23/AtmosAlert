@@ -9,7 +9,7 @@ namespace AtmosAlert.Api.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/perfil")]
-public sealed class PerfilController(GestionarPerfil perfil) : ControllerBase
+public sealed class PerfilController(GestionarPerfil perfil, GestionarFoto fotos) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
@@ -38,4 +38,51 @@ public sealed class PerfilController(GestionarPerfil perfil) : ControllerBase
             _ => BadRequest(new ValidationProblemDetails(r.Errores!)),
         };
     }
+
+    [HttpGet("foto")]
+    public async Task<IActionResult> ObtenerFoto(CancellationToken ct)
+    {
+        if (User.UsuarioId() is not { } uid) return Unauthorized();
+        if (await fotos.ObtenerAsync(uid, ct) is not { } bytes) return NotFound();
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(bytes, "image/webp");
+    }
+
+    [HttpPost("foto")]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 3 * 1024 * 1024)]
+    public async Task<IActionResult> SubirFoto(IFormFile? foto, CancellationToken ct)
+    {
+        if (User.UsuarioId() is not { } uid) return Unauthorized();
+
+        if (foto is null)
+            return ErrorFoto("Elige una imagen JPG, PNG o WebP.");
+
+        // Corta antes de copiar a memoria si el archivo ya declara más de 2 MB.
+        if (foto.Length > GestionarFoto.TamanoMaximoBytes)
+            return ErrorFoto("La foto no puede superar 2 MB.");
+
+        await using var ms = new MemoryStream((int)Math.Min(foto.Length, GestionarFoto.TamanoMaximoBytes));
+        await foto.CopyToAsync(ms, ct);
+
+        var r = await fotos.SubirAsync(uid, ms.ToArray(), ct);
+        return r.Estado switch
+        {
+            EstadoFoto.Ok => Ok(r.Perfil),
+            EstadoFoto.UsuarioInexistente => Unauthorized(),
+            _ => ErrorFoto(r.MensajeError!),
+        };
+    }
+
+    [HttpDelete("foto")]
+    public async Task<IActionResult> EliminarFoto(CancellationToken ct)
+    {
+        if (User.UsuarioId() is not { } uid) return Unauthorized();
+        await fotos.EliminarAsync(uid, ct);
+        return NoContent();
+    }
+
+    private BadRequestObjectResult ErrorFoto(string mensaje) =>
+        BadRequest(new ValidationProblemDetails(new Dictionary<string, string[]> { ["foto"] = [mensaje] }));
 }
