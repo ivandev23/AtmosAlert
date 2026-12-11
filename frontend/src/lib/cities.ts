@@ -49,4 +49,7 @@ export const ACTIVIDADES: { id: ActividadId; label: string }[] = [
   { id: 'moto', label: 'Moto' },
   { id: 'picnic', label: 'Picnic' },
   { id: 'viaje', label: 'Viaje' },
+  { id: 'ciclismo', label: 'Ciclismo' },
+  { id: 'playa', label: 'Playa' },
+  { id: 'senderismo', label: 'Senderismo' },
 ]

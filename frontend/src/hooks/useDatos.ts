@@ -1,5 +1,6 @@
-import type { ActividadId, Ubicacion } from '../types'
+import type { ActividadId, RespuestaMejorDia, Ubicacion, Unidad } from '../types'
 import { getAlertas, getLluvia, getMejorDia, getPronostico } from '../services/api'
+import { request } from '../services/http'
 import { useFetch } from './useFetch'
 
 const clave = (u: Ubicacion) => `${u.lat.toFixed(3)},${u.lon.toFixed(3)}`
@@ -10,5 +11,24 @@ export const useLluvia = (u: Ubicacion) => useFetch(`l:${clave(u)}`, (s) => getL
 
 export const useAlertas = (u: Ubicacion) => useFetch(`a:${clave(u)}`, (s) => getAlertas(u, s))
 
-export const useMejorDia = (u: Ubicacion, actividad: ActividadId) =>
-  useFetch(`m:${clave(u)}:${actividad}`, (s) => getMejorDia(u, actividad, s))
+export interface OpcionesMejorDia {
+  unidad?: Unidad
+  favoritoId?: string
+}
+
+export const useMejorDia = (u: Ubicacion, actividad: ActividadId, opciones: OpcionesMejorDia = {}) => {
+  const unidad = opciones.unidad ?? 'C'
+  const favoritoId = opciones.favoritoId
+  const key = favoritoId
+    ? `m:fav:${favoritoId}:${actividad}:${unidad}`
+    : `m:${clave(u)}:${actividad}:${unidad}`
+
+  return useFetch(key, (s) =>
+    favoritoId
+      ? request<RespuestaMejorDia>(
+          `/api/favoritos/${favoritoId}/mejor-dia?actividad=${actividad}&unidad=${unidad.toLowerCase()}`,
+          { signal: s },
+        )
+      : getMejorDia(u, actividad, unidad, s),
+  )
+}

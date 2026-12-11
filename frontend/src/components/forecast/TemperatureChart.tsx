@@ -2,6 +2,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { Pronostico } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { diaCortoDe, diaLargoDe } from '../../lib/format'
+import { aUnidad, simboloUnidad } from '../../lib/temperatura'
+import { useUnidad } from '../../hooks/useUnidad'
 import { Reveal } from '../ui/Reveal'
 import { Skeleton } from '../ui/Skeleton'
 import { ErrorCard } from '../ui/ErrorCard'
@@ -12,6 +14,8 @@ const PAD = { top: 32, right: 28, bottom: 44, left: 28 }
 
 export function TemperatureChart({ pronostico, onRetry }: { pronostico: Estado<Pronostico>; onRetry: () => void }) {
   const reducido = useReducedMotion()
+  const unidad = useUnidad()
+  const sufijo = simboloUnidad(unidad)
 
   return (
     <section className="card chart" aria-labelledby="chart-title" id="grafica">
@@ -25,7 +29,11 @@ export function TemperatureChart({ pronostico, onRetry }: { pronostico: Estado<P
       )}
 
       {pronostico.status === 'ready' && (() => {
-        const dias = pronostico.data.dias
+        const dias = pronostico.data.dias.map((d) => ({
+          ...d,
+          maxima: aUnidad(d.maxima, unidad),
+          minima: aUnidad(d.minima, unidad),
+        }))
         const todas = dias.flatMap((d) => [d.maxima, d.minima])
         const min = Math.floor(Math.min(...todas)) - 2
         const max = Math.ceil(Math.max(...todas)) + 2
@@ -72,7 +80,7 @@ export function TemperatureChart({ pronostico, onRetry }: { pronostico: Estado<P
                 <thead><tr><th>Día</th><th>Máxima</th><th>Mínima</th></tr></thead>
                 <tbody>
                   {dias.map((d) => (
-                    <tr key={d.fecha}><td>{diaLargoDe(d.fecha)}</td><td>{Math.round(d.maxima)}°C</td><td>{Math.round(d.minima)}°C</td></tr>
+                    <tr key={d.fecha}><td>{diaLargoDe(d.fecha)}</td><td>{Math.round(d.maxima)}{sufijo}</td><td>{Math.round(d.minima)}{sufijo}</td></tr>
                   ))}
                 </tbody>
               </table>

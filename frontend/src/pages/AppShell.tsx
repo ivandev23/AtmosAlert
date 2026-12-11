@@ -10,6 +10,8 @@ import { CIUDADES } from '../lib/cities'
 import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
+import { useUnidad } from '../hooks/useUnidad'
+import { Avatar } from '../components/ui/Avatar'
 import { CiclonDetalle } from '../components/forecast/CiclonDetalle'
 import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
@@ -132,10 +134,14 @@ export default function AppShell() {
             </div>
             <div className="app__user">
               <span className="app__user-text">
-                <strong title={usuario?.email}>{usuario?.email}</strong>
-                <span>Sesión iniciada</span>
+                <strong title={usuario?.email}>{usuario?.nombre || usuario?.email}</strong>
+                <span>{usuario?.nombre ? usuario.email : 'Sesión iniciada'}</span>
               </span>
-              <span className="app__avatar" aria-hidden="true"><UserRound size={20} /></span>
+              {usuario ? (
+                <Avatar usuario={usuario} tamano={42} />
+              ) : (
+                <span className="app__avatar" aria-hidden="true"><UserRound size={20} /></span>
+              )}
             </div>
           </header>
         )}
@@ -244,7 +250,8 @@ function VistaPronostico({
 
 function VistaMejorDia({ ubicacion }: { ubicacion: Ubicacion }) {
   const [actividad, setActividad] = useState<ActividadId>('correr')
-  const { estado, reintentar } = useMejorDia(ubicacion, actividad)
+  const unidad = useUnidad()
+  const { estado, reintentar } = useMejorDia(ubicacion, actividad, { unidad })
 
   return (
     <div className="mejor-home">
