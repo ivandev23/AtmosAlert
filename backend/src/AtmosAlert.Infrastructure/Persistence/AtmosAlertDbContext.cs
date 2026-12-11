@@ -8,6 +8,8 @@ public class AtmosAlertDbContext(DbContextOptions<AtmosAlertDbContext> options) 
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<PerfilActividad> PerfilesActividad => Set<PerfilActividad>();
     public DbSet<LugarFavorito> LugaresFavoritos => Set<LugarFavorito>();
+    public DbSet<LimiteFavorito> LimitesFavorito => Set<LimiteFavorito>();
+    public DbSet<FotoPerfil> FotosPerfil => Set<FotoPerfil>();
     public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<Alerta> Alertas => Set<Alerta>();
 
