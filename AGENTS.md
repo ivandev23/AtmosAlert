@@ -68,5 +68,5 @@ Varias personas y agentes comparten esta carpeta.
 
 ## Trabajo en curso: perfil y favoritos
 
-Rama `feature/perfil-favoritos`. Qué está hecho, qué falta y qué archivos toca cada quien:
+Rama `feature/perfil-favoritos`. Qué está hecho, qué falta y con qué tener cuidado:
 `backend/TRASPASO.md`. Léelo antes de tocar código. Borra esta sección cuando se integre.
