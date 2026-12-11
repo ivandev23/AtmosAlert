@@ -65,8 +65,3 @@ Varias personas y agentes comparten esta carpeta.
 - No cambies de rama si hay cambios sin commit que no son tuyos.
 - No detengas procesos que no iniciaste: puede haber una API o un IDE en marcha.
 - Push, PR y merge solo si lo pide una persona. `main` y `develop` están protegidas.
-
-## Trabajo en curso: perfil y favoritos
-
-Rama `feature/perfil-favoritos`. Qué está hecho, qué falta y con qué tener cuidado:
-`backend/TRASPASO.md`. Léelo antes de tocar código. Borra esta sección cuando se integre.
