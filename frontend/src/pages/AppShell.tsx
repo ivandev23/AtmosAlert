@@ -161,7 +161,7 @@ export default function AppShell() {
           </header>
         )}
 
-        <section className="app__view">
+        <section className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}>
           <AnimatePresence mode="wait">
             <motion.div
               key={vista}
