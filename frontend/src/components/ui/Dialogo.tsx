@@ -1,0 +1,53 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import './dialogo.css'
+
+interface Props {
+  abierto: boolean
+  titulo: string
+  onCerrar: () => void
+  children: ReactNode
+  ancho?: number
+}
+
+/** Modal accesible sobre <dialog> nativo: atrapa foco, cierra con Escape y al pulsar fuera. */
+export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520 }: Props) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const tituloId = useId()
+
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (abierto && !d.open && typeof d.showModal === 'function') d.showModal()
+    if (!abierto && d.open && typeof d.close === 'function') d.close()
+  }, [abierto])
+
+  return (
+    <dialog
+      ref={ref}
+      className="dialogo"
+      style={{ maxWidth: ancho }}
+      aria-labelledby={tituloId}
+      onClose={onCerrar}
+      onCancel={(e) => {
+        e.preventDefault()
+        onCerrar()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onCerrar()
+      }}
+    >
+      {abierto && (
+        <div className="dialogo__caja">
+          <header className="dialogo__head">
+            <h2 id={tituloId} className="dialogo__titulo">{titulo}</h2>
+            <button type="button" className="dialogo__cerrar" onClick={onCerrar} aria-label="Cerrar">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </header>
+          {children}
+        </div>
+      )}
+    </dialog>
+  )
+}
