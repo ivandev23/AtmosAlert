@@ -3023,19 +3023,28 @@ button { cursor: pointer; }
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgb(245 248 251 / 24%) 0%,
-    rgb(245 248 251 / 48%) 48%,
+    rgb(245 248 251 / 50%) 0%,
+    rgb(245 248 251 / 58%) 50%,
     rgb(245 248 251 / 72%) 100%
   );
 }
 
 .home .hero__panel,
-.home .hero__search,
+.home .hero__search {
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 50%);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.home .hero__feels { color: var(--text); }
+
 .home .card,
 .home .banner,
 .home .error-card {
-  background: rgb(255 255 255 / 72%);
-  border: 1px solid rgb(255 255 255 / 65%);
+  background: rgb(255 255 255 / 66%);
+  border: 1px solid rgb(255 255 255 / 62%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
