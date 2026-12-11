@@ -68,25 +68,5 @@ Varias personas y agentes comparten esta carpeta.
 
 ## Trabajo en curso: perfil y favoritos
 
-Rama `feature/perfil-favoritos`. Borra esta sección cuando se integre.
-
-- Diseño aprobado: `docs/superpowers/specs/2026-12-10-perfil-favoritos-design.md`
-- Plan con firmas, pruebas y textos exactos: `docs/superpowers/plans/2026-12-10-perfil-favoritos.md`
-
-| Tarea del plan | Estado |
-|---|---|
-| 1. Regla de límites, actividades y unidad | Hecha |
-| 2. Esquema, migración y pruebas de integración | Hecha |
-| 3. API de perfil | Hecha |
-| 4. API de foto | En curso |
-| 5. API de favoritos | Pendiente |
-| 6. Mejor día de un favorito | Pendiente; necesita la 5 |
-| 7. Base del frontend: sesión, unidades, avatar | Pendiente |
-| 8. Vista de perfil | Pendiente; necesita la 4 y la 7 |
-| 9. Vista de favoritos | Pendiente; necesita la 5 y la 7 |
-| 10. Selector en "Mejor día" | Pendiente; necesita la 6 y la 9 |
-| 11. Documentación y comprobación final | Pendiente |
-
-Las tareas 8 y 9 se pueden hacer en paralelo, pero ambas modifican `AppShell.tsx`: una sola persona o
-agente integra ese archivo. Quien tome una tarea la marca aquí como "En curso" y la cierra con un commit
-propio y todas las pruebas en verde.
+Rama `feature/perfil-favoritos`. Qué está hecho, qué falta y qué archivos toca cada quien:
+`backend/TRASPASO.md`. Léelo antes de tocar código. Borra esta sección cuando se integre.
