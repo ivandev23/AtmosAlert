@@ -12,10 +12,13 @@ public enum EstadoPerfil { Ok, UsuarioInexistente, DatosInvalidos, EmailDuplicad
 public sealed record ResultadoPerfil(
     EstadoPerfil Estado, Perfil? Perfil = null, Dictionary<string, string[]>? Errores = null);
 
-public sealed class GestionarPerfil(IUsuarioRepository usuarios, IPasswordHasher hasher)
+public sealed class GestionarPerfil(IUsuarioRepository usuarios, IPasswordHasher hasher, IFotoPerfilRepository fotos)
 {
-    public async Task<Perfil?> ObtenerAsync(Guid usuarioId, CancellationToken ct) =>
-        await usuarios.ObtenerPorIdAsync(usuarioId, ct) is { } u ? A(u) : null;
+    public async Task<Perfil?> ObtenerAsync(Guid usuarioId, CancellationToken ct)
+    {
+        if (await usuarios.ObtenerPorIdAsync(usuarioId, ct) is not { } u) return null;
+        return Vista(u, await fotos.ObtenerActualizadaEnAsync(usuarioId, ct));
+    }
 
     public async Task<ResultadoPerfil> ActualizarAsync(
         Guid usuarioId, string? nombre, string? email, string? unidad, string? passwordActual, CancellationToken ct)
@@ -51,11 +54,13 @@ public sealed class GestionarPerfil(IUsuarioRepository usuarios, IPasswordHasher
         usuario.Nombre = nombre;
         usuario.Email = nuevoEmail;
         usuario.UnidadTemperatura = nuevaUnidad!.Value;
-        return await usuarios.ActualizarAsync(usuario, ct)
-            ? new(EstadoPerfil.Ok, A(usuario))
-            : new(EstadoPerfil.EmailDuplicado);
+        if (!await usuarios.ActualizarAsync(usuario, ct))
+            return new(EstadoPerfil.EmailDuplicado);
+
+        return new(EstadoPerfil.Ok, Vista(usuario, await fotos.ObtenerActualizadaEnAsync(usuarioId, ct)));
     }
 
-    private static Perfil A(Usuario u) =>
-        new(u.Id, u.Email, u.CreadoEn, u.Nombre, u.UnidadTemperatura.ToString(), null);
+    internal static Perfil Vista(Usuario u, DateTimeOffset? fotoActualizadaEn) =>
+        new(u.Id, u.Email, u.CreadoEn, u.Nombre, u.UnidadTemperatura.ToString(),
+            fotoActualizadaEn?.ToUnixTimeMilliseconds().ToString());
 }

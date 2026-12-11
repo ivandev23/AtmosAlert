@@ -20,6 +20,7 @@ builder.Services.AddScoped<RegistrarUsuario>();
 builder.Services.AddScoped<IniciarSesion>();
 builder.Services.AddScoped<ObtenerUsuarioActual>();
 builder.Services.AddScoped<GestionarPerfil>();
+builder.Services.AddScoped<GestionarFoto>();
 builder.Services.AddSingleton(new ConfiguracionFavoritos(
     builder.Configuration.GetValue("Favoritos:MaximoPorUsuario", 10)));
 builder.Services.AddScoped<GestionarFavoritos>();
