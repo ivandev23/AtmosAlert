@@ -29,6 +29,12 @@ export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520 }: Pr
       style={{ maxWidth: ancho }}
       aria-labelledby={tituloId}
       onClose={onCerrar}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          onCerrar()
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault()
         onCerrar()

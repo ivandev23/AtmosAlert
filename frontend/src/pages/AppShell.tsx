@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
-  CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, UserRound,
+  CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, Star, UserRound,
 } from 'lucide-react'
-import type { ActividadId, Ciclon, Pronostico, Ubicacion } from '../types'
+import type { ActividadId, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { CIUDADES } from '../lib/cities'
@@ -12,6 +12,7 @@ import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
 import { useUnidad } from '../hooks/useUnidad'
 import { Avatar } from '../components/ui/Avatar'
+import { VistaFavoritos } from '../components/favoritos/VistaFavoritos'
 import { VistaPerfil } from '../components/perfil/VistaPerfil'
 import { CiclonDetalle } from '../components/forecast/CiclonDetalle'
 import { RainForecast } from '../components/forecast/RainForecast'
@@ -26,12 +27,13 @@ import { Skeleton } from '../components/ui/Skeleton'
 // Leaflet pesa ~150 kB: se carga solo al abrir la vista del mapa.
 const MapaClima = lazy(() => import('../components/map/MapaClima'))
 
-type Vista = 'mapa' | 'pronostico' | 'mejor-dia' | 'estadisticas' | 'perfil'
+type Vista = 'mapa' | 'pronostico' | 'mejor-dia' | 'favoritos' | 'estadisticas' | 'perfil'
 
 const secciones = [
   { id: 'mapa', label: 'Mapa', icon: Map },
   { id: 'pronostico', label: 'Pronóstico', icon: Droplets },
   { id: 'mejor-dia', label: 'Mejor día', icon: CalendarCheck },
+  { id: 'favoritos', label: 'Favoritos', icon: Star },
   { id: 'estadisticas', label: 'Estadísticas', icon: ChartColumn },
 ] as const
 
@@ -39,6 +41,7 @@ const titulos: Record<Vista, { titulo: string; sub: string }> = {
   mapa: { titulo: 'Mapa', sub: 'Radar de precipitación y viento en EE. UU.' },
   pronostico: { titulo: 'Pronóstico', sub: 'Busca una ciudad y revisa su clima' },
   'mejor-dia': { titulo: 'Mejor día para ir', sub: 'Según tu actividad favorita' },
+  favoritos: { titulo: 'Lugares favoritos', sub: 'Clima actual y límites por actividad' },
   estadisticas: { titulo: 'Máximas y mínimas', sub: 'Temperaturas de los próximos días' },
   perfil: { titulo: 'Perfil', sub: 'Tus datos, unidad de temperatura y foto' },
 }
@@ -190,6 +193,14 @@ export default function AppShell() {
                 />
               )}
               {vista === 'mejor-dia' && <VistaMejorDia ubicacion={ubicacion} />}
+              {vista === 'favoritos' && (
+                <VistaFavoritos
+                  onVerMejorDia={(f: Favorito) => {
+                    setUbicacion({ id: f.id, nombre: f.nombre, lat: f.latitud, lon: f.longitud })
+                    setVista('mejor-dia')
+                  }}
+                />
+              )}
               {vista === 'estadisticas' && (
                 <VistaEstadisticas estado={pronostico.estado} onRetry={pronostico.reintentar} />
               )}
