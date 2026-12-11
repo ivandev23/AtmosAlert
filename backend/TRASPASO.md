@@ -1,57 +1,49 @@
 # Traspaso: perfil y favoritos
 
-Para que dos IA trabajen a la vez sin pisarse. Lee antes `AGENTS.md`, en la raíz. Este archivo es temporal:
-se borra al integrar la rama `feature/perfil-favoritos`.
+Para la IA que continúa este trabajo. Lee también `AGENTS.md`, en la raíz. Este archivo es temporal: se
+borra al integrar la rama `feature/perfil-favoritos`.
 
-- Diseño aprobado: `docs/superpowers/specs/2026-12-10-perfil-favoritos-design.md`
+- Diseño aprobado por el usuario: `docs/superpowers/specs/2026-12-10-perfil-favoritos-design.md`
 - Plan con firmas, pruebas y textos exactos: `docs/superpowers/plans/2026-12-10-perfil-favoritos.md`
 
-Si este archivo y el plan se contradicen, en qué construir manda el plan; en quién hace qué, este archivo.
+## Estado
 
-## Reparto
+Claude dejó de programar aquí: ninguna tarea está en curso y no queda código suyo sin commit. En la última
+comprobación pasaban 165 pruebas de backend, 18 de frontend, el lint y el build. Nada se ha probado en el navegador.
 
-| Tarea del plan | Quién | Estado | Necesita |
-|---|---|---|---|
-| 1. Regla de límites, actividades y unidad | Claude | Hecha | |
-| 2. Esquema, migración y pruebas de integración | Claude | Hecha | |
-| 3. API de perfil | Claude | Hecha | |
-| 4. API de foto | Claude | **En curso** | |
-| 5. API de favoritos | **Otra IA** | Libre para empezar | |
-| 6. Mejor día de un favorito | **Otra IA** | Pendiente | 5 |
-| 7. Base del frontend: sesión, unidades, avatar | Claude | Pendiente | |
-| 8. Vista de perfil | Claude | Pendiente | 4 y 7 |
-| 9. Vista de favoritos | Sin asignar | Pendiente | 5 y 7 |
-| 10. Selector en "Mejor día" | Sin asignar | Pendiente | 6 y 9 |
-| 11. Documentación y prueba final | Claude | Pendiente | Todas |
+| Tarea del plan | Estado | Necesita |
+|---|---|---|
+| 1. Regla de límites, actividades y unidad | Hecha (`1ad4047`) | |
+| 2. Esquema, migración y pruebas de integración | Hecha (`dea64c2`) | |
+| 3. API de perfil (`GET/PUT /api/perfil`) | Hecha (`cefed37`) | |
+| 4. API de foto | **Pendiente** | |
+| 5. API de favoritos | **Pendiente** | |
+| 6. Mejor día de un favorito | **Pendiente** | 5 |
+| 7. Base del frontend: sesión, unidades, avatar | **Pendiente** | |
+| 8. Vista de perfil | **Pendiente** | 4 y 7 |
+| 9. Vista de favoritos | **Pendiente** | 5 y 7 |
+| 10. Selector en "Mejor día" | **Pendiente** | 6 y 9 |
+| 11. Documentación y prueba final | **Pendiente** | Todas |
 
-## Cómo no pisarse
+Orden recomendado: 5, 6, 4, 7, 8, 9, 10 y 11. Favoritos es lo que más valor aporta.
 
-Cada IA trabaja en su propia carpeta y rama. En la misma carpeta, el código a medias de una rompe la
-compilación y las pruebas de la otra. La otra IA empieza así, desde la raíz del repositorio:
+## Antes de empezar
+
+1. **Aplica la migración `PerfilYFavoritos`** a tu base de desarrollo (comando en `README.md`). Sin ella
+   fallan el registro y el inicio de sesión, porque la tabla `Usuarios` tiene columnas nuevas.
+2. Docker debe estar encendido para `dotnet test`.
+3. Hay cambios **sin commit de otra persona** en `frontend/src/components/bestDay/` (`DiaCard.tsx`,
+   `DiaCard.test.tsx`, `ilustraciones.css`) y en `components/ui/Tooltip.tsx`. No los incluyas en tus commits
+   ni los descartes. Las tareas 7 y 10 tocan esa zona: pregunta antes al usuario.
+
+Si dos IA trabajan a la vez, cada una en su carpeta y rama, porque el código a medias rompe las pruebas de la otra:
 
 ```bash
-git worktree add ../AtmosAlert-favoritos -b feature/favoritos-api feature/perfil-favoritos
+git worktree add ../AtmosAlert-otra -b feature/nombre-de-la-tarea feature/perfil-favoritos
 ```
 
-1. Toca solo los archivos de tu columna. Si necesitas uno de la otra, pídeselo al usuario.
-2. Haz commits en tu rama. No hagas merge, rebase ni push: la integración la decide el usuario.
-3. No crees migraciones. El esquema ya tiene todo lo necesario para las tareas 4, 5 y 6.
-4. No detengas procesos ajenos. Para levantar la API usa otro puerto; el 5080 puede estar ocupado.
-5. Al terminar, entrega lo que se pide en "Entrega".
-
-| | Claude (tareas 4, 7 y 8) | Otra IA (tareas 5 y 6) |
-|---|---|---|
-| Domain | | `Services/ValidacionFavorito.cs`, `Entities/LugarFavorito.cs`, `Entities/LimiteFavorito.cs` |
-| Application | `GestionarPerfil.cs`, `GestionarFoto.cs`, `IProcesadorImagen.cs`, `IFotoPerfilRepository.cs` | `GestionarFavoritos.cs`, `ILugarFavoritoRepository.cs` |
-| Infrastructure | `Images/`, `FotoPerfilRepository.cs`, `DependencyInjection.cs`, `*.csproj` | `LugarFavoritoRepository.cs` |
-| Api | `PerfilController.cs`, `PerfilContracts.cs` | `FavoritosController.cs`, `FavoritosContracts.cs`, `appsettings.json` |
-| Pruebas | `ProcesadorImagenTests.cs`, `Integracion/FotoTests.cs` | `ValidacionFavoritoTests.cs`, `Integracion/FavoritosTests.cs`, `Integracion/MejorDiaFavoritoTests.cs` |
-| Frontend | Todo, salvo `components/bestDay/` y `components/ui/Tooltip.tsx`, que tienen cambios de otra persona sin commit | Nada por ahora |
-
-**Único archivo compartido:** `Program.cs`. Cada IA añade solo sus líneas `AddScoped`, junto a
-`AddScoped<GestionarPerfil>()`. `ILugarFavoritoRepository` ya está registrado en `DependencyInjection.cs`.
-
-`Integracion/ApiFixture.cs` lo usan las dos: se puede leer, pero no cambiar sin avisar.
+Reparto que no se pisa: una hace 5 y 6; la otra, 4 y 7. Solo comparten `Program.cs`, donde cada una añade
+sus líneas `AddScoped`. Marca en la tabla la tarea que tomas.
 
 ## Qué ya existe y puedes usar
 
@@ -62,29 +54,48 @@ LimiteFavorito.De(Actividad, LimitesActividad)  /  limite.ALimites()
 ConsultarMejorDia.EjecutarAsync(GeoPoint, Actividad, LimitesActividad, UnidadTemperatura, CancellationToken)
 MejorDiaMapper.A(MejorDiaResultado)                                // misma respuesta que /api/mejor-dia
 SolicitudClima.TryUnidad(string?, out UnidadTemperatura)  /  SolicitudClima.MensajeUnidad
-ApiFixture: Anonimo(), UsuarioNuevoAsync(), ConBaseAsync(...)      // [Collection("api")]
+GestionarPerfil, Perfil, EstadoPerfil, ResultadoPerfil             // FotoVersion es null hasta la tarea 4
+AtmosAlertDbContext: LugaresFavoritos, LimitesFavorito, FotosPerfil
+ApiFixture: Anonimo(), UsuarioNuevoAsync(), ConBaseAsync(...)      // pruebas, [Collection("api")]
 ```
 
-El clima simulado de las pruebas da siete días iguales: 12–20 °C, 5 % de lluvia, viento de 20 km/h y UV 3.
+`GET /api/actividades` ya devuelve las siete actividades con sus valores por defecto. El clima simulado de las
+pruebas da siete días iguales: 12–20 °C, 5 % de lluvia, viento de 20 km/h y UV 3. El esquema está completo:
+no hacen falta más migraciones.
 
-## Qué falta en las tareas 5 y 6
+## Lo que más fácilmente sale mal
 
-El detalle y los nombres de las pruebas están en el plan. Lo que más fácilmente sale mal:
+**Favoritos (5 y 6)**
+- Un favorito ajeno da 404 en `GET`, `PUT`, `DELETE` y mejor día. Toda consulta filtra por `UsuarioId`.
+- El máximo de 10 se comprueba en una transacción que bloquea la fila del usuario con `FOR UPDATE`. Contar y
+  luego insertar sin bloqueo falla con dos altas simultáneas.
+- `PUT` reemplaza el conjunto completo de actividades, incluidas las que se quitan.
+- Cuenta borrada con token válido: 401, no un 500 por la clave foránea.
 
-- **Favorito ajeno:** 404 en `GET`, `PUT`, `DELETE` y mejor día. Toda consulta filtra por `UsuarioId`.
-- **Máximo de 10:** se comprueba dentro de una transacción que bloquea la fila del usuario con `FOR UPDATE`.
-  Contar y luego insertar sin bloqueo falla con dos altas simultáneas.
-- **`PUT`:** reemplaza el conjunto completo de actividades, incluidas las que se quitan.
-- **Cuenta borrada con token válido:** 401, no un error 500 por la clave foránea.
-- **Actividad que el favorito no tiene:** 400 en `actividad`.
+**Foto (4)**
+- Usa `SkiaSharp` y `SkiaSharp.NativeAssets.Linux.NoDependencies`, ambos 4.159.0. Ya están en la caché de
+  NuGet de este equipo. En otro, la descarga puede tardar: no la cortes con un límite de tiempo corto.
+- Reconoce JPG, PNG y WebP por sus primeros bytes, no por la extensión ni por el tipo que envía el cliente.
+- Lee las dimensiones con `SKCodec` y rechaza más de 25 megapíxeles **antes** de decodificar.
+- Exige `SKCodecResult.Success` al decodificar, para no aceptar imágenes truncadas.
+- Aplica la orientación EXIF. Como el recorte es cuadrado, se puede girar después de recortar.
+- Guarda con `INSERT ... ON CONFLICT`, para que dos subidas a la vez no choquen.
+- `[RequestSizeLimit]` no actúa en `WebApplicationFactory`: comprueba con la API real qué ve el usuario al pasarse.
 
-## Punto exacto de la tarea 4
+**Frontend (7 a 10)**
+- Un 401 cierra la sesión. La contraseña actual incorrecta llega como 400 en `passwordActual`.
+- La foto necesita el token: se descarga con `fetch` y se muestra como URL de objeto.
+- En °F, convierte a °C solo los campos que la persona modifica; si no, los límites cambian al guardar sin tocar nada.
+- `npm test` no revisa tipos: ejecuta también `npm run build`.
 
-`cefed37` es el último commit de código. Claude está añadiendo SkiaSharp 4.159.0, el procesado de la imagen, el
-repositorio y las rutas `/api/perfil/foto`. Nada de eso afecta a las tareas 5 y 6.
+## Reglas decididas con el usuario
 
-## Entrega
+- Un día que supera cualquier límite llega como máximo a "Con precaución", también con límites genéricos. Ya está
+  activo en la página pública, así que "Conviene" sale menos que antes.
+- Límites propios de cada favorito y todo en PostgreSQL, foto incluida.
+- Push, PR y merge solo si el usuario lo pide.
 
-- `dotnet test backend/AtmosAlert.slnx` en verde, con el número de pruebas.
-- Los commits de tu rama y cualquier cambio respecto al plan, con su motivo.
-- Lo que no pudiste comprobar.
+## Cuándo está terminado
+
+Cada tarea: prueba que falla, código, suite completa en verde y un commit propio. Al final, recorrer los criterios
+de aceptación en el navegador con dos cuentas de prueba, en escritorio y móvil, y decir qué no se pudo comprobar.
