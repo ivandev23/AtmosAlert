@@ -3052,3 +3052,26 @@ button { cursor: pointer; }
   height: 100%;
   object-fit: cover;
 }
+
+.best__selector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 340px;
+  margin-top: var(--s2);
+}
+
+.best__selector .field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.best__select {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, Star, UserRound,
@@ -6,6 +6,7 @@ import {
 import type { ActividadId, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { listarFavoritos } from '../services/favoritosService'
 import { CIUDADES } from '../lib/cities'
 import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
@@ -18,6 +19,7 @@ import { CiclonDetalle } from '../components/forecast/CiclonDetalle'
 import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
 import { BestDay } from '../components/bestDay/BestDay'
+import { SelectorLugar } from '../components/bestDay/SelectorLugar'
 import { Hero } from '../components/hero/Hero'
 import { Sky } from '../components/hero/Sky'
 import { AlertBanner } from '../components/alerts/AlertBanner'
@@ -55,6 +57,7 @@ export default function AppShell() {
   const { usuario, cerrarSesion } = useAuth()
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
+  const [favoritoMejorDiaId, setFavoritoMejorDiaId] = useState<string | null>(null)
   const [ciclonActivo, setCiclonActivo] = useState<Ciclon | null>(null)
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
@@ -192,11 +195,17 @@ export default function AppShell() {
                   onSalirCiclon={() => setCiclonActivo(null)}
                 />
               )}
-              {vista === 'mejor-dia' && <VistaMejorDia ubicacion={ubicacion} />}
+              {vista === 'mejor-dia' && (
+                <VistaMejorDia
+                  ubicacion={ubicacion}
+                  favoritoId={favoritoMejorDiaId}
+                  onFavoritoId={setFavoritoMejorDiaId}
+                />
+              )}
               {vista === 'favoritos' && (
                 <VistaFavoritos
                   onVerMejorDia={(f: Favorito) => {
-                    setUbicacion({ id: f.id, nombre: f.nombre, lat: f.latitud, lon: f.longitud })
+                    setFavoritoMejorDiaId(f.id)
                     setVista('mejor-dia')
                   }}
                 />
@@ -269,17 +278,91 @@ function VistaPronostico({
   )
 }
 
-function VistaMejorDia({ ubicacion }: { ubicacion: Ubicacion }) {
+function VistaMejorDia({
+  ubicacion,
+  favoritoId,
+  onFavoritoId,
+}: {
+  ubicacion: Ubicacion
+  favoritoId: string | null
+  onFavoritoId: (id: string | null) => void
+}) {
   const [actividad, setActividad] = useState<ActividadId>('correr')
+  const [favoritos, setFavoritos] = useState<Favorito[]>([])
+  const [avisoBorrado, setAvisoBorrado] = useState<string | null>(null)
   const unidad = useUnidad()
-  const { estado, reintentar } = useMejorDia(ubicacion, actividad, { unidad })
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    listarFavoritos(ctrl.signal)
+      .then((res) => setFavoritos(res.favoritos))
+      .catch(() => {
+        /* sin favoritos cargados, sigue disponible Lugar actual */
+      })
+    return () => ctrl.abort()
+  }, [])
+
+  const favoritoActual = favoritoId ? (favoritos.find((f) => f.id === favoritoId) ?? null) : null
+  const actividadesPermitidas = favoritoActual?.actividades.map((a) => a.actividad)
+  const actividadEfectiva =
+    actividadesPermitidas && actividadesPermitidas.length > 0 && !actividadesPermitidas.includes(actividad)
+      ? actividadesPermitidas[0]
+      : actividad
+
+  const ubicacionEvaluada: Ubicacion = favoritoActual
+    ? { id: favoritoActual.id, nombre: favoritoActual.nombre, lat: favoritoActual.latitud, lon: favoritoActual.longitud }
+    : ubicacion
+
+  const { estado, reintentar } = useMejorDia(ubicacionEvaluada, actividadEfectiva, {
+    unidad,
+    favoritoId: favoritoId ?? undefined,
+  })
+
+  const es404Favorito = estado.status === 'error' && estado.httpStatus === 404 && favoritoId !== null
+  useEffect(() => {
+    if (!es404Favorito) return
+    const ctrl = new AbortController()
+    listarFavoritos(ctrl.signal)
+      .then((res) => {
+        setFavoritos(res.favoritos)
+        onFavoritoId(null)
+        setAvisoBorrado('Este lugar ya no existe. Volvimos al lugar actual.')
+      })
+      .catch(() => {
+        onFavoritoId(null)
+        setAvisoBorrado('Este lugar ya no existe. Volvimos al lugar actual.')
+      })
+    return () => ctrl.abort()
+  }, [es404Favorito, onFavoritoId])
+
+  const seleccionar = (f: Favorito | null) => {
+    setAvisoBorrado(null)
+    onFavoritoId(f ? f.id : null)
+    if (f && f.actividades.length > 0 && !f.actividades.some((a) => a.actividad === actividad)) {
+      setActividad(f.actividades[0].actividad)
+    }
+  }
 
   return (
     <div className="mejor-home">
+      {avisoBorrado && (
+        <p className="auth-status auth-status--error" role="alert">
+          {avisoBorrado}
+        </p>
+      )}
       <BestDay
-        ubicacion={ubicacion}
-        actividad={actividad}
+        ubicacion={ubicacionEvaluada}
+        actividad={actividadEfectiva}
+        actividades={actividadesPermitidas}
         onActividad={setActividad}
+        selector={
+          <SelectorLugar
+            ubicacion={ubicacion}
+            favoritos={favoritos}
+            favoritoId={favoritoId}
+            onSeleccionar={seleccionar}
+          />
+        }
         estado={estado}
         onRetry={reintentar}
       />

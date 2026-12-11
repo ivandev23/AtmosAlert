@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type Estado<T> =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; httpStatus?: number }
   | { status: 'ready'; data: T }
 
 /**
@@ -25,7 +25,11 @@ export function useFetch<T>(
       .catch((e: unknown) => {
         if (ctrl.signal.aborted) return
         const message = e instanceof Error ? e.message : 'Error desconocido'
-        setResultado({ key: claveActual, estado: { status: 'error', message } })
+        const httpStatus =
+          e && typeof e === 'object' && 'status' in e && typeof (e as { status: unknown }).status === 'number'
+            ? (e as { status: number }).status
+            : undefined
+        setResultado({ key: claveActual, estado: { status: 'error', message, httpStatus } })
       })
     return () => ctrl.abort()
     // fetcher cambia en cada render; la identidad de la consulta es `key`.
