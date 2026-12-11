@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as api from '../../services/api'
 import * as favoritosService from '../../services/favoritosService'
 import type { Favorito, LimiteActividad } from '../../types'
 import { FormularioFavorito } from './FormularioFavorito'
@@ -82,6 +83,42 @@ describe('FormularioFavorito', () => {
 
     expect(onGuardar).toHaveBeenCalledTimes(1)
     resolver()
+  })
+
+  it('al usar mi ubicación rellena el nombre real cuando termina de identificarla', async () => {
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: (ok: (pos: GeolocationPosition) => void) =>
+          ok({ coords: { latitude: 10.985, longitude: -74.791 } } as GeolocationPosition),
+      },
+    })
+    vi.spyOn(api, 'getLugarReverso').mockResolvedValue({
+      encontrado: true,
+      fuente: 'mock',
+      nombre: 'Barranquilla',
+      region: 'Atlántico',
+      pais: 'Colombia',
+      codigoPais: 'CO',
+    })
+
+    render(
+      <FormularioFavorito
+        abierto
+        inicial={null}
+        porDefecto={POR_DEFECTO}
+        unidad="C"
+        onCerrar={vi.fn()}
+        onGuardar={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /usar mi ubicación/i }))
+
+    await waitFor(() => {
+      const nombreInput = screen.getByLabelText(/nombre personalizado/i) as HTMLInputElement
+      expect(nombreInput.value).toBe('Barranquilla')
+    })
+    vi.unstubAllGlobals()
   })
 
   it('reutiliza el endpoint de creación y maneja errores por campo', async () => {

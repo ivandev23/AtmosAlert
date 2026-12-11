@@ -137,6 +137,14 @@
   align-self: flex-start;
 }
 
+.favorito-form__acciones {
+  position: sticky;
+  bottom: 0;
+  padding-top: var(--s2);
+  background: var(--card);
+  border-top: 1px solid var(--border);
+}
+
 .limites {
   display: flex;
   flex-direction: column;
