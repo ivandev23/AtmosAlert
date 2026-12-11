@@ -52,13 +52,13 @@ Rutas de backend relativas a `backend/src/AtmosAlert.*`.
 
 ---
 
-### Tarea 0: Punto de partida
+### Task 0: Punto de partida
 
 - [ ] **Paso 1:** Con el visto bueno del usuario, cerrar en un commit los cambios pendientes de `feature/badges-ilustraciones`. Si otra sesión los sigue editando, esperar a que termine.
 - [ ] **Paso 2:** `dotnet test backend/AtmosAlert.slnx` y, en `frontend/`, `npm run lint && npm test && npm run build`. Todo debe pasar; si algo falla, avisar antes de seguir.
 - [ ] **Paso 3:** Crear `feature/perfil-favoritos` desde ahí y hacer commit del diseño y de este plan.
 
-### Tarea 1: Regla de límites, actividades y unidad
+### Task 1: Regla de límites, actividades y unidad
 
 **Files:** Modify `Domain/Services/MotorPuntaje.cs`, `Domain/ValueObjects/Actividad.cs`, `Application/UseCases/ConsultarMejorDia.cs`, `Api/Controllers/MejorDiaController.cs`, `Api/Validation/SolicitudClima.cs`. Create `UnidadTemperatura.cs`, `MejorDiaMapper.cs`, `ActividadesController.cs`. Test `MotorPuntajeTests.cs`, `MejorDiaTests.cs`.
 
@@ -102,7 +102,7 @@ Y añadir:
 - [ ] **Paso 3: Implementar.** `CumpleLimites` compara los valores con los límites directamente, no el puntaje. Orden de `MejorFecha`: `CumpleLimites` descendente, `Puntaje` descendente, `Fecha`. El mensaje de actividad inválida enumera las siete. `/api/mejor-dia` acepta `unidad`; un valor desconocido da 400.
 - [ ] **Paso 4:** La misma orden pasa. Commit: `feat(mejor-dia): un límite superado impide recomendar el día`.
 
-### Tarea 2: Esquema, migración y base de pruebas de integración
+### Task 2: Esquema, migración y base de pruebas de integración
 
 **Files:** Modify `Usuario.cs`, `LugarFavorito.cs`, `AtmosAlertDbContext.cs`, `AtmosAlert.Tests.csproj`. Create `LimiteFavorito.cs`, `FotoPerfil.cs`, una configuración EF por entidad, la migración `PerfilYFavoritos` y `backend/tests/AtmosAlert.Tests/Integracion/{ApiFixture,EsquemaTests}.cs`.
 
@@ -134,7 +134,7 @@ public sealed class ApiFixture : IAsyncLifetime // compartido con [Collection("a
 - [ ] **Paso 4:** Desde `backend/`: `dotnet ef migrations add PerfilYFavoritos -p src/AtmosAlert.Infrastructure -s src/AtmosAlert.Api -o Persistence/Migrations`. Revisar que no toca `PerfilesActividad` ni `Consultas` y que las filas existentes de `Usuarios` reciben `C`.
 - [ ] **Paso 5:** `dotnet test backend/AtmosAlert.slnx` pasa con Docker encendido. Commit: `feat(datos): esquema de perfil, fotos y límites por favorito`.
 
-### Tarea 3: API de perfil
+### Task 3: API de perfil
 
 **Files:** Create `GestionarPerfil.cs`, `PerfilController.cs`, `Api/Contracts/PerfilContracts.cs`, `Api/Authentication/UsuarioClaims.cs`. Modify `IUsuarioRepository.cs`, `UsuarioRepository.cs`, `AuthController.cs`, `Program.cs`. Test `Integracion/PerfilTests.cs`.
 
@@ -160,7 +160,7 @@ public sealed record ActualizarPerfilRequest(string? Nombre, string? Email, stri
 - [ ] **Paso 2:** Comprobar que fallan, implementar y comprobar que pasan. La comparación de correos usa `Usuario.NormalizarEmail`. Cuenta borrada con token válido: 401.
 - [ ] **Paso 3:** Commit: `feat(perfil): consulta y edición de datos`.
 
-### Tarea 4: API de foto
+### Task 4: API de foto
 
 **Files:** Create `IProcesadorImagen.cs`, `ProcesadorImagenSkia.cs`, `IFotoPerfilRepository.cs`, `FotoPerfilRepository.cs`, `GestionarFoto.cs`. Modify `PerfilController.cs`, `GestionarPerfil.cs`, `DependencyInjection.cs`, `AtmosAlert.Infrastructure.csproj`. Test `ProcesadorImagenTests.cs`, `Integracion/FotoTests.cs`.
 
@@ -187,7 +187,7 @@ public interface IFotoPerfilRepository
 - [ ] **Paso 3: Implementar.** `SKCodec` lee formato, dimensiones y orientación antes de decodificar. La acción lleva `[RequestSizeLimit(3 * 1024 * 1024)]` y comprueba los 2 MB exactos sobre el archivo. El `GET` responde con `Cache-Control: private, no-store`.
 - [ ] **Paso 4:** Todo pasa. Commit: `feat(perfil): foto con recorte y validación`.
 
-### Tarea 5: API de favoritos
+### Task 5: API de favoritos
 
 **Files:** Create `ValidacionFavorito.cs`, `GestionarFavoritos.cs`, `FavoritosController.cs`, `Api/Contracts/FavoritosContracts.cs`. Modify `ILugarFavoritoRepository.cs`, `LugarFavoritoRepository.cs`, `appsettings.json`, `Program.cs`. Test `ValidacionFavoritoTests.cs`, `Integracion/FavoritosTests.cs`.
 
@@ -227,7 +227,7 @@ SELECT * FROM "Usuarios" WHERE "Id" = {usuarioId} FOR UPDATE
 
 - [ ] **Paso 4:** Todo pasa. Commit: `feat(favoritos): CRUD con límites por actividad`.
 
-### Tarea 6: Mejor día de un favorito
+### Task 6: Mejor día de un favorito
 
 **Files:** Modify `FavoritosController.cs`, `GestionarFavoritos.cs`. Test `Integracion/MejorDiaFavoritoTests.cs`.
 
@@ -238,7 +238,7 @@ SELECT * FROM "Usuarios" WHERE "Id" = {usuarioId} FOR UPDATE
   - Favorito ajeno, 404. Actividad que el favorito no tiene, 400 en `actividad`. Sin token, 401. `unidad=f` devuelve el motivo en °F.
 - [ ] **Paso 2:** Implementar, comprobar que pasan y commit: `feat(favoritos): mejor día con límites propios`.
 
-### Tarea 7: Base del frontend: sesión, unidades y avatar
+### Task 7: Base del frontend: sesión, unidades y avatar
 
 **Files:** Create `lib/temperatura.ts`, `lib/iniciales.ts`, `services/perfilService.ts`, `hooks/useUnidad.ts`, `hooks/useFotoPerfil.ts`, `components/ui/Avatar.tsx`. Modify `types/index.ts`, `services/{http,api,sesion}.ts`, `context/{AuthProvider.tsx,authContext.ts}`, `hooks/useDatos.ts`, `lib/cities.ts`, `Hero.tsx`, `TemperatureChart.tsx`, `AppShell.tsx`, `Home.tsx`, y `DiaCard.tsx` si ya muestra temperaturas. Test: un `*.test.ts(x)` junto a cada pieza nueva.
 
@@ -264,7 +264,7 @@ perfilService: obtenerPerfil(signal?), guardarPerfil(datos), subirFoto(blob: Blo
 - [ ] **Paso 2: Implementar.** `AuthProvider` llama a `obtenerPerfil` cada vez que cambia el token, en lugar de `yo`. `ActividadId` y `ACTIVIDADES` pasan a siete. La unidad forma parte de la clave de `useMejorDia`.
 - [ ] **Paso 3:** `npm run lint && npm test && npm run build` pasa. Commit: `feat(frontend): unidades, avatar y datos de perfil en la sesión`.
 
-### Tarea 8: Vista de perfil
+### Task 8: Vista de perfil
 
 **Files:** Create `components/perfil/{VistaPerfil,FormularioPerfil,GestorFoto}.tsx`, `perfil.css`, `lib/recorte.ts`. Modify `AppShell.tsx`. Test `FormularioPerfil.test.tsx`, `GestorFoto.test.tsx`, `recorte.test.ts`.
 
@@ -286,7 +286,7 @@ recortarA256(imagen: ImageBitmap, r: { x: number; y: number; lado: number }): Pr
 - [ ] **Paso 2: Implementar.** El encuadre se hace arrastrando y con un control de zoom, también con teclado. El botón Perfil de la barra lateral abre la vista con `aria-current`. Se reutilizan las clases `field`, `btn` y `card`.
 - [ ] **Paso 3:** Lint, pruebas y build pasan. Commit: `feat(frontend): vista de perfil con foto`.
 
-### Tarea 9: Vista de favoritos
+### Task 9: Vista de favoritos
 
 **Files:** Create `services/favoritosService.ts`, `components/ui/Dialogo.tsx`, `components/favoritos/{VistaFavoritos,TarjetaFavorito,FormularioFavorito,EditorLimites}.tsx`, `favoritos.css`. Modify `AppShell.tsx`, `types/index.ts`. Test uno por componente.
 
@@ -311,7 +311,7 @@ favoritosService: listarFavoritos(signal?): Promise<{ maximo: number; favoritos:
 - [ ] **Paso 2: Implementar.** `EditorLimites` solo convierte a °C los campos que el usuario modifica. `Dialogo` usa el elemento `<dialog>`; en las pruebas se simulan `showModal` y `close`, que jsdom puede no incluir. El alta reutiliza `BuscadorLugares` y `useGeolocalizacion`.
 - [ ] **Paso 3:** Lint, pruebas y build pasan. Commit: `feat(frontend): gestión de lugares favoritos`.
 
-### Tarea 10: Selector en "Mejor día"
+### Task 10: Selector en "Mejor día"
 
 **Files:** Create `components/bestDay/SelectorLugar.tsx`. Modify `BestDay.tsx`, `AppShell.tsx`. Test `SelectorLugar.test.tsx`, `BestDay.test.tsx`.
 
@@ -321,7 +321,7 @@ favoritosService: listarFavoritos(signal?): Promise<{ maximo: number; favoritos:
 - [ ] **Paso 1: Pruebas que fallan:** "Lugar actual" es la opción inicial; al elegir un favorito solo se ven sus actividades y se pide su ruta; si la actividad activa no existe en él se elige la primera; "Ver mejor día" abre la vista con ese favorito; si fue borrado, se avisa y se vuelve a "Lugar actual"; la página pública no muestra selector.
 - [ ] **Paso 2:** Implementar, comprobar lint, pruebas y build. Commit: `feat(mejor-dia): elegir un lugar favorito`.
 
-### Tarea 11: Documentación y comprobación final
+### Task 11: Documentación y comprobación final
 
 **Files:** Modify `README.md`, `docs/decisiones.md`, `docs/pruebas.md`.
 

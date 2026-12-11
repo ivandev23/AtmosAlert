@@ -1,0 +1,37 @@
+using AtmosAlert.Application.UseCases;
+
+namespace AtmosAlert.Api.Mapping;
+
+/// <summary>Respuesta común de /api/mejor-dia y /api/favoritos/{id}/mejor-dia.</summary>
+public static class MejorDiaMapper
+{
+    public static object A(MejorDiaResultado r) =>
+        new
+        {
+            actividad = r.Actividad.ToString().ToLowerInvariant(),
+            estadoAlertas = RespuestaMapper.Estado(r.EstadoAlertas),
+            mejorFecha = r.MejorFecha,
+            dias = r.Dias.Select(d => new
+            {
+                fecha = d.Fecha,
+                puntaje = d.Puntaje,
+                recomendacion = RespuestaMapper.Codigo(d.Recomendacion),
+                etiqueta = RespuestaMapper.Etiqueta(d.Recomendacion),
+                hayAlerta = d.HayAlerta,
+                motivo = d.Motivo,
+                codigoClima = d.CodigoClima,
+                probabilidadLluvia = d.ProbabilidadLluviaPct,
+                limiteLluvia = d.LimiteLluviaPct,
+                temperaturaMin = d.TemperaturaMinC,
+                temperaturaMax = d.TemperaturaMaxC,
+                limiteTemperaturaMin = d.LimiteTemperaturaMinC,
+                detalle = new
+                {
+                    lluvia = d.Detalle.PuntosLluvia,
+                    temperatura = d.Detalle.PuntosTemperatura,
+                    viento = d.Detalle.PuntosViento,
+                    uv = d.Detalle.PuntosUv,
+                },
+            }),
+        };
+}

@@ -14,11 +14,11 @@ public class MejorDiaTests
 
     private sealed class FakeClock : TimeProvider { public override DateTimeOffset GetUtcNow() => Ahora; }
 
-    private sealed class FakeWeather : IWeatherProvider
+    private sealed class FakeWeather(IReadOnlyList<PronosticoDiario>? dias3 = null) : IWeatherProvider
     {
         public Task<Pronostico> GetForecastAsync(GeoPoint point, int dias, CancellationToken ct)
         {
-            var d = Enumerable.Range(0, 3).Select(i => new PronosticoDiario(
+            var d = dias3 ?? Enumerable.Range(0, 3).Select(i => new PronosticoDiario(
                 DateOnly.FromDateTime(Ahora.Date).AddDays(i), 0, 12, 20, 5, 10, 3)).ToList();
             return Task.FromResult(new Pronostico("UTC", new ClimaActual("x", 20, 20, 50, 10, 0), d));
         }
@@ -85,5 +85,33 @@ public class MejorDiaTests
         var r = await Crear(new FakeAlerts(() => ResultadoAlertas.Ok([alerta])))
             .EjecutarAsync(Punto, Actividad.Correr, default);
         Assert.Equal(DateOnly.FromDateTime(Ahora.Date).AddDays(1), r.MejorFecha);
+    }
+
+    [Fact]
+    public async Task Mejor_fecha_prefiere_el_dia_que_cumple_todo()
+    {
+        var hoy = DateOnly.FromDateTime(Ahora.Date);
+        PronosticoDiario Dia(int i, double viento) => new(hoy.AddDays(i), 0, 12, 20, 5, viento, 3);
+        var caso = new ConsultarMejorDia(
+            new ConsultarPronostico(new FakeWeather([Dia(0, 25.01), Dia(1, 25)])),
+            new ConsultarAlertas(new FakeAlerts(() => ResultadoAlertas.Ok([])), NullLogger<ConsultarAlertas>.Instance),
+            new FakeClock());
+
+        var r = await caso.EjecutarAsync(Punto, Actividad.Correr, default);
+
+        Assert.Equal(100, r.Dias[0].Puntaje); // el exceso se pierde al redondear
+        Assert.Equal(Recomendacion.ConPrecaucion, r.Dias[0].Recomendacion);
+        Assert.Equal(hoy.AddDays(1), r.MejorFecha);
+    }
+
+    [Fact]
+    public async Task Usa_los_limites_recibidos_en_vez_de_los_genericos()
+    {
+        var estrictos = LimitesPorActividad.Para(Actividad.Correr) with { TemperaturaMaximaC = 15 };
+        var r = await Crear(new FakeAlerts(() => ResultadoAlertas.Ok([])))
+            .EjecutarAsync(Punto, Actividad.Correr, estrictos, UnidadTemperatura.F, default);
+
+        Assert.All(r.Dias, d => Assert.Equal(Recomendacion.ConPrecaucion, d.Recomendacion));
+        Assert.Contains("59 °F", r.Dias[0].Motivo);
     }
 }

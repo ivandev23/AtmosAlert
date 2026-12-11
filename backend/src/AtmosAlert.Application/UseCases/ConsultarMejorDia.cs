@@ -16,7 +16,12 @@ public sealed record MejorDiaResultado(
 
 public sealed class ConsultarMejorDia(ConsultarPronostico pronostico, ConsultarAlertas alertas, TimeProvider reloj)
 {
-    public async Task<MejorDiaResultado> EjecutarAsync(GeoPoint punto, Actividad actividad, CancellationToken ct)
+    /// <summary>Con los límites genéricos de la actividad.</summary>
+    public Task<MejorDiaResultado> EjecutarAsync(GeoPoint punto, Actividad actividad, CancellationToken ct) =>
+        EjecutarAsync(punto, actividad, LimitesPorActividad.Para(actividad), UnidadTemperatura.C, ct);
+
+    public async Task<MejorDiaResultado> EjecutarAsync(
+        GeoPoint punto, Actividad actividad, LimitesActividad limites, UnidadTemperatura unidad, CancellationToken ct)
     {
         var tareaPronostico = pronostico.EjecutarAsync(punto, ct);
         var tareaAlertas = alertas.EjecutarAsync(punto, ct);
@@ -25,26 +30,26 @@ public sealed class ConsultarMejorDia(ConsultarPronostico pronostico, ConsultarA
         var datos = await tareaPronostico;
         var resAlertas = await tareaAlertas;
         var ahora = reloj.GetUtcNow();
-        var limites = LimitesPorActividad.Para(actividad);
 
-        var dias = datos.Dias.Select(d => Evaluar(d, limites, resAlertas.Alertas, ahora)).ToList();
+        var dias = datos.Dias.Select(d => Evaluar(d, limites, unidad, resAlertas.Alertas, ahora)).ToList();
 
         DateOnly? mejor = dias
             .Where(d => d.Recomendacion != Recomendacion.NoConviene)
-            .OrderByDescending(d => d.Puntaje).ThenBy(d => d.Fecha)
+            .OrderByDescending(d => d.Detalle.CumpleLimites).ThenByDescending(d => d.Puntaje).ThenBy(d => d.Fecha)
             .Select(d => (DateOnly?)d.Fecha).FirstOrDefault();
 
         return new MejorDiaResultado(actividad, resAlertas.Estado, dias, mejor);
     }
 
     private static DiaEvaluado Evaluar(
-        PronosticoDiario d, LimitesActividad limites, IReadOnlyList<AlertaClima> alertas, DateTimeOffset ahora)
+        PronosticoDiario d, LimitesActividad limites, UnidadTemperatura unidad,
+        IReadOnlyList<AlertaClima> alertas, DateTimeOffset ahora)
     {
         var r = MotorPuntaje.Calcular(
-            new DatosDia(d.ProbabilidadLluviaPct, d.TemperaturaMinC, d.TemperaturaMaxC, d.VientoKmh, d.Uv), limites);
+            new DatosDia(d.ProbabilidadLluviaPct, d.TemperaturaMinC, d.TemperaturaMaxC, d.VientoKmh, d.Uv), limites, unidad);
         var activa = alertas.FirstOrDefault(a => a.AfectaFecha(d.Fecha, ahora));
         var hayAlerta = activa is not null;
-        var rec = MotorPuntaje.Clasificar(r.Puntaje, hayAlerta);
+        var rec = MotorPuntaje.Clasificar(r.Puntaje, hayAlerta, r.CumpleLimites);
         var motivo = hayAlerta
             ? $"Alerta vigente: {activa!.Evento}. {string.Join(" ", r.Motivos)}"
             : string.Join(" ", r.Motivos);

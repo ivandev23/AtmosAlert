@@ -1,6 +1,6 @@
 namespace AtmosAlert.Domain.ValueObjects;
 
-public enum Actividad { Correr, Moto, Picnic, Viaje }
+public enum Actividad { Correr, Moto, Picnic, Viaje, Ciclismo, Playa, Senderismo }
 
 /// <summary>Condiciones ideales de una actividad. Dentro del límite el factor suma completo.</summary>
 public sealed record LimitesActividad(
@@ -18,6 +18,9 @@ public static class LimitesPorActividad
         Actividad.Moto => new(20, 30, 10, 30, 8),
         Actividad.Picnic => new(15, 20, 16, 30, 7),
         Actividad.Viaje => new(40, 40, 0, 35, 9),
+        Actividad.Ciclismo => new(25, 25, 8, 28, 7),
+        Actividad.Playa => new(15, 25, 22, 34, 9),
+        Actividad.Senderismo => new(25, 30, 5, 26, 7),
         _ => throw new ArgumentOutOfRangeException(nameof(actividad)),
     };
 

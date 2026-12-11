@@ -10,7 +10,8 @@ public sealed record ResultadoPuntaje(
     int PuntosTemperatura,
     int PuntosViento,
     int PuntosUv,
-    IReadOnlyList<string> Motivos);
+    IReadOnlyList<string> Motivos,
+    bool CumpleLimites);
 
 public static class MotorPuntaje
 {
@@ -24,13 +25,15 @@ public static class MotorPuntaje
     private const double ToleranciaVientoKmh = 30;
     private const double ToleranciaUv = 5;
 
-    public static Recomendacion Clasificar(int puntaje, bool hayAlertaVigente)
+    /// <summary>Superar cualquier límite impide recomendar el día, por alto que sea el puntaje.</summary>
+    public static Recomendacion Clasificar(int puntaje, bool hayAlertaVigente, bool cumpleLimites)
     {
         if (hayAlertaVigente || puntaje < 50) return Recomendacion.NoConviene;
-        return puntaje < 70 ? Recomendacion.ConPrecaucion : Recomendacion.Conviene;
+        return cumpleLimites ? Recomendacion.Conviene : Recomendacion.ConPrecaucion;
     }
 
-    public static ResultadoPuntaje Calcular(DatosDia dia, LimitesActividad l)
+    public static ResultadoPuntaje Calcular(
+        DatosDia dia, LimitesActividad l, UnidadTemperatura unidad = UnidadTemperatura.C)
     {
         var motivos = new List<string>();
 
@@ -43,8 +46,8 @@ public static class MotorPuntaje
             Math.Max(0, dia.TemperaturaMaxC - l.TemperaturaMaximaC),
             Math.Max(0, l.TemperaturaMinimaC - dia.TemperaturaMinC));
         var temp = Math.Max(0, 1 - exceso / ToleranciaTemperaturaC);
-        if (dia.TemperaturaMaxC > l.TemperaturaMaximaC) motivos.Add($"Máxima de {Fmt(dia.TemperaturaMaxC)} °C (ideal hasta {Fmt(l.TemperaturaMaximaC)} °C).");
-        if (dia.TemperaturaMinC < l.TemperaturaMinimaC) motivos.Add($"Mínima de {Fmt(dia.TemperaturaMinC)} °C (ideal desde {Fmt(l.TemperaturaMinimaC)} °C).");
+        if (dia.TemperaturaMaxC > l.TemperaturaMaximaC) motivos.Add($"Máxima de {Grados(dia.TemperaturaMaxC, unidad)} (ideal hasta {Grados(l.TemperaturaMaximaC, unidad)}).");
+        if (dia.TemperaturaMinC < l.TemperaturaMinimaC) motivos.Add($"Mínima de {Grados(dia.TemperaturaMinC, unidad)} (ideal desde {Grados(l.TemperaturaMinimaC, unidad)}).");
 
         var viento = Factor(dia.VientoKmh, l.VientoMaximoKmh, ToleranciaVientoKmh);
         if (viento < 1) motivos.Add($"Viento de {Fmt(dia.VientoKmh)} km/h (límite {Fmt(l.VientoMaximoKmh)} km/h).");
@@ -57,8 +60,15 @@ public static class MotorPuntaje
         var pv = (int)Math.Round(viento * PesoViento);
         var pu = (int)Math.Round(uv * PesoUv);
 
+        // Se comparan los valores, no el puntaje: un exceso mínimo desaparece al redondear.
+        var cumple = dia.ProbabilidadLluviaPct <= l.LluviaMaximaPct
+            && dia.TemperaturaMaxC <= l.TemperaturaMaximaC
+            && dia.TemperaturaMinC >= l.TemperaturaMinimaC
+            && dia.VientoKmh <= l.VientoMaximoKmh
+            && dia.Uv <= l.UvMaximo;
+
         if (motivos.Count == 0) motivos.Add("Todas las condiciones están dentro de lo ideal para la actividad.");
-        return new ResultadoPuntaje(pl + pt + pv + pu, pl, pt, pv, pu, motivos);
+        return new ResultadoPuntaje(pl + pt + pv + pu, pl, pt, pv, pu, motivos, cumple);
     }
 
     /// <summary>1 dentro del límite; baja linealmente hasta 0 al superar el límite por la tolerancia.</summary>
@@ -68,6 +78,9 @@ public static class MotorPuntaje
         if (tolerancia <= 0) return 0;
         return Math.Max(0, 1 - (valor - limite) / tolerancia);
     }
+
+    private static string Grados(double celsius, UnidadTemperatura unidad) =>
+        $"{Fmt(ConversionTemperatura.Desde(celsius, unidad))} °{unidad}";
 
     private static string Fmt(double v) => Math.Round(v, 1).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }
