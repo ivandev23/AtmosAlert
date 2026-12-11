@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { LayoutDashboard, LogIn, LogOut, UserPlus, UserRound, X } from 'lucide-react'
 import { navegar } from '../../lib/router'
 import { useAuth } from '../../hooks/useAuth'
+import { Avatar } from '../ui/Avatar'
 
 interface Props {
   abierto: boolean
@@ -84,14 +85,15 @@ export function AccountDrawer({ abierto, onClose }: Props) {
             </div>
 
             <div className="drawer__user">
-              <span className="drawer__avatar" aria-hidden="true"><UserRound size={32} /></span>
               {usuario ? (
                 <>
-                  <p className="drawer__hello">Hola</p>
+                  <Avatar usuario={usuario} tamano={52} className="drawer__avatar" />
+                  <p className="drawer__hello">{usuario.nombre ? `Hola, ${usuario.nombre}` : 'Hola'}</p>
                   <p className="muted drawer__email">{usuario.email}</p>
                 </>
               ) : (
                 <>
+                  <span className="drawer__avatar" aria-hidden="true"><UserRound size={32} /></span>
                   <p className="drawer__hello">Hola, visitante</p>
                   <p className="muted">Inicia sesión para guardar tus lugares y actividades.</p>
                 </>

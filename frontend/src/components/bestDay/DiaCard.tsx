@@ -1,15 +1,17 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { CircleCheck, CircleX, Star, TriangleAlert } from 'lucide-react'
-import type { DiaEvaluado, Recomendacion } from '../../types'
+import type { DiaEvaluado, Recomendacion, Unidad } from '../../types'
 import { estadoIlustracion, type EstadoIlustracion } from '../../lib/estadoDia'
 import { diaCortoDe, diaLargoDe, numeroDia } from '../../lib/format'
+import { aUnidad, simboloUnidad } from '../../lib/temperatura'
+import { useUnidad } from '../../hooks/useUnidad'
 import { BotonTip } from '../ui/Tooltip'
 import { IlustracionDia } from './IlustracionDia'
 import { ScoreRing } from './ScoreRing'
 
 const iconos = { conviene: CircleCheck, con_precaucion: TriangleAlert, no_conviene: CircleX }
 
-const fmtGrados = (v: number) => `${Math.round(v * 10) / 10} °C`
+const fmtGrados = (v: number, u: Unidad) => `${Math.round(aUnidad(v, u) * 10) / 10} ${simboloUnidad(u)}`
 
 function descripcionEstado(estado: EstadoIlustracion | null, lluviaPct: number): string {
   if (estado === 'soleado') return 'Día despejado'
@@ -28,9 +30,10 @@ function Etiqueta({
   retraso: number
 }) {
   const reducido = useReducedMotion()
+  const unidad = useUnidad()
   const Icon = iconos[d.recomendacion as Recomendacion]
   const resumen = descripcionEstado(estado, d.probabilidadLluvia)
-  const rango = `${fmtGrados(d.temperaturaMin)} – ${fmtGrados(d.temperaturaMax)}`
+  const rango = `${fmtGrados(d.temperaturaMin, unidad)} – ${fmtGrados(d.temperaturaMax, unidad)}`
 
   const tip = (
     <span className="tip-dia">

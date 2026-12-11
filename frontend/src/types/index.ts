@@ -1,10 +1,15 @@
+export type Unidad = 'C' | 'F'
+
 export interface Usuario {
   id: string
   email: string
   creadoEn: string
+  nombre?: string | null
+  unidadTemperatura?: Unidad
+  fotoVersion?: string | null
 }
 
-export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje'
+export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje' | 'ciclismo' | 'playa' | 'senderismo'
 
 export interface Ubicacion {
   id: string
