@@ -8,13 +8,39 @@ public class MotorPuntajeTests
     private static readonly LimitesActividad Limites = new(30, 25, 8, 24, 6);
 
     [Theory]
-    [InlineData(70, false, Recomendacion.Conviene)]
-    [InlineData(69, false, Recomendacion.ConPrecaucion)]
-    [InlineData(50, false, Recomendacion.ConPrecaucion)]
-    [InlineData(49, false, Recomendacion.NoConviene)]
-    [InlineData(95, true, Recomendacion.NoConviene)]
-    public void Clasifica_segun_puntaje_y_alertas(int puntaje, bool alerta, Recomendacion esperada) =>
-        Assert.Equal(esperada, MotorPuntaje.Clasificar(puntaje, alerta));
+    [InlineData(100, false, true, Recomendacion.Conviene)]
+    [InlineData(95, false, false, Recomendacion.ConPrecaucion)]
+    [InlineData(100, false, false, Recomendacion.ConPrecaucion)] // exceso mínimo que se redondea a 100
+    [InlineData(50, false, false, Recomendacion.ConPrecaucion)]
+    [InlineData(49, false, false, Recomendacion.NoConviene)]
+    [InlineData(100, true, true, Recomendacion.NoConviene)]
+    public void Clasifica_segun_puntaje_alertas_y_limites(int puntaje, bool alerta, bool cumple, Recomendacion esperada) =>
+        Assert.Equal(esperada, MotorPuntaje.Clasificar(puntaje, alerta, cumple));
+
+    [Theory]
+    [InlineData(30, 8, 24, 25, 6, true)]   // todo justo en el límite
+    [InlineData(31, 12, 20, 10, 3, false)] // lluvia
+    [InlineData(10, 7, 20, 10, 3, false)]  // mínima
+    [InlineData(10, 12, 25, 10, 3, false)] // máxima
+    [InlineData(10, 12, 20, 26, 3, false)] // viento
+    [InlineData(10, 12, 20, 10, 7, false)] // UV
+    public void Superar_un_solo_limite_no_cumple(double lluvia, double min, double max, double viento, double uv, bool cumple) =>
+        Assert.Equal(cumple, MotorPuntaje.Calcular(new DatosDia(lluvia, min, max, viento, uv), Limites).CumpleLimites);
+
+    [Fact]
+    public void Motivo_en_fahrenheit()
+    {
+        var r = MotorPuntaje.Calcular(new DatosDia(0, 12, 29, 10, 3), Limites, UnidadTemperatura.F);
+        Assert.Contains(r.Motivos, m => m.Contains("84.2 °F") && m.Contains("75.2 °F"));
+    }
+
+    [Fact]
+    public void Actividades_nuevas_tienen_valores_por_defecto()
+    {
+        Assert.Equal(new LimitesActividad(25, 25, 8, 28, 7), LimitesPorActividad.Para(Actividad.Ciclismo));
+        Assert.Equal(new LimitesActividad(15, 25, 22, 34, 9), LimitesPorActividad.Para(Actividad.Playa));
+        Assert.Equal(new LimitesActividad(25, 30, 5, 26, 7), LimitesPorActividad.Para(Actividad.Senderismo));
+    }
 
     [Fact]
     public void Pesos_suman_100() =>
