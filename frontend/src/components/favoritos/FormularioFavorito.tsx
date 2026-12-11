@@ -77,7 +77,7 @@ function ContenidoFormulario({
 
     setNombre((prev) => {
       const limpio = prev.trim()
-      if (!limpio || limpio === nombreAutoRef.current) {
+      if (!limpio || limpio === nombreAutoRef.current || limpio.startsWith('Identificando tu ubicaci')) {
         nombreAutoRef.current = u.nombre
         return u.nombre
       }
@@ -167,7 +167,7 @@ function ContenidoFormulario({
           <input
             id={nombreId}
             type="text"
-            placeholder="Ej. Parque Simón Bolívar"
+            placeholder={geo.buscando ? 'Buscando barrio o ciudad…' : 'Ej. Parque Simón Bolívar'}
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             aria-invalid={errores.nombre ? true : undefined}
@@ -225,7 +225,12 @@ function ContenidoFormulario({
         <button type="button" className="btn btn--soft" onClick={onCerrar} disabled={guardando}>
           Cancelar
         </button>
-        <button type="submit" className="btn btn--primary" disabled={guardando} aria-busy={guardando}>
+        <button
+          type="submit"
+          className="btn btn--primary"
+          disabled={guardando || geo.buscando}
+          aria-busy={guardando}
+        >
           <Save size={18} aria-hidden="true" /> {guardando ? 'Guardando…' : 'Guardar'}
         </button>
       </div>
