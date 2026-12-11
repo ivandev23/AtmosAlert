@@ -12,6 +12,7 @@ import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
 import { useUnidad } from '../hooks/useUnidad'
 import { Avatar } from '../components/ui/Avatar'
+import { VistaPerfil } from '../components/perfil/VistaPerfil'
 import { CiclonDetalle } from '../components/forecast/CiclonDetalle'
 import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
@@ -25,7 +26,7 @@ import { Skeleton } from '../components/ui/Skeleton'
 // Leaflet pesa ~150 kB: se carga solo al abrir la vista del mapa.
 const MapaClima = lazy(() => import('../components/map/MapaClima'))
 
-type Vista = 'mapa' | 'pronostico' | 'mejor-dia' | 'estadisticas'
+type Vista = 'mapa' | 'pronostico' | 'mejor-dia' | 'estadisticas' | 'perfil'
 
 const secciones = [
   { id: 'mapa', label: 'Mapa', icon: Map },
@@ -39,6 +40,7 @@ const titulos: Record<Vista, { titulo: string; sub: string }> = {
   pronostico: { titulo: 'Pronóstico', sub: 'Busca una ciudad y revisa su clima' },
   'mejor-dia': { titulo: 'Mejor día para ir', sub: 'Según tu actividad favorita' },
   estadisticas: { titulo: 'Máximas y mínimas', sub: 'Temperaturas de los próximos días' },
+  perfil: { titulo: 'Perfil', sub: 'Tus datos, unidad de temperatura y foto' },
 }
 
 type PronosticoHook = ReturnType<typeof usePronostico>
@@ -105,7 +107,14 @@ export default function AppShell() {
         </nav>
 
         <div className="app__side-foot">
-          <button type="button" className="app__navitem" aria-label="Perfil" title="Perfil">
+          <button
+            type="button"
+            className="app__navitem"
+            aria-label="Perfil"
+            aria-current={vista === 'perfil' ? 'page' : undefined}
+            onClick={() => setVista('perfil')}
+            title="Perfil"
+          >
             <UserRound size={22} aria-hidden="true" />
           </button>
           <button
@@ -184,6 +193,7 @@ export default function AppShell() {
               {vista === 'estadisticas' && (
                 <VistaEstadisticas estado={pronostico.estado} onRetry={pronostico.reintentar} />
               )}
+              {vista === 'perfil' && <VistaPerfil />}
             </motion.div>
           </AnimatePresence>
         </section>
