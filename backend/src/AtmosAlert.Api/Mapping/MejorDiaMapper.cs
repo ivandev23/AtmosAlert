@@ -25,6 +25,7 @@ public static class MejorDiaMapper
                 temperaturaMin = d.TemperaturaMinC,
                 temperaturaMax = d.TemperaturaMaxC,
                 limiteTemperaturaMin = d.LimiteTemperaturaMinC,
+                limiteTemperaturaMax = d.LimiteTemperaturaMaxC,
                 detalle = new
                 {
                     lluvia = d.Detalle.PuntosLluvia,

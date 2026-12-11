@@ -31,6 +31,7 @@ const MEJOR_RESPUESTA: RespuestaMejorDia = {
       temperaturaMin: 12,
       temperaturaMax: 21,
       limiteTemperaturaMin: 8,
+      limiteTemperaturaMax: 24,
       detalle: { lluvia: 100, temperatura: 100, viento: 90, uv: 90 },
     },
   ],

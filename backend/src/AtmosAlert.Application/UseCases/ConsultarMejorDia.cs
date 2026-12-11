@@ -9,7 +9,7 @@ public sealed record DiaEvaluado(
     DateOnly Fecha, int Puntaje, Recomendacion Recomendacion, bool HayAlerta,
     string Motivo, ResultadoPuntaje Detalle,
     int CodigoClima, double ProbabilidadLluviaPct, double LimiteLluviaPct,
-    double TemperaturaMinC, double TemperaturaMaxC, double LimiteTemperaturaMinC);
+    double TemperaturaMinC, double TemperaturaMaxC, double LimiteTemperaturaMinC, double LimiteTemperaturaMaxC);
 
 public sealed record MejorDiaResultado(
     Actividad Actividad, EstadoAlertas EstadoAlertas, IReadOnlyList<DiaEvaluado> Dias, DateOnly? MejorFecha);
@@ -56,6 +56,6 @@ public sealed class ConsultarMejorDia(ConsultarPronostico pronostico, ConsultarA
         return new DiaEvaluado(
             d.Fecha, r.Puntaje, rec, hayAlerta, motivo, r,
             d.CodigoClima, d.ProbabilidadLluviaPct, limites.LluviaMaximaPct,
-            d.TemperaturaMinC, d.TemperaturaMaxC, limites.TemperaturaMinimaC);
+            d.TemperaturaMinC, d.TemperaturaMaxC, limites.TemperaturaMinimaC, limites.TemperaturaMaximaC);
     }
 }

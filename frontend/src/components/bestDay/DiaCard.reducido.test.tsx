@@ -1,5 +1,5 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
 import type { DiaEvaluado } from '../../types'
 import { DiaCard } from './DiaCard'
 
@@ -10,35 +10,24 @@ beforeAll(() => {
     addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
   })) as typeof window.matchMedia
 })
-afterEach(() => {
-  cleanup()
-  vi.useRealTimers()
-})
+afterEach(cleanup)
 
-const dia: DiaEvaluado = {
-  fecha: '2026-12-10', puntaje: 55, recomendacion: 'con_precaucion', etiqueta: 'Con precaución',
-  hayAlerta: false, motivo: 'Probabilidad de lluvia de 70% (límite 30%).',
-  codigoClima: 61, probabilidadLluvia: 70, limiteLluvia: 30,
-  temperaturaMin: 11, temperaturaMax: 18, limiteTemperaturaMin: 8,
-  detalle: { lluvia: 10, temperatura: 30, viento: 20, uv: 10 },
+const diaOptimo: DiaEvaluado = {
+  fecha: '2026-12-10', puntaje: 100, recomendacion: 'conviene', etiqueta: 'Conviene',
+  hayAlerta: false, motivo: 'Todas las condiciones están dentro de lo ideal para la actividad.',
+  codigoClima: 0, probabilidadLluvia: 5, limiteLluvia: 30,
+  temperaturaMin: 12, temperaturaMax: 20, limiteTemperaturaMin: 8, limiteTemperaturaMax: 24,
+  detalle: { lluvia: 40, temperatura: 30, viento: 20, uv: 10 },
 }
 
 describe('DiaCard con prefers-reduced-motion', () => {
-  it('muestra la ilustración ya visible en el tooltip y sin quedar oculta esperando una animación', () => {
-    vi.useFakeTimers()
-    render(<ul><DiaCard dia={dia} indice={3} esMejor={false} /></ul>)
+  it('muestra el indicador óptimo y el badge ya visibles sin quedar ocultos esperando animación', () => {
+    render(<ul><DiaCard dia={diaOptimo} actividad="correr" indice={3} esMejor={false} /></ul>)
 
-    const badge = screen.getByRole('button', { name: /Con precaución/ })
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' })
-    act(() => {
-      vi.advanceTimersByTime(150)
-    })
+    const optimo = screen.getByRole('img', { name: /condiciones óptimas/i })
+    expect(optimo.style.opacity).not.toBe('0')
 
-    const imagen = screen.getByRole('img', { name: /persona con paraguas/i })
-    const contenedor = imagen.closest('.ilu') as HTMLElement
-    expect(contenedor).not.toBeNull()
-    expect(contenedor.style.opacity).not.toBe('0')
-
-    expect(badge.closest('div')?.style.opacity).not.toBe('0')
+    const badge = screen.getByText('Conviene').closest('.badge') as HTMLElement
+    expect(badge.style.opacity).not.toBe('0')
   })
 })
