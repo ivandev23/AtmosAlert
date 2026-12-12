@@ -57,3 +57,19 @@ export function guardarSesion(sesion: Sesion, recordar: boolean) {
 export function borrarSesion() {
   for (const almacen of almacenes()) almacen.removeItem(CLAVE)
 }
+
+/** Actualiza los datos del usuario conservando el almacén original (localStorage o sessionStorage). */
+export function actualizarUsuarioSesion(usuario: Usuario) {
+  for (const almacen of almacenes()) {
+    try {
+      const raw = almacen.getItem(CLAVE)
+      if (!raw) continue
+      const sesion: unknown = JSON.parse(raw)
+      if (!esValida(sesion)) continue
+      almacen.setItem(CLAVE, JSON.stringify({ ...sesion, usuario }))
+      return
+    } catch {
+      /* almacenamiento no disponible o corrupto */
+    }
+  }
+}

@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { CircleCheck, CircleX, Star, TriangleAlert } from 'lucide-react'
-import type { ActividadId, DiaEvaluado, Recomendacion } from '../../types'
+import type { ActividadId, DiaEvaluado, Recomendacion, Unidad } from '../../types'
 import { esDiaOptimo, estadoIlustracion, type EstadoIlustracion } from '../../lib/estadoDia'
 import { diaCortoDe, diaLargoDe, numeroDia } from '../../lib/format'
+import { aUnidad, simboloUnidad } from '../../lib/temperatura'
+import { useUnidad } from '../../hooks/useUnidad'
 import { BotonTip } from '../ui/Tooltip'
 import { FotoEstadoDia, IndicadorOptimo } from './IlustracionDia'
 import { ScoreRing } from './ScoreRing'
 
 const iconos = { conviene: CircleCheck, con_precaucion: TriangleAlert, no_conviene: CircleX }
 
-const fmtGrados = (v: number) => `${Math.round(v * 10) / 10} °C`
+const fmtGrados = (v: number, u: Unidad) => `${Math.round(aUnidad(v, u) * 10) / 10} ${simboloUnidad(u)}`
 
 function descripcionEstado(estado: EstadoIlustracion | null, lluviaPct: number): string {
   if (estado === 'soleado') return 'Día despejado'
@@ -25,6 +27,9 @@ const NOMBRE_ACTIVIDAD: Record<ActividadId, string> = {
   moto: 'andar en moto',
   picnic: 'hacer picnic',
   viaje: 'viajar',
+  ciclismo: 'salir en bicicleta',
+  playa: 'ir a la playa',
+  senderismo: 'hacer senderismo',
 }
 
 function textoRecomendacion(d: DiaEvaluado, estado: EstadoIlustracion | null, actividad: ActividadId): string {
@@ -36,6 +41,9 @@ function textoRecomendacion(d: DiaEvaluado, estado: EstadoIlustracion | null, ac
       moto: 'Usa traje impermeable completo, botas y reduce la velocidad en vía húmeda.',
       picnic: 'Lleva impermeable o carpa y ten un plan bajo techo por la lluvia.',
       viaje: 'Lleva paraguas e impermeable y maneja con precaución por la lluvia.',
+      ciclismo: 'Usa chaqueta impermeable, luces encendidas y frena con anticipación.',
+      playa: 'Hay lluvia prevista: evita meterte al mar si hay tormenta y lleva impermeable.',
+      senderismo: 'Lleva capa impermeable, botas con buen agarre y protege tu mochila.',
     }
     return porActividad[actividad]
   }
@@ -46,6 +54,9 @@ function textoRecomendacion(d: DiaEvaluado, estado: EstadoIlustracion | null, ac
       moto: 'Usa chaqueta ventilada, toma agua en cada parada y evita el sol directo.',
       picnic: 'Busca sombra, lleva bastante agua fría y usa bloqueador solar.',
       viaje: 'Hidrátate en el camino, usa bloqueador y evita caminar bajo sol fuerte.',
+      ciclismo: 'Sal en horas frescas, lleva doble caramañola de agua y usa protector solar.',
+      playa: 'Usa bloqueador frecuente, sombrilla y toma abundante agua fresca.',
+      senderismo: 'Empieza temprano, busca tramos con sombra y lleva agua suficiente.',
     }
     return porActividad[actividad]
   }
@@ -66,6 +77,21 @@ function textoRecomendacion(d: DiaEvaluado, estado: EstadoIlustracion | null, ac
         ? 'Lleva abrigo térmico, manta gruesa y cortaviento para estar cómodo.'
         : 'Lleva abrigo cómodo, bufanda y bebidas calientes para disfrutar.'
     }
+    if (actividad === 'ciclismo') {
+      return viento
+        ? 'Usa maillot térmico, guantes largos y chaleco cortaviento en los descensos.'
+        : 'Sal abrigado con capas térmicas y guantes para evitar enfriarte con el aire.'
+    }
+    if (actividad === 'playa') {
+      return viento
+        ? 'Hace frío y viento en la costa: lleva buzo y cortaviento para la brisa.'
+        : 'Temperatura fresca para la playa: lleva abrigo ligero si planeas quedarte tarde.'
+    }
+    if (actividad === 'senderismo') {
+      return viento
+        ? 'Usa tres capas, gorro y cortaviento para las zonas altas y expuestas.'
+        : 'Lleva chaqueta térmica ligera y gorro para los tramos de sombra.'
+    }
     return viento
       ? 'Lleva abrigo térmico, bufanda y cortaviento: hace frío y hay viento.'
       : 'Sal abrigado con chaqueta, gorro y guantes para disfrutar el recorrido.'
@@ -77,6 +103,9 @@ function textoRecomendacion(d: DiaEvaluado, estado: EstadoIlustracion | null, ac
       moto: 'Cielo despejado: usa visor polarizado o gafas, bloqueador e hidrátate.',
       picnic: 'Día despejado ideal: lleva gafas de sol, bloqueador y agua.',
       viaje: 'Día despejado ideal para salir: lleva gafas de sol y protector solar.',
+      ciclismo: 'Cielo despejado: usa gafas con filtro UV, bloqueador y mantente hidratado.',
+      playa: 'Día soleado ideal para la playa: lleva gafas de sol, sombrilla y bloqueador.',
+      senderismo: 'Cielo despejado para caminar: usa gorra, gafas y protector solar.',
     }
     return porActividad[actividad]
   }
@@ -104,9 +133,10 @@ function Etiqueta({
   onCerrar: () => void
 }) {
   const reducido = useReducedMotion()
+  const unidad = useUnidad()
   const Icon = iconos[d.recomendacion as Recomendacion]
   const resumen = descripcionEstado(estado, d.probabilidadLluvia)
-  const rango = `${fmtGrados(d.temperaturaMin)} – ${fmtGrados(d.temperaturaMax)}`
+  const rango = `${fmtGrados(d.temperaturaMin, unidad)} – ${fmtGrados(d.temperaturaMax, unidad)}`
   const recomendacion = textoRecomendacion(d, estado, actividad)
 
   const tip = (

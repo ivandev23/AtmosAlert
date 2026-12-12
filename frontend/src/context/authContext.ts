@@ -10,6 +10,7 @@ export interface AuthContextValue {
   iniciarSesion: (email: string, password: string, recordar: boolean) => Promise<void>
   registrar: (email: string, password: string) => Promise<void>
   cerrarSesion: () => void
+  actualizarUsuario: (usuario: Usuario) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

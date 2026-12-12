@@ -10,13 +10,16 @@ import type {
   RespuestaCiclones,
   RespuestaViento,
   Ubicacion,
+  Unidad,
 } from '../types'
 
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status: number) {
+  campos: Record<string, string[]>
+  constructor(message: string, status: number, campos: Record<string, string[]> = {}) {
     super(message)
     this.status = status
+    this.campos = campos
   }
 }
 
@@ -57,8 +60,8 @@ export const getLluvia = (u: Ubicacion, signal?: AbortSignal) =>
 export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
   get<RespuestaAlertas>('/api/alertas', { lat: u.lat, lon: u.lon }, signal)
 
-export const getMejorDia = (u: Ubicacion, actividad: ActividadId, signal?: AbortSignal) =>
-  get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad }, signal)
+export const getMejorDia = (u: Ubicacion, actividad: ActividadId, unidad: Unidad = 'C', signal?: AbortSignal) =>
+  get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad, unidad: unidad.toLowerCase() }, signal)
 
 export const buscarLugares = (q: string, pais?: string, signal?: AbortSignal) =>
   get<RespuestaBusquedaLugares>('/api/lugares/buscar', pais ? { q, pais } : { q }, signal)

@@ -22,7 +22,7 @@ Application -> Domain.
 
 ## Arrancar
 
-Backend (http://localhost:5080/api/health):
+Backend (http://localhost:5080/api/health; `dotnet test` necesita Docker encendido porque las pruebas de integración usan PostgreSQL real con Testcontainers):
 
     dotnet restore backend/AtmosAlert.slnx
     dotnet test backend/AtmosAlert.slnx
@@ -74,14 +74,30 @@ Una sola vez: `dotnet tool install --global dotnet-ef`. Desde la carpeta `backen
 
 El token es un JWT de 1 hora (`Jwt__ExpiraMinutos`) y se envía como `Authorization: Bearer <token>`.
 
+## Perfil, foto y lugares favoritos
+
+Migración `PerfilYFavoritos` (añade `Nombre`, `UnidadTemperatura` en `Usuarios` y crea `FotosPerfil`, `LugaresFavoritos` y `LimitesFavorito`). Todos los endpoints de usuario requieren `Authorization: Bearer <token>`:
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/perfil` | Devuelve datos del perfil (`nombre`, `email`, `unidadTemperatura`, `fotoVersion`) |
+| PUT | `/api/perfil` | Actualiza `nombre`, `email` (requiere `passwordActual` si cambia) y `unidadTemperatura` (`C`/`F`); 400 o 409 |
+| GET | `/api/perfil/foto` | Devuelve el avatar WebP 256×256 (`Cache-Control: private, no-store`) o 404 |
+| POST | `/api/perfil/foto` | Sube JPG/PNG/WebP (máx. 2 MB), valida firma de bytes y recorta a WebP 256×256 |
+| DELETE | `/api/perfil/foto` | Elimina la foto actual (204 incluso si no había foto) |
+| GET | `/api/actividades` | Lista las 7 actividades soportadas y sus límites por defecto |
+| GET | `/api/favoritos` | Lista el máximo permitido y los favoritos propios con sus límites |
+| GET | `/api/favoritos/{id}` | Obtiene un favorito propio (404 si es ajeno o no existe) |
+| POST | `/api/favoritos` | Crea un favorito con actividades (409 al superar el máximo por usuario) |
+| PUT | `/api/favoritos/{id}` | Edita nombre, coordenadas y actividades del favorito |
+| DELETE | `/api/favoritos/{id}` | Elimina un favorito propio (204 o 404) |
+| GET | `/api/favoritos/{id}/mejor-dia` | Calcula el mejor día usando las coordenadas y límites guardados (`?actividad=...&unidad=c|f`) |
+
 ## Ramas
 
 main y develop protegidas; trabajo en feature/*, con PR y 1 aprobación.
 
 ## Pendiente
 
-- CRUD de perfiles y lugares favoritos
-- Integración real con NWS y Open-Meteo (hoy lanzan NotImplementedException)
-- Cálculo del puntaje
 - Proceso en segundo plano de alertas
 - Iconos PNG de la PWA (192 y 512 px) y prueba de instalación en celular

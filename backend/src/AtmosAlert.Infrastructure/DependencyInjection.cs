@@ -1,4 +1,5 @@
 using AtmosAlert.Application.Ports;
+using AtmosAlert.Infrastructure.Images;
 using AtmosAlert.Infrastructure.Persistence;
 using AtmosAlert.Infrastructure.Security;
 using AtmosAlert.Infrastructure.Weather;
@@ -16,7 +17,9 @@ public static class DependencyInjection
         services.AddDbContext<AtmosAlertDbContext>(o =>
             o.UseNpgsql(config.GetConnectionString("Default")));
         services.AddScoped<ILugarFavoritoRepository, LugarFavoritoRepository>();
+        services.AddScoped<IFotoPerfilRepository, FotoPerfilRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+        services.AddSingleton<IProcesadorImagen, ProcesadorImagenSkia>();
 
         // Seguridad: la clave JWT solo viene de configuración (Jwt__Key). Si falta, la API no arranca.
         services.AddOptions<JwtOptions>()
