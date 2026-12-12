@@ -4,7 +4,9 @@ import type { Pronostico, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { categoriaCielo, etiquetaClima } from '../../lib/weather'
 import { horaLocal } from '../../lib/format'
+import { aUnidad, simboloUnidad } from '../../lib/temperatura'
 import { useGeolocalizacion } from '../../hooks/useGeolocalizacion'
+import { useUnidad } from '../../hooks/useUnidad'
 import { AnimatedNumber } from '../ui/AnimatedNumber'
 import { Skeleton } from '../ui/Skeleton'
 import { ErrorCard } from '../ui/ErrorCard'
@@ -21,6 +23,7 @@ interface Props {
 
 export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true }: Props) {
   const reducido = useReducedMotion()
+  const unidad = useUnidad()
   const geo = useGeolocalizacion(onSelect)
 
   const categoria = pronostico.status === 'ready' ? categoriaCielo(pronostico.data.actual.codigoClima) : 'parcial'
@@ -79,15 +82,19 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
                 <ErrorCard titulo="No se pudo cargar el clima" mensaje={pronostico.message} onRetry={onRetry} />
               )}
 
-              {pronostico.status === 'ready' && (
+              {pronostico.status === 'ready' && (() => {
+                const temp = aUnidad(pronostico.data.actual.temperatura, unidad)
+                const sensacion = aUnidad(pronostico.data.actual.sensacionTermica, unidad)
+                const sufijo = simboloUnidad(unidad)
+                return (
                 <>
-                  <p className="hero__temp" aria-label={`${Math.round(pronostico.data.actual.temperatura)} grados`}>
-                    <AnimatedNumber value={pronostico.data.actual.temperatura} />
-                    <span className="hero__deg" aria-hidden="true">°C</span>
+                  <p className="hero__temp" aria-label={`${Math.round(temp)} grados ${unidad === 'F' ? 'Fahrenheit' : 'Celsius'}`}>
+                    <AnimatedNumber value={temp} />
+                    <span className="hero__deg" aria-hidden="true">{sufijo}</span>
                   </p>
                   <p className="hero__cond">{etiquetaClima(pronostico.data.actual.codigoClima)}</p>
                   <p className="hero__feels">
-                    Sensación térmica <strong>{Math.round(pronostico.data.actual.sensacionTermica)}°C</strong> ·{' '}
+                    Sensación térmica <strong>{Math.round(sensacion)}{sufijo}</strong> ·{' '}
                     {pronostico.data.fuenteActual?.estado === 'real'
                       ? `Reporte ${horaLocal(pronostico.data.actual.actualizado)}`
                       : `Bloque modelo ${horaLocal(pronostico.data.actual.actualizado)}`}
@@ -117,7 +124,8 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
                     )}
                   </p>
                 </>
-              )}
+                )
+              })()}
             </motion.div>
           </AnimatePresence>
         </motion.div>

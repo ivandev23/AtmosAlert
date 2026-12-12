@@ -71,11 +71,59 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
                     b.ToTable("Consultas");
                 });
 
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.FotoPerfil", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ActualizadaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("FotosPerfil", (string)null);
+                });
+
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.LimiteFavorito", b =>
+                {
+                    b.Property<Guid>("LugarFavoritoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actividad")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<double>("LluviaMaximaPct")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TemperaturaMaximaC")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TemperaturaMinimaC")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("UvMaximo")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("VientoMaximoKmh")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("LugarFavoritoId", "Actividad");
+
+                    b.ToTable("LimitesFavorito", (string)null);
+                });
+
             modelBuilder.Entity("AtmosAlert.Domain.Entities.LugarFavorito", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<double>("Latitud")
                         .HasColumnType("double precision");
@@ -85,14 +133,17 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Nombre")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<Guid>("UsuarioId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.ToTable("LugaresFavoritos");
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("LugaresFavoritos", (string)null);
                 });
 
             modelBuilder.Entity("AtmosAlert.Domain.Entities.PerfilActividad", b =>
@@ -141,10 +192,21 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<string>("Nombre")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
+
+                    b.Property<string>("UnidadTemperatura")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)")
+                        .HasDefaultValue("C");
 
                     b.HasKey("Id");
 
@@ -152,6 +214,38 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Usuarios", (string)null);
+                });
+
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.FotoPerfil", b =>
+                {
+                    b.HasOne("AtmosAlert.Domain.Entities.Usuario", null)
+                        .WithOne()
+                        .HasForeignKey("AtmosAlert.Domain.Entities.FotoPerfil", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.LimiteFavorito", b =>
+                {
+                    b.HasOne("AtmosAlert.Domain.Entities.LugarFavorito", null)
+                        .WithMany("Limites")
+                        .HasForeignKey("LugarFavoritoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.LugarFavorito", b =>
+                {
+                    b.HasOne("AtmosAlert.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.LugarFavorito", b =>
+                {
+                    b.Navigation("Limites");
                 });
 #pragma warning restore 612, 618
         }

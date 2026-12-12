@@ -25,6 +25,8 @@ public class AuthTests
         public Task<Usuario?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Guardados.FirstOrDefault(u => u.Id == id));
 
+        public Task<bool> ActualizarAsync(Usuario usuario, CancellationToken ct) => Task.FromResult(true);
+
         public Task<bool> AgregarAsync(Usuario usuario, CancellationToken ct)
         {
             if (Guardados.Any(u => u.Email == usuario.Email)) return Task.FromResult(false);

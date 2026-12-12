@@ -1,10 +1,37 @@
+export type Unidad = 'C' | 'F'
+
 export interface Usuario {
   id: string
   email: string
   creadoEn: string
+  nombre?: string | null
+  unidadTemperatura?: Unidad
+  fotoVersion?: string | null
 }
 
-export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje'
+export type ActividadId = 'correr' | 'moto' | 'picnic' | 'viaje' | 'ciclismo' | 'playa' | 'senderismo'
+
+export interface LimiteActividad {
+  actividad: ActividadId
+  lluviaMaximaPct: number
+  vientoMaximoKmh: number
+  temperaturaMinimaC: number
+  temperaturaMaximaC: number
+  uvMaximo: number
+}
+
+export interface Favorito {
+  id: string
+  nombre: string
+  latitud: number
+  longitud: number
+  actividades: LimiteActividad[]
+}
+
+export interface ListaFavoritos {
+  maximo: number
+  favoritos: Favorito[]
+}
 
 export interface Ubicacion {
   id: string

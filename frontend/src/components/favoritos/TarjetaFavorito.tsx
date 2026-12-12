@@ -1,0 +1,88 @@
+import { CalendarCheck, Pencil, Trash2 } from 'lucide-react'
+import type { Favorito, Ubicacion } from '../../types'
+import { usePronostico } from '../../hooks/useDatos'
+import { useUnidad } from '../../hooks/useUnidad'
+import { ACTIVIDADES } from '../../lib/cities'
+import { aUnidad, simboloUnidad } from '../../lib/temperatura'
+import { etiquetaClima } from '../../lib/weather'
+import { Skeleton } from '../ui/Skeleton'
+
+interface Props {
+  favorito: Favorito
+  onVerMejorDia: (f: Favorito) => void
+  onEditar: (f: Favorito) => void
+  onBorrar: (f: Favorito) => void
+}
+
+export function TarjetaFavorito({ favorito: f, onVerMejorDia, onEditar, onBorrar }: Props) {
+  const unidad = useUnidad()
+  const ubicacion: Ubicacion = { id: f.id, nombre: f.nombre, lat: f.latitud, lon: f.longitud }
+  const { estado, reintentar } = usePronostico(ubicacion)
+
+  const nombresActividades = ACTIVIDADES
+    .filter((a) => f.actividades.some((lim) => lim.actividad === a.id))
+    .map((a) => a.label)
+
+  return (
+    <article className="card favorito" aria-label={f.nombre}>
+      <header className="favorito__head">
+        <div>
+          <h3 className="favorito__nombre">{f.nombre}</h3>
+          <p className="field__hint">{f.latitud.toFixed(3)}, {f.longitud.toFixed(3)}</p>
+        </div>
+        <div className="favorito__iconos">
+          <button
+            type="button"
+            className="favorito__icono"
+            onClick={() => onEditar(f)}
+            aria-label={`Editar ${f.nombre}`}
+            title="Editar"
+          >
+            <Pencil size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="favorito__icono favorito__icono--borrar"
+            onClick={() => onBorrar(f)}
+            aria-label={`Eliminar ${f.nombre}`}
+            title="Eliminar"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div className="favorito__clima" aria-live="polite">
+        {estado.status === 'loading' && (
+          <Skeleton className="skeleton--line" label={`Cargando el clima de ${f.nombre}`} />
+        )}
+        {estado.status === 'error' && (
+          <p className="muted">
+            No se pudo cargar el clima.{' '}
+            <button type="button" className="auth-link" onClick={reintentar}>Reintentar</button>
+          </p>
+        )}
+        {estado.status === 'ready' && (
+          <>
+            <p className="favorito__temp">
+              {Math.round(aUnidad(estado.data.actual.temperatura, unidad))}
+              {simboloUnidad(unidad)}
+            </p>
+            <p>
+              {etiquetaClima(estado.data.actual.codigoClima)}
+              <span className="muted"> · lluvia hoy {Math.round(estado.data.dias[0]?.probabilidadLluvia ?? 0)} %</span>
+            </p>
+          </>
+        )}
+      </div>
+
+      <p className="field__hint">Actividades: {nombresActividades.join(', ')}</p>
+
+      <div className="favorito__acciones">
+        <button type="button" className="btn btn--soft" onClick={() => onVerMejorDia(f)}>
+          <CalendarCheck size={18} aria-hidden="true" /> Ver mejor día
+        </button>
+      </div>
+    </article>
+  )
+}

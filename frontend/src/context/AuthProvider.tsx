@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { login, logout, registro, yo } from '../services/authService'
+import type { Usuario } from '../types'
+import { login, logout, registro } from '../services/authService'
 import { EVENTO_SESION_EXPIRADA } from '../services/http'
-import { leerSesion, type Sesion } from '../services/sesion'
+import { obtenerPerfil } from '../services/perfilService'
+import { actualizarUsuarioSesion, leerSesion, type Sesion } from '../services/sesion'
 import { AuthContext, type AuthContextValue } from './authContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -33,17 +35,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(temporizador)
   }, [expiraEn, expirar])
 
-  // Al abrir la app con una sesión guardada, se confirma con el servidor (GET /api/auth/yo).
+  const actualizarUsuario = useCallback((usuario: Usuario) => {
+    setSesion((s) => (s ? { ...s, usuario } : s))
+    actualizarUsuarioSesion(usuario)
+  }, [])
+
+  // Cada vez que cambia el token activo, se carga el perfil completo (nombre, unidad, fotoVersion).
+  const token = sesion?.token
   useEffect(() => {
-    if (!leerSesion()) return
+    if (!token) return
     const ctrl = new AbortController()
-    yo(ctrl.signal)
-      .then((usuario) => setSesion((s) => (s ? { ...s, usuario } : s)))
+    obtenerPerfil(ctrl.signal)
+      .then((usuario) => actualizarUsuario(usuario))
       .catch(() => {
         /* un 401 ya lo gestiona EVENTO_SESION_EXPIRADA; otros errores no cierran la sesión */
       })
     return () => ctrl.abort()
-  }, [])
+  }, [token, actualizarUsuario])
 
   const iniciarSesion = useCallback(async (email: string, password: string, recordar: boolean) => {
     const nueva = await login(email, password, recordar)
@@ -68,8 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       iniciarSesion,
       registrar,
       cerrarSesion,
+      actualizarUsuario,
     }),
-    [sesion, aviso, iniciarSesion, registrar, cerrarSesion],
+    [sesion, aviso, iniciarSesion, registrar, cerrarSesion, actualizarUsuario],
   )
 
   return <AuthContext value={valor}>{children}</AuthContext>
