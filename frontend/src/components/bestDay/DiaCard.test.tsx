@@ -107,11 +107,21 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(screen.getByText(/Usa traje impermeable completo/i)).not.toBeNull()
   })
 
-  it('sin estado de foto muestra el tooltip con grados y recomendación acorde a la categoría', () => {
+  it('sin precaución climática muestra la foto de la categoría (picnic/moto) con grados y recomendación', () => {
     const { container } = pintar({ puntaje: 85, codigoClima: 3 }, 'picnic')
     fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
-    expect(container.querySelector('.tip__burbuja .ilu__foto')).toBeNull()
+    const fotoPicnic = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoPicnic).not.toBeNull()
+    expect(fotoPicnic?.dataset.estado).toBe('picnic')
     expect(screen.getByText(/hacer picnic/i)).not.toBeNull()
+    cleanup()
+
+    const moto = pintar({ puntaje: 90, codigoClima: 2 }, 'moto')
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoMoto = moto.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoMoto).not.toBeNull()
+    expect(fotoMoto?.dataset.estado).toBe('moto')
+    expect(screen.getByText(/andar en moto/i)).not.toBeNull()
   })
 
   it('no entra en bucle infinito aunque el tooltip no quepa ni arriba ni abajo del viewport', () => {
