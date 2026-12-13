@@ -139,9 +139,11 @@ function Etiqueta({
   const rango = `${fmtGrados(d.temperaturaMin, unidad)} – ${fmtGrados(d.temperaturaMax, unidad)}`
   const recomendacion = textoRecomendacion(d, estado, actividad)
 
+  const mostrarFoto = estado !== null || (!d.hayAlerta && d.recomendacion !== 'no_conviene')
+
   const tip = (
     <span className="tip-dia">
-      {estado && <FotoEstadoDia estado={estado} />}
+      {mostrarFoto && <FotoEstadoDia estado={estado} actividad={actividad} />}
       <span className="tip-dia__texto">
         <strong className="tip-dia__grados">{resumen ? `${rango} · ${resumen}` : rango}</strong>
         <span className="tip-dia__desc">{recomendacion}</span>
