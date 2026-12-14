@@ -76,7 +76,8 @@ button { cursor: pointer; }
 .page { padding-bottom: calc(var(--bottom-h) + var(--s2)); }
 
 .container {
-  max-width: 1120px;
+  /* Responsive container: scales with viewport, never too small, max 1440px */
+  width: clamp(120px, 88vw, 1440px);
   margin: 0 auto;
   padding: var(--s3) var(--s2) var(--s4);
 }
