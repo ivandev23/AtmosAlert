@@ -228,6 +228,46 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(screen.getByText(/andar en moto/i)).not.toBeNull()
   })
 
+  it('día Conviene con códigoClima >= 51 pero lluvia debajo del límite NO muestra lluvia ni marco de alerta', () => {
+    const { container } = pintar(
+      {
+        puntaje: 100,
+        recomendacion: 'conviene',
+        etiqueta: 'Conviene',
+        codigoClima: 61,
+        probabilidadLluvia: 10,
+        limiteLluvia: 20,
+      },
+      'moto',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const foto = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(foto?.dataset.estado).toBe('moto')
+    expect(foto?.getAttribute('src')).toContain('actividad-moto.webp')
+    expect(container.querySelector('.ilu__marco--normal')).not.toBeNull()
+    expect(container.querySelector('.ilu__aviso')).toBeNull()
+    cleanup()
+
+    const calor = pintar(
+      {
+        puntaje: 88,
+        recomendacion: 'con_precaucion',
+        etiqueta: 'Con precaución',
+        codigoClima: 51,
+        probabilidadLluvia: 10,
+        limiteLluvia: 30,
+        temperaturaMax: 27,
+        limiteTemperaturaMax: 24,
+        motivo: 'Máxima de 27 °C (ideal hasta 24 °C). Índice UV de 7.3 (límite 6).',
+      },
+      'correr',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoCalor = calor.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoCalor?.dataset.estado).toBe('correr-calor')
+    expect(fotoCalor?.getAttribute('src')).toContain('actividad-correr-calor')
+  })
+
   it('no entra en bucle infinito aunque el tooltip no quepa ni arriba ni abajo del viewport', () => {
     const originalRect = HTMLElement.prototype.getBoundingClientRect
     HTMLElement.prototype.getBoundingClientRect = function () {
