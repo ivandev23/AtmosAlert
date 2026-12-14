@@ -27,7 +27,7 @@ function evaluarSenales(d: DiaEvaluado, estado: EstadoIlustracion | null): Senal
   const uvAlto = motivo.includes('uv')
 
   let clima: ClimaFoto = 'normal'
-  if (estado === 'lluvia' || d.codigoClima >= 51 || d.probabilidadLluvia > d.limiteLluvia) {
+  if (estado === 'lluvia' || d.probabilidadLluvia > d.limiteLluvia) {
     clima = 'lluvia'
   } else if (estado === 'calor' || d.temperaturaMax > d.limiteTemperaturaMax || uvAlto) {
     clima = 'calor'
@@ -35,6 +35,8 @@ function evaluarSenales(d: DiaEvaluado, estado: EstadoIlustracion | null): Senal
     clima = 'frio'
   } else if (viento) {
     clima = 'viento'
+  } else if (d.hayAlerta && d.codigoClima >= 51) {
+    clima = 'lluvia'
   }
 
   let nivel: NivelFoto = 'normal'
