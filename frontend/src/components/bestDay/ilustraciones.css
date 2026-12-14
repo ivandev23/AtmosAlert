@@ -43,18 +43,58 @@
 .badge--tip:hover { box-shadow: 0 3px 10px rgb(20 33 61 / 14%); }
 .badge--tip svg { pointer-events: none; }
 
-.ilu__diagonal {
+.ilu__marco {
+  position: relative;
   flex: none;
+  display: block;
+}
+
+.ilu__diagonal {
   display: block;
   width: clamp(56px, 5vw, 84px);
   height: clamp(56px, 5vw, 84px);
-  padding: 2px;
+  padding: 2.5px;
   border-radius: 14px;
   background: linear-gradient(135deg, #fff, #9ad3e3);
   box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   transform: rotate(-4deg);
   clip-path: polygon(8% 0%, 100% 0%, 92% 100%, 0% 100%);
   overflow: hidden;
+}
+
+.ilu__marco--precaucion .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  box-shadow: 0 6px 16px rgb(245 158 11 / 42%);
+}
+
+.ilu__marco--peligro .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #fecaca, #ef4444);
+  box-shadow: 0 6px 16px rgb(239 68 68 / 45%);
+}
+
+.ilu__aviso {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 2px solid #0f2136;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.ilu__marco--precaucion .ilu__aviso {
+  background: #d97706;
+}
+
+.ilu__marco--peligro .ilu__aviso {
+  background: #dc2626;
 }
 
 .ilu__foto {

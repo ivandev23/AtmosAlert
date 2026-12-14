@@ -53,7 +53,7 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(screen.getByText(/12 °C – 21 °C · Día despejado/)).not.toBeNull()
   })
 
-  it('día frío en Correr deja limpia la tarjeta y muestra recomendación para correr', () => {
+  it('día frío en Correr muestra foto de precaución para correr, marco de aviso y temperatura mínima en °C', () => {
     vi.useFakeTimers()
     const { container } = pintar({
       puntaje: 79,
@@ -68,12 +68,15 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     act(() => {
       vi.advanceTimersByTime(50)
     })
-    expect(container.querySelector('.tip__burbuja .ilu__foto')).not.toBeNull()
+    const foto = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(foto).not.toBeNull()
+    expect(foto?.dataset.estado).toBe('correr-precaucion')
+    expect(container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
     expect(screen.getByText(/1 °C – 12 °C · Hace frío, sal abrigado/)).not.toBeNull()
-    expect(screen.getByText(/capas térmicas ligeras y guantes/i)).not.toBeNull()
+    expect(screen.getByText(/1 °C.*capas térmicas ligeras y guantes/i)).not.toBeNull()
   })
 
-  it('día caluroso en Correr muestra foto de calor y recomendación específica', () => {
+  it('día caluroso en Correr muestra foto de precaución para correr, marco de aviso y temperatura máxima en °C', () => {
     const { container } = pintar({
       puntaje: 71,
       codigoClima: 2,
@@ -85,12 +88,15 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(checkOptimo()).toBeNull()
 
     fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
-    expect(container.querySelector('.tip__burbuja .ilu__foto')).not.toBeNull()
+    const foto = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(foto).not.toBeNull()
+    expect(foto?.dataset.estado).toBe('correr-precaucion')
+    expect(container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
     expect(screen.getByText(/26\.9 °C – 32\.9 °C · Calor intenso/)).not.toBeNull()
-    expect(screen.getByText(/Corre temprano o al atardecer/i)).not.toBeNull()
+    expect(screen.getByText(/32\.9 °C.*corre temprano o al atardecer/i)).not.toBeNull()
   })
 
-  it('lluvia en Moto recomienda traje impermeable y no paraguas', () => {
+  it('lluvia en Moto muestra moto en precaución con marco visual y recomienda traje impermeable', () => {
     const { container } = pintar(
       {
         puntaje: 60,
@@ -103,16 +109,108 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
       'moto',
     )
     fireEvent.pointerEnter(screen.getByRole('button', { name: /Con precaución/ }), { pointerType: 'mouse' })
-    expect(container.querySelector('.tip__burbuja .ilu__foto')).not.toBeNull()
+    const foto = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(foto).not.toBeNull()
+    expect(foto?.dataset.estado).toBe('moto-precaucion')
+    expect(container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
     expect(screen.getByText(/Usa traje impermeable completo/i)).not.toBeNull()
   })
 
-  it('sin precaución climática muestra la foto de la categoría (picnic/moto) con grados y recomendación', () => {
+  it('viento fuerte en Ciclismo e índice UV alto en Playa muestran foto de precaución y consejo por categoría', () => {
+    const { container } = pintar(
+      {
+        puntaje: 68,
+        recomendacion: 'con_precaucion',
+        etiqueta: 'Con precaución',
+        codigoClima: 2,
+        motivo: 'Viento de 42 km/h (ideal hasta 25 km/h).',
+      },
+      'ciclismo',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoViento = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoViento?.dataset.estado).toBe('ciclismo-precaucion')
+    expect(container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
+    expect(screen.getByText(/sujeta firme el manillar/i)).not.toBeNull()
+    cleanup()
+
+    const playa = pintar(
+      {
+        puntaje: 72,
+        recomendacion: 'con_precaucion',
+        etiqueta: 'Con precaución',
+        codigoClima: 1,
+        motivo: 'Índice UV de 10 (ideal hasta 7).',
+      },
+      'playa',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoUv = playa.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoUv?.dataset.estado).toBe('playa-precaucion')
+    expect(playa.container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
+    expect(screen.getByText(/bloqueador FPS 50\+/i)).not.toBeNull()
+  })
+
+  it('día no_conviene o con alerta muestra marco de peligro sobre la foto de precaución de la categoría', () => {
+    const { container } = pintar(
+      {
+        puntaje: 35,
+        recomendacion: 'no_conviene',
+        etiqueta: 'No conviene',
+        hayAlerta: true,
+        codigoClima: 95,
+        motivo: 'Hay una alerta meteorológica activa.',
+      },
+      'senderismo',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const foto = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(foto?.dataset.estado).toBe('senderismo-precaucion')
+    expect(container.querySelector('.ilu__marco--peligro .ilu__aviso')).not.toBeNull()
+    expect(screen.getByText(/evita senderos de montaña/i)).not.toBeNull()
+  })
+
+  it('calor intenso en Viaje y frío en Senderismo conservan la imagen de su propia categoría', () => {
+    const viaje = pintar(
+      {
+        puntaje: 74,
+        codigoClima: 2,
+        temperaturaMax: 35,
+        limiteTemperaturaMax: 30,
+        motivo: 'Máxima de 35 °C (ideal hasta 30 °C).',
+      },
+      'viaje',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoViaje = viaje.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoViaje?.dataset.estado).toBe('viaje-precaucion')
+    expect(screen.getByText(/Con 35 °C, hidrátate/i)).not.toBeNull()
+    cleanup()
+
+    const sendero = pintar(
+      {
+        puntaje: 76,
+        codigoClima: 3,
+        temperaturaMin: 2,
+        limiteTemperaturaMin: 6,
+        motivo: 'Mínima de 2 °C (ideal desde 6 °C).',
+      },
+      'senderismo',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoSendero = sendero.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoSendero?.dataset.estado).toBe('senderismo-precaucion')
+    expect(screen.getByText(/2 °C.*chaqueta térmica/i)).not.toBeNull()
+  })
+
+  it('sin precaución climática muestra la foto normal de la categoría sin marco de alerta', () => {
     const { container } = pintar({ puntaje: 85, codigoClima: 3 }, 'picnic')
     fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
     const fotoPicnic = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
     expect(fotoPicnic).not.toBeNull()
     expect(fotoPicnic?.dataset.estado).toBe('picnic')
+    expect(container.querySelector('.ilu__marco--normal')).not.toBeNull()
+    expect(container.querySelector('.ilu__aviso')).toBeNull()
     expect(screen.getByText(/hacer picnic/i)).not.toBeNull()
     cleanup()
 

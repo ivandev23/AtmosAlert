@@ -1,11 +1,6 @@
-import { Check } from 'lucide-react'
+import { Check, CircleX, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ActividadId } from '../../types'
-import type { EstadoIlustracion } from '../../lib/estadoDia'
-import calorFoto from '../../assets/calor-extremo.webp'
-import frioFoto from '../../assets/frio-abrigado.webp'
-import lluviaFoto from '../../assets/lluvia-paraguas.webp'
-import soleadoFoto from '../../assets/soleado-gafas.webp'
 import correrFoto from '../../assets/actividad-correr.webp'
 import motoFoto from '../../assets/actividad-moto.webp'
 import picnicFoto from '../../assets/actividad-picnic.webp'
@@ -13,22 +8,23 @@ import viajeFoto from '../../assets/actividad-viaje.webp'
 import ciclismoFoto from '../../assets/actividad-ciclismo.webp'
 import playaFoto from '../../assets/actividad-playa.webp'
 import senderismoFoto from '../../assets/actividad-senderismo.webp'
+import correrPrecFoto from '../../assets/actividad-correr-precaucion.webp'
+import motoPrecFoto from '../../assets/actividad-moto-precaucion.webp'
+import picnicPrecFoto from '../../assets/actividad-picnic-precaucion.webp'
+import viajePrecFoto from '../../assets/actividad-viaje-precaucion.webp'
+import ciclismoPrecFoto from '../../assets/actividad-ciclismo-precaucion.webp'
+import playaPrecFoto from '../../assets/actividad-playa-precaucion.webp'
+import senderismoPrecFoto from '../../assets/actividad-senderismo-precaucion.webp'
 import './ilustraciones.css'
+
+export type NivelFoto = 'normal' | 'precaucion' | 'peligro'
 
 interface FotoConfig {
   foto: string
   alt: string
 }
 
-/** Fotos para alertas o precauciones climáticas. */
-const FOTOS_ESTADO: Record<EstadoIlustracion, FotoConfig> = {
-  lluvia: { foto: lluviaFoto, alt: 'Persona con paraguas: precaución por lluvia' },
-  calor: { foto: calorFoto, alt: 'Persona hidratándose: precaución por calor intenso' },
-  frio: { foto: frioFoto, alt: 'Persona abrigada: hace frío, sal con abrigo' },
-  soleado: { foto: soleadoFoto, alt: 'Persona con gafas de sol: día soleado' },
-}
-
-/** Foto específica según la actividad seleccionada para días sin alerta ni precaución climática. */
+/** Foto de la actividad en condiciones normales. */
 const FOTOS_ACTIVIDAD: Record<ActividadId, FotoConfig> = {
   correr: { foto: correrFoto, alt: 'Persona corriendo al aire libre' },
   moto: { foto: motoFoto, alt: 'Motociclista en carretera' },
@@ -37,6 +33,17 @@ const FOTOS_ACTIVIDAD: Record<ActividadId, FotoConfig> = {
   ciclismo: { foto: ciclismoFoto, alt: 'Ciclista en ruta al aire libre' },
   playa: { foto: playaFoto, alt: 'Playa soleada con agua turquesa' },
   senderismo: { foto: senderismoFoto, alt: 'Persona haciendo senderismo en montaña' },
+}
+
+/** Foto de la misma actividad equipada o resguardada ante clima adverso. */
+const FOTOS_PRECAUCION: Record<ActividadId, FotoConfig> = {
+  correr: { foto: correrPrecFoto, alt: 'Corredor con cortaviento bajo clima adverso' },
+  moto: { foto: motoPrecFoto, alt: 'Motociclista con impermeable en vía húmeda' },
+  picnic: { foto: picnicPrecFoto, alt: 'Picnic resguardado bajo techo por el clima' },
+  viaje: { foto: viajePrecFoto, alt: 'Vehículo en carretera con luces encendidas bajo clima adverso' },
+  ciclismo: { foto: ciclismoPrecFoto, alt: 'Ciclista con impermeable y luz en ruta adversa' },
+  playa: { foto: playaPrecFoto, alt: 'Playa con bandera de precaución por viento u oleaje' },
+  senderismo: { foto: senderismoPrecFoto, alt: 'Senderista con impermeable y bastones en montaña nublada' },
 }
 
 /** Chulo verde minimalista que entra 0.15 s después del badge cuando todas las condiciones son óptimas. */
@@ -56,27 +63,29 @@ export function IndicadorOptimo({ retraso = 0 }: { retraso?: number }) {
   )
 }
 
-/** Foto editorial optimizada con corte diagonal para mostrar dentro del tooltip. */
+/** Foto editorial con marco de precaución o peligro según las condiciones del día. */
 export function FotoEstadoDia({
-  estado,
   actividad,
+  nivel = 'normal',
 }: {
-  estado: EstadoIlustracion | null
-  actividad?: ActividadId
+  actividad: ActividadId
+  nivel?: NivelFoto
 }) {
-  const config =
-    estado && estado !== 'soleado'
-      ? FOTOS_ESTADO[estado]
-      : actividad
-        ? FOTOS_ACTIVIDAD[actividad]
-        : estado
-          ? FOTOS_ESTADO[estado]
-          : null
+  const esAdverso = nivel !== 'normal'
+  const config = esAdverso ? FOTOS_PRECAUCION[actividad] : FOTOS_ACTIVIDAD[actividad]
+  const clave = esAdverso ? `${actividad}-precaucion` : actividad
+  const IconoAviso = nivel === 'peligro' ? CircleX : TriangleAlert
 
-  if (!config) return null
   return (
-    <span className="ilu__diagonal" aria-hidden="true">
-      <img className="ilu__foto" src={config.foto} alt="" data-estado={estado ?? actividad} />
+    <span className={`ilu__marco ilu__marco--${nivel}`} aria-hidden="true">
+      <span className="ilu__diagonal">
+        <img className="ilu__foto" src={config.foto} alt="" data-estado={clave} />
+      </span>
+      {esAdverso && (
+        <span className="ilu__aviso">
+          <IconoAviso size={13} strokeWidth={2.5} />
+        </span>
+      )}
     </span>
   )
 }
