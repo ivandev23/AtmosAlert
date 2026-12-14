@@ -1,6 +1,8 @@
 import { Check, CircleX, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ActividadId } from '../../types'
+import calorFoto from '../../assets/calor-extremo.webp'
+import frioFoto from '../../assets/frio-abrigado.webp'
 import correrFoto from '../../assets/actividad-correr.webp'
 import motoFoto from '../../assets/actividad-moto.webp'
 import picnicFoto from '../../assets/actividad-picnic.webp'
@@ -8,16 +10,23 @@ import viajeFoto from '../../assets/actividad-viaje.webp'
 import ciclismoFoto from '../../assets/actividad-ciclismo.webp'
 import playaFoto from '../../assets/actividad-playa.webp'
 import senderismoFoto from '../../assets/actividad-senderismo.webp'
-import correrPrecFoto from '../../assets/actividad-correr-precaucion.webp'
-import motoPrecFoto from '../../assets/actividad-moto-precaucion.webp'
-import picnicPrecFoto from '../../assets/actividad-picnic-precaucion.webp'
-import viajePrecFoto from '../../assets/actividad-viaje-precaucion.webp'
-import ciclismoPrecFoto from '../../assets/actividad-ciclismo-precaucion.webp'
-import playaPrecFoto from '../../assets/actividad-playa-precaucion.webp'
-import senderismoPrecFoto from '../../assets/actividad-senderismo-precaucion.webp'
+import correrLluviaFoto from '../../assets/actividad-correr-precaucion.webp'
+import motoLluviaFoto from '../../assets/actividad-moto-precaucion.webp'
+import picnicLluviaFoto from '../../assets/actividad-picnic-precaucion.webp'
+import viajeLluviaFoto from '../../assets/actividad-viaje-precaucion.webp'
+import ciclismoLluviaFoto from '../../assets/actividad-ciclismo-precaucion.webp'
+import playaVientoFoto from '../../assets/actividad-playa-precaucion.webp'
+import senderismoLluviaFoto from '../../assets/actividad-senderismo-precaucion.webp'
+import correrCalorFoto from '../../assets/actividad-correr-calor.webp'
+import motoCalorFoto from '../../assets/actividad-moto-calor.webp'
+import picnicCalorFoto from '../../assets/actividad-picnic-calor.webp'
+import viajeCalorFoto from '../../assets/actividad-viaje-calor.webp'
+import correrFrioFoto from '../../assets/actividad-correr-frio.webp'
+import motoFrioFoto from '../../assets/actividad-moto-frio.webp'
 import './ilustraciones.css'
 
 export type NivelFoto = 'normal' | 'precaucion' | 'peligro'
+export type ClimaFoto = 'normal' | 'lluvia' | 'calor' | 'frio' | 'viento'
 
 interface FotoConfig {
   foto: string
@@ -25,7 +34,7 @@ interface FotoConfig {
 }
 
 /** Foto de la actividad en condiciones normales. */
-const FOTOS_ACTIVIDAD: Record<ActividadId, FotoConfig> = {
+const FOTOS_NORMAL: Record<ActividadId, FotoConfig> = {
   correr: { foto: correrFoto, alt: 'Persona corriendo al aire libre' },
   moto: { foto: motoFoto, alt: 'Motociclista en carretera' },
   picnic: { foto: picnicFoto, alt: 'Picnic al aire libre sobre el césped' },
@@ -35,15 +44,47 @@ const FOTOS_ACTIVIDAD: Record<ActividadId, FotoConfig> = {
   senderismo: { foto: senderismoFoto, alt: 'Persona haciendo senderismo en montaña' },
 }
 
-/** Foto de la misma actividad equipada o resguardada ante clima adverso. */
-const FOTOS_PRECAUCION: Record<ActividadId, FotoConfig> = {
-  correr: { foto: correrPrecFoto, alt: 'Corredor con cortaviento bajo clima adverso' },
-  moto: { foto: motoPrecFoto, alt: 'Motociclista con impermeable en vía húmeda' },
-  picnic: { foto: picnicPrecFoto, alt: 'Picnic resguardado bajo techo por el clima' },
-  viaje: { foto: viajePrecFoto, alt: 'Vehículo en carretera con luces encendidas bajo clima adverso' },
-  ciclismo: { foto: ciclismoPrecFoto, alt: 'Ciclista con impermeable y luz en ruta adversa' },
-  playa: { foto: playaPrecFoto, alt: 'Playa con bandera de precaución por viento u oleaje' },
-  senderismo: { foto: senderismoPrecFoto, alt: 'Senderista con impermeable y bastones en montaña nublada' },
+const FOTO_CALOR_GENERAL: FotoConfig = {
+  foto: calorFoto,
+  alt: 'Persona hidratándose con agua fría bajo calor intenso',
+}
+
+const FOTO_FRIO_GENERAL: FotoConfig = {
+  foto: frioFoto,
+  alt: 'Persona bien abrigada con gorro, bufanda y guantes en día frío',
+}
+
+const FOTOS_POR_CLIMA: Record<Exclude<ClimaFoto, 'normal'>, Partial<Record<ActividadId, FotoConfig>>> = {
+  lluvia: {
+    correr: { foto: correrLluviaFoto, alt: 'Corredor con cortaviento impermeable bajo lluvia' },
+    moto: { foto: motoLluviaFoto, alt: 'Motociclista con impermeable en vía húmeda' },
+    picnic: { foto: picnicLluviaFoto, alt: 'Picnic resguardado bajo techo por la lluvia' },
+    viaje: { foto: viajeLluviaFoto, alt: 'Vehículo en carretera mojada con luces y limpiabrisas' },
+    ciclismo: { foto: ciclismoLluviaFoto, alt: 'Ciclista con impermeable y luz en vía mojada' },
+    playa: { foto: playaVientoFoto, alt: 'Playa con oleaje alto y bandera de precaución' },
+    senderismo: { foto: senderismoLluviaFoto, alt: 'Senderista con impermeable en montaña nublada' },
+  },
+  calor: {
+    correr: { foto: correrCalorFoto, alt: 'Corredor hidratándose bajo sol fuerte' },
+    moto: { foto: motoCalorFoto, alt: 'Motociclista con chaqueta ventilada hidratándose en el sol' },
+    picnic: { foto: picnicCalorFoto, alt: 'Picnic bajo sombra con bebidas frías y fruta' },
+    viaje: { foto: viajeCalorFoto, alt: 'Vehículo viajando bajo sol intenso en carretera' },
+    ciclismo: FOTO_CALOR_GENERAL,
+    playa: FOTO_CALOR_GENERAL,
+    senderismo: FOTO_CALOR_GENERAL,
+  },
+  frio: {
+    correr: { foto: correrFrioFoto, alt: 'Corredor con chaqueta térmica, gorro y guantes en mañana fría' },
+    moto: { foto: motoFrioFoto, alt: 'Motociclista con chaqueta térmica y guantes en montaña fría' },
+    picnic: FOTO_FRIO_GENERAL,
+    viaje: FOTO_FRIO_GENERAL,
+    ciclismo: FOTO_FRIO_GENERAL,
+    playa: FOTO_FRIO_GENERAL,
+    senderismo: FOTO_FRIO_GENERAL,
+  },
+  viento: {
+    playa: { foto: playaVientoFoto, alt: 'Playa con bandera de precaución por viento y oleaje fuerte' },
+  },
 }
 
 /** Chulo verde minimalista que entra 0.15 s después del badge cuando todas las condiciones son óptimas. */
@@ -63,17 +104,19 @@ export function IndicadorOptimo({ retraso = 0 }: { retraso?: number }) {
   )
 }
 
-/** Foto editorial con marco de precaución o peligro según las condiciones del día. */
+/** Foto editorial acorde al clima real (lluvia, calor, frío, viento o normal) y marco visual de alerta. */
 export function FotoEstadoDia({
   actividad,
+  clima = 'normal',
   nivel = 'normal',
 }: {
   actividad: ActividadId
+  clima?: ClimaFoto
   nivel?: NivelFoto
 }) {
   const esAdverso = nivel !== 'normal'
-  const config = esAdverso ? FOTOS_PRECAUCION[actividad] : FOTOS_ACTIVIDAD[actividad]
-  const clave = esAdverso ? `${actividad}-precaucion` : actividad
+  const config = clima === 'normal' ? FOTOS_NORMAL[actividad] : (FOTOS_POR_CLIMA[clima][actividad] ?? FOTOS_NORMAL[actividad])
+  const clave = clima === 'normal' ? actividad : `${actividad}-${clima}`
   const IconoAviso = nivel === 'peligro' ? CircleX : TriangleAlert
 
   return (

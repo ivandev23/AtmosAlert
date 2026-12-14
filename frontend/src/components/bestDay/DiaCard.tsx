@@ -7,7 +7,7 @@ import { diaCortoDe, diaLargoDe, numeroDia } from '../../lib/format'
 import { aUnidad, simboloUnidad } from '../../lib/temperatura'
 import { useUnidad } from '../../hooks/useUnidad'
 import { BotonTip } from '../ui/Tooltip'
-import { FotoEstadoDia, IndicadorOptimo, type NivelFoto } from './IlustracionDia'
+import { FotoEstadoDia, IndicadorOptimo, type ClimaFoto, type NivelFoto } from './IlustracionDia'
 import { ScoreRing } from './ScoreRing'
 
 const iconos = { conviene: CircleCheck, con_precaucion: TriangleAlert, no_conviene: CircleX }
@@ -17,6 +17,7 @@ const fmtGrados = (v: number, u: Unidad) => `${Math.round(aUnidad(v, u) * 10) / 
 interface SenalesClima {
   viento: boolean
   uvAlto: boolean
+  clima: ClimaFoto
   nivel: NivelFoto
 }
 
@@ -24,20 +25,25 @@ function evaluarSenales(d: DiaEvaluado, estado: EstadoIlustracion | null): Senal
   const motivo = d.motivo.toLowerCase()
   const viento = motivo.includes('viento')
   const uvAlto = motivo.includes('uv')
+
+  let clima: ClimaFoto = 'normal'
+  if (estado === 'lluvia' || d.codigoClima >= 51 || d.probabilidadLluvia > d.limiteLluvia) {
+    clima = 'lluvia'
+  } else if (estado === 'calor' || d.temperaturaMax > d.limiteTemperaturaMax || uvAlto) {
+    clima = 'calor'
+  } else if (estado === 'frio' || d.temperaturaMin < d.limiteTemperaturaMin) {
+    clima = 'frio'
+  } else if (viento) {
+    clima = 'viento'
+  }
+
   let nivel: NivelFoto = 'normal'
   if (d.hayAlerta || d.recomendacion === 'no_conviene') {
     nivel = 'peligro'
-  } else if (
-    d.recomendacion === 'con_precaucion' ||
-    estado === 'lluvia' ||
-    estado === 'calor' ||
-    estado === 'frio' ||
-    viento ||
-    uvAlto
-  ) {
+  } else if (d.recomendacion === 'con_precaucion' || clima !== 'normal') {
     nivel = 'precaucion'
   }
-  return { viento, uvAlto, nivel }
+  return { viento, uvAlto, clima, nivel }
 }
 
 function descripcionEstado(d: DiaEvaluado, estado: EstadoIlustracion | null, senales: SenalesClima): string {
@@ -201,7 +207,7 @@ function Etiqueta({
 
   const tip = (
     <span className="tip-dia">
-      <FotoEstadoDia actividad={actividad} nivel={senales.nivel} />
+      <FotoEstadoDia actividad={actividad} clima={senales.clima} nivel={senales.nivel} />
       <span className="tip-dia__texto">
         <strong className="tip-dia__grados">{resumen ? `${rango} · ${resumen}` : rango}</strong>
         <span className="tip-dia__desc">{recomendacion}</span>
