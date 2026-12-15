@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROBABILIDAD_MAX_CON_SOL, UMBRALES_LLUVIA_DIA, clasificarDiaLluvia } from './lluvia'
+import { PROBABILIDAD_MAX_CON_SOL, UMBRALES_LLUVIA_DIA, clasificarDiaLluvia, horasDelDia, rangoNivelDia } from './lluvia'
 
 describe('clasificarDiaLluvia', () => {
   it.each([
@@ -34,5 +34,32 @@ describe('clasificarDiaLluvia', () => {
     [12, 'Lluvia fuerte'],
   ] as const)('%s mm se describe como "%s"', (mm, etiqueta) => {
     expect(clasificarDiaLluvia(mm, 50).etiqueta).toBe(etiqueta)
+  })
+})
+
+describe('rangoNivelDia', () => {
+  it.each([
+    ['seco', 'Menos de 0.1 mm en el día'],
+    ['ligera', 'De 0.1 a 1 mm en el día'],
+    ['moderada', 'De 1 a 5 mm en el día'],
+    ['fuerte', 'Más de 5 mm en el día'],
+  ] as const)('%s se explica como "%s"', (nivel, texto) => {
+    expect(rangoNivelDia(nivel)).toBe(texto)
+  })
+})
+
+describe('horasDelDia', () => {
+  const horas = [
+    { hora: '2026-12-14T22:00', probabilidadLluvia: 10, precipitacionMm: 0 },
+    { hora: '2026-12-14T23:00', probabilidadLluvia: 20, precipitacionMm: 0.3 },
+    { hora: '2026-12-15T00:00', probabilidadLluvia: 30, precipitacionMm: 1 },
+  ]
+
+  it('devuelve solo las horas de esa fecha', () => {
+    expect(horasDelDia(horas, '2026-12-14').map((h) => h.hora)).toEqual(['2026-12-14T22:00', '2026-12-14T23:00'])
+  })
+
+  it('devuelve vacío si la fecha queda fuera de las 48 h', () => {
+    expect(horasDelDia(horas, '2026-12-18')).toEqual([])
   })
 })

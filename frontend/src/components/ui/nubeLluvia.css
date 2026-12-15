@@ -59,6 +59,12 @@
 .nube-lluvia--cielo-fuerte .nube-lluvia__cielo-alto { stop-color: var(--icon-sky-storm-top); }
 .nube-lluvia--cielo-fuerte .nube-lluvia__cielo-bajo { stop-color: var(--icon-sky-storm-bottom); }
 
+.nube-lluvia--sin-cielo {
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
 .nube-lluvia__tono-alto { stop-color: var(--icon-cloud-top); }
 .nube-lluvia__tono-bajo { stop-color: var(--icon-cloud-bottom); }
 .nube-lluvia--fuerte .nube-lluvia__tono-alto { stop-color: var(--icon-cloud-storm-top); }

@@ -25,3 +25,12 @@ const PUNTOS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
 export function puntoCardinal(grados: number): string {
   return PUNTOS[Math.round((((grados % 360) + 360) % 360) / 45) % 8]
 }
+
+/** Descripción corta del viento máximo del día (km/h), en escala aproximada de Beaufort. */
+export function etiquetaViento(kmh: number): string {
+  if (kmh >= 50) return 'Muy fuerte'
+  if (kmh >= 29) return 'Fuerte'
+  if (kmh >= 12) return 'Moderado'
+  if (kmh >= 6) return 'Suave'
+  return 'Calma'
+}

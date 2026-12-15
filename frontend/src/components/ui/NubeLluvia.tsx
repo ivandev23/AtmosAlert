@@ -1,11 +1,13 @@
 import { useId } from 'react'
-import type { NivelLluviaDia } from '../../lib/lluvia'
+import { cieloDia, type NivelLluviaDia } from '../../lib/lluvia'
 import './nubeLluvia.css'
 
 interface Props {
   nivel: NivelLluviaDia
   conSol: boolean
   etiqueta: string
+  /** Sin el recuadro de cielo, para dibujarla grande sobre un fondo que ya tiene ese color. */
+  sinCielo?: boolean
   className?: string
 }
 
@@ -22,24 +24,22 @@ const LLUVIA: Record<Exclude<NivelLluviaDia, 'seco'>, Lluvia> = {
   fuerte: { xs: [18, 23.5, 29, 34.5, 40, 45.5, 51], largo: 8, retrasos: [0, 0.3, 0.12, 0.42, 0.2, 0.5, 0.06] },
 }
 
-type Cielo = 'despejado' | 'cubierto' | Exclude<NivelLluviaDia, 'seco'>
-
 /**
  * Ícono de lluvia diaria: nube blanca rellena sobre un recuadro de cielo.
  * El cielo lleva el color de la intensidad para que la nube blanca se lea sobre los fondos de vidrio claros.
  */
-export function NubeLluvia({ nivel, conSol, etiqueta, className }: Props) {
+export function NubeLluvia({ nivel, conSol, etiqueta, sinCielo = false, className }: Props) {
   const base = useId().replace(/:/g, '')
   const idCielo = `cielo-${base}`
   const idNube = `nube-${base}`
-  const cielo: Cielo = nivel === 'seco' ? (conSol ? 'despejado' : 'cubierto') : nivel
+  const cielo = cieloDia(nivel, conSol)
   const lluvia = nivel === 'seco' ? null : LLUVIA[nivel]
   // Sin gotas, la nube baja al centro del recuadro; con sol se corre para dejarlo asomar.
   const posNube = lluvia ? 'translate(0 0)' : conSol ? 'translate(-3 7)' : 'translate(0 6)'
 
   return (
     <svg
-      className={`nube-lluvia nube-lluvia--${nivel} nube-lluvia--cielo-${cielo}${className ? ` ${className}` : ''}`}
+      className={`nube-lluvia nube-lluvia--${nivel} nube-lluvia--cielo-${cielo}${sinCielo ? ' nube-lluvia--sin-cielo' : ''}${className ? ` ${className}` : ''}`}
       viewBox="0 0 64 64"
       role="img"
       aria-label={etiqueta}
@@ -56,13 +56,15 @@ export function NubeLluvia({ nivel, conSol, etiqueta, className }: Props) {
         </linearGradient>
       </defs>
 
-      <rect
-        className={`nube-lluvia__cielo nube-lluvia__cielo--${cielo}`}
-        width="64"
-        height="64"
-        rx="16"
-        fill={`url(#${idCielo})`}
-      />
+      {!sinCielo && (
+        <rect
+          className={`nube-lluvia__cielo nube-lluvia__cielo--${cielo}`}
+          width="64"
+          height="64"
+          rx="16"
+          fill={`url(#${idCielo})`}
+        />
+      )}
 
       {conSol && (
         <g className="nube-lluvia__sol">

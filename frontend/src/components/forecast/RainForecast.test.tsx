@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Pronostico, RespuestaLluvia, Ubicacion } from '../../types'
 import { AuthContext, type AuthContextValue } from '../../context/authContext'
 import { RainForecast } from './RainForecast'
@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const ubicacion = { nombre: 'Bogotá', lat: 4.6, lon: -74.1 } as Ubicacion
+const ubicacion = { id: 'bog', nombre: 'Bogotá', lat: 4.6, lon: -74.1 } as Ubicacion
 
 const lluvia: RespuestaLluvia = {
   fuente: 'mock',
@@ -92,6 +92,66 @@ describe('RainForecast · 7 días', () => {
     expect(within(hoy).getByText('12°')).toBeTruthy()
     expect(within(ligera).getByText('18°')).toBeTruthy()
     expect(within(ligera).getByText('9°')).toBeTruthy()
+  })
+
+  describe('detalle al pasar el ratón o tocar', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    function abrirConRaton(boton: HTMLElement) {
+      fireEvent.pointerEnter(boton, { pointerType: 'mouse' })
+      act(() => { vi.advanceTimersByTime(200) })
+    }
+
+    it('al pasar el ratón abre el detalle del día sin mover la lista', () => {
+      render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
+      const boton = within(filas()[2]).getByRole('button')
+      expect(screen.queryByRole('dialog')).toBeNull()
+
+      abrirConRaton(boton)
+
+      const detalle = screen.getByRole('dialog', { name: /miércoles, 16 de diciembre/i })
+      expect(boton.getAttribute('aria-expanded')).toBe('true')
+      // Va fuera de la lista para no empujar ni quedar recortado por ella.
+      expect(screen.getByRole('list', { name: /resumen de lluvia/i }).contains(detalle)).toBe(false)
+    })
+
+    it('un paso rápido del ratón no abre nada', () => {
+      render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
+      const boton = within(filas()[1]).getByRole('button')
+      fireEvent.pointerEnter(boton, { pointerType: 'mouse' })
+      act(() => { vi.advanceTimersByTime(50) })
+      fireEvent.pointerLeave(boton, { pointerType: 'mouse' })
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('se cierra al sacar el ratón y con Escape', () => {
+      render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
+      const boton = within(filas()[1]).getByRole('button')
+
+      abrirConRaton(boton)
+      fireEvent.pointerLeave(boton, { pointerType: 'mouse' })
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(screen.queryByRole('dialog')).toBeNull()
+
+      abrirConRaton(boton)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('al tocar se abre y al volver a tocar se cierra', () => {
+      render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
+      const boton = within(filas()[0]).getByRole('button')
+
+      fireEvent.pointerDown(boton, { pointerType: 'touch' })
+      fireEvent.click(boton)
+      expect(screen.getByRole('dialog')).toBeTruthy()
+
+      fireEvent.pointerDown(boton, { pointerType: 'touch' })
+      fireEvent.click(boton)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
   })
 
   it('muestra la temperatura en °F si el usuario la prefiere', () => {
