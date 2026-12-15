@@ -1,17 +1,49 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import {
   CloudDrizzle, CloudOff, CloudRain, CloudRainWind, Clock, Droplets, Info, Umbrella,
 } from 'lucide-react'
-import type { RespuestaLluvia, Ubicacion } from '../../types'
+import type { DiaLluvia, RespuestaLluvia, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
+import { useEnPantalla } from '../../hooks/useEnPantalla'
 import { diaCortoDe, diaLargoDe, horaLocal, numeroDia } from '../../lib/format'
 import {
-  UMBRALES_LLUVIA, clasificarIntensidadLluvia, formatearHoraLluviaLocal, formatearMm,
+  UMBRALES_LLUVIA, clasificarDiaLluvia, clasificarIntensidadLluvia, formatearHoraLluviaLocal, formatearMm,
   proximaHoraConLluvia, type NivelIntensidadLluvia,
 } from '../../lib/lluvia'
 import { Skeleton } from '../ui/Skeleton'
 import { ErrorCard } from '../ui/ErrorCard'
 import { Reveal } from '../ui/Reveal'
+import { NubeLluvia } from '../ui/NubeLluvia'
+
+/** Lista de 7 días. Va aparte para observar su visibilidad desde que se monta. */
+function ResumenDias({ dias }: { dias: DiaLluvia[] }) {
+  const [ref, visible] = useEnPantalla<HTMLUListElement>()
+  return (
+    <ul
+      ref={ref}
+      className={`lluvia__dias${visible ? '' : ' lluvia__dias--pausado'}`}
+      aria-label="Resumen de lluvia de 7 días"
+    >
+      {dias.map((dia, i) => {
+        const info = clasificarDiaLluvia(dia.precipitacionMm, dia.probabilidadMaxLluvia)
+        return (
+          <li key={dia.fecha} className="lluvia__dia" style={{ '--i': i } as CSSProperties}>
+            <NubeLluvia nivel={info.nivel} conSol={info.conSol} etiqueta={info.etiqueta} />
+            <div className="lluvia__dia-nombre">
+              <strong>{i === 0 ? 'Hoy' : diaCortoDe(dia.fecha)}</strong>
+              <span>{numeroDia(dia.fecha)}</span>
+              <span className="sr-only">{diaLargoDe(dia.fecha)}</span>
+            </div>
+            <div className="lluvia__dia-datos">
+              <strong>{formatearMm(dia.precipitacionMm)} mm</strong>
+              <span>{Math.round(dia.probabilidadMaxLluvia)}% máx. · {info.nivel === 'seco' ? 'Seco' : 'Con lluvia'}</span>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 const ICONOS_INTENSIDAD: Record<NivelIntensidadLluvia, typeof CloudRain> = {
   sin_lluvia: CloudOff,
@@ -104,8 +136,6 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
             : (proxima && proxima.indice < horasVisibles.length ? proxima.indice : 0)
         const horaInspect = horasVisibles[idxInspect]
         const intensidadInspect = horaInspect ? clasificarIntensidadLluvia(horaInspect.precipitacionMm) : null
-
-        const maxDiaMm = Math.max(1, ...d.dias.map((dia) => dia.precipitacionMm))
 
         return (
           <Reveal className="lluvia__cuerpo">
@@ -294,28 +324,7 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
             {/* Resumen de 7 días */}
             <div className="lluvia__bloque">
               <h3 className="lluvia__subtitulo">Pronóstico de lluvia · 7 días</h3>
-              <ul className="lluvia__dias" aria-label="Resumen de lluvia de 7 días">
-                {d.dias.map((dia, i) => {
-                  const pctAncho = Math.min(100, Math.round((dia.precipitacionMm / maxDiaMm) * 100))
-                  const conLluvia = dia.precipitacionMm >= UMBRALES_LLUVIA.ligeraDesdeMm
-                  return (
-                    <li key={dia.fecha} className="lluvia__dia">
-                      <div className="lluvia__dia-nombre">
-                        <strong>{i === 0 ? 'Hoy' : diaCortoDe(dia.fecha)}</strong>
-                        <span>{numeroDia(dia.fecha)}</span>
-                        <span className="sr-only">{diaLargoDe(dia.fecha)}</span>
-                      </div>
-                      <div className="lluvia__dia-barra" aria-hidden="true">
-                        <span style={{ width: `${conLluvia ? Math.max(6, pctAncho) : 0}%` }} />
-                      </div>
-                      <div className="lluvia__dia-datos">
-                        <strong>{formatearMm(dia.precipitacionMm)} mm</strong>
-                        <span>{Math.round(dia.probabilidadMaxLluvia)}% máx. · {conLluvia ? 'Con lluvia' : 'Seco'}</span>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+              <ResumenDias dias={d.dias} />
             </div>
 
             <footer className="lluvia__pie">

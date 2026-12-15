@@ -36,6 +36,55 @@ export function clasificarIntensidadLluvia(mmPorHora: number): InfoIntensidadLlu
   return { nivel: 'sin_lluvia', etiqueta: 'Sin lluvia', colorBarra: '#9eb1c4' }
 }
 
+export type NivelLluviaDia = 'seco' | 'ligera' | 'moderada' | 'fuerte'
+
+/**
+ * Umbrales de lluvia acumulada en el día (mm), separados de los horarios porque un día suma 24 h.
+ * "Seco" termina en el mismo valor que la intensidad "Ligera" por hora, para que la nubecita
+ * nunca contradiga el texto "Seco / Con lluvia" de la fila.
+ * - < 0.1 mm: Seco
+ * - 0.1 a < 1 mm: Ligera
+ * - 1 a 5 mm: Moderada
+ * - > 5 mm: Fuerte
+ */
+export const UMBRALES_LLUVIA_DIA = {
+  ligeraDesdeMm: UMBRALES_LLUVIA.ligeraDesdeMm,
+  moderadaDesdeMm: 1,
+  fuerteMasDeMm: 5,
+} as const
+
+/**
+ * El pronóstico diario no trae nubosidad: una probabilidad máxima de lluvia baja es la mejor
+ * señal disponible de cielo poco cubierto, así que por debajo de este % el día seco lleva sol.
+ */
+export const PROBABILIDAD_MAX_CON_SOL = 20
+
+export interface InfoLluviaDia {
+  nivel: NivelLluviaDia
+  conSol: boolean
+  etiqueta: string
+}
+
+const ETIQUETAS_DIA: Record<NivelLluviaDia, string> = {
+  seco: 'Día seco',
+  ligera: 'Lluvia ligera',
+  moderada: 'Lluvia moderada',
+  fuerte: 'Lluvia fuerte',
+}
+
+export function clasificarDiaLluvia(mm: number, probabilidadMax: number): InfoLluviaDia {
+  const nivel: NivelLluviaDia =
+    mm > UMBRALES_LLUVIA_DIA.fuerteMasDeMm ? 'fuerte'
+      : mm >= UMBRALES_LLUVIA_DIA.moderadaDesdeMm ? 'moderada'
+        : mm >= UMBRALES_LLUVIA_DIA.ligeraDesdeMm ? 'ligera'
+          : 'seco'
+  return {
+    nivel,
+    conSol: nivel === 'seco' && probabilidadMax < PROBABILIDAD_MAX_CON_SOL,
+    etiqueta: ETIQUETAS_DIA[nivel],
+  }
+}
+
 export function proximaHoraConLluvia(horas: HoraLluvia[]): { indice: number; hora: HoraLluvia } | null {
   for (let i = 0; i < horas.length; i++) {
     if (horas[i].precipitacionMm >= UMBRALES_LLUVIA.ligeraDesdeMm) {

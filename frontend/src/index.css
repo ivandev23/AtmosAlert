@@ -839,30 +839,27 @@ button { cursor: pointer; }
 
 .lluvia__dia {
   display: grid;
-  grid-template-columns: 72px minmax(60px, 1fr) auto;
+  grid-template-columns: 44px minmax(64px, 1fr) auto;
   align-items: center;
-  gap: var(--s2);
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 8px 12px;
   border-radius: 12px;
   background: var(--bg);
+  animation: lluvia-dia-entra 0.4s ease-out both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Fuera de pantalla todo queda en pausa: las filas aún no entran y las gotas no gastan batería. */
+.lluvia__dias--pausado .lluvia__dia,
+.lluvia__dias--pausado .nube-lluvia * { animation-play-state: paused; }
+
+@keyframes lluvia-dia-entra {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .lluvia__dia-nombre { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--text); }
 .lluvia__dia-nombre span { font-size: 13px; color: var(--text-2); }
-
-.lluvia__dia-barra {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.lluvia__dia-barra span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--brand);
-}
 
 .lluvia__dia-datos {
   display: flex;
@@ -2594,10 +2591,6 @@ button { cursor: pointer; }
   border-color: rgb(255 255 255 / 40%);
 }
 
-.pronostico-app .lluvia__dia-barra {
-  background: rgb(255 255 255 / 40%);
-}
-
 .pronostico-app .banner--alert {
   border-color: rgb(163 29 29 / 65%);
 }
@@ -3119,6 +3112,7 @@ button { cursor: pointer; }
   .btn:hover, .card--hover:hover { transform: none; }
   .auth__cloud .cloud-body,
   .auth__cloud .cloud-rain rect,
+  .lluvia__dia,
   .ciclon-hero__pulso { animation: none; }
 }
 
