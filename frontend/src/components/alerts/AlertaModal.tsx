@@ -1,8 +1,23 @@
-import type { Alerta } from '../../types'
+import type { Alerta, CategoriaAlerta, CategoriaCielo } from '../../types'
 import { detalleDeAlerta } from '../../lib/alertas'
 import { diaHoraDe } from '../../lib/format'
+import { Sky } from '../hero/Sky'
 import { Dialogo } from '../ui/Dialogo'
 import { AlertaIlustracion } from './AlertaIlustracion'
+
+const CIELO_POR_ALERTA: Record<CategoriaAlerta, CategoriaCielo> = {
+  inundacion: 'lluvia',
+  tornado: 'tormenta',
+  tormenta: 'tormenta',
+  invierno: 'nieve',
+  viento: 'nublado',
+  calor: 'despejado',
+  niebla: 'nublado',
+  incendio: 'despejado',
+  costa: 'parcial',
+  aire: 'nublado',
+  general: 'tormenta',
+}
 
 interface Props {
   alerta: Alerta | null
@@ -13,6 +28,7 @@ interface Props {
 export function AlertaModal({ alerta, onCerrar }: Props) {
   const detalle = alerta ? detalleDeAlerta(alerta) : null
   const esInvernal = detalle?.categoria === 'invierno'
+  const cielo = detalle ? CIELO_POR_ALERTA[detalle.categoria] : 'parcial'
 
   return (
     <Dialogo
@@ -21,6 +37,7 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
       onCerrar={onCerrar}
       ancho={540}
       className="dialogo--vidrio"
+      fondo={<Sky categoria={cielo} />}
     >
       {alerta && detalle && (
         <div className="alerta-modal">

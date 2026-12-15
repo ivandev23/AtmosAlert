@@ -9,10 +9,11 @@ interface Props {
   children: ReactNode
   ancho?: number
   className?: string
+  fondo?: ReactNode
 }
 
 /** Modal accesible sobre <dialog> nativo: atrapa foco, cierra con Escape y al pulsar fuera. */
-export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520, className }: Props) {
+export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520, className, fondo }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const tituloId = useId()
 
@@ -45,15 +46,18 @@ export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520, clas
       }}
     >
       {abierto && (
-        <div className="dialogo__caja">
-          <header className="dialogo__head">
-            <h2 id={tituloId} className="dialogo__titulo">{titulo}</h2>
-            <button type="button" className="dialogo__cerrar" onClick={onCerrar} aria-label="Cerrar">
-              <X size={20} aria-hidden="true" />
-            </button>
-          </header>
-          <div className="dialogo__cuerpo">{children}</div>
-        </div>
+        <>
+          {fondo && <div className="dialogo__fondo" aria-hidden="true">{fondo}</div>}
+          <div className="dialogo__caja">
+            <header className="dialogo__head">
+              <h2 id={tituloId} className="dialogo__titulo">{titulo}</h2>
+              <button type="button" className="dialogo__cerrar" onClick={onCerrar} aria-label="Cerrar">
+                <X size={20} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="dialogo__cuerpo">{children}</div>
+          </div>
+        </>
       )}
     </dialog>
   )

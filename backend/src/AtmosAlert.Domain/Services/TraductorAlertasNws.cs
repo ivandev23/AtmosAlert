@@ -199,8 +199,8 @@ public static class TraductorAlertasNws
 
         if (Eventos.TryGetValue(limpio, out var exacto))
         {
-            var (significadoBase, rec) = GuiaPorCategoria[exacto.Categoria];
-            return new InfoAlertaNws(exacto.EventoEs, exacto.Categoria, $"{exacto.Extra} {significadoBase}", rec);
+            var (_, rec) = GuiaPorCategoria[exacto.Categoria];
+            return new InfoAlertaNws(exacto.EventoEs, exacto.Categoria, exacto.Extra, rec);
         }
 
         var categoria = InferirCategoria(limpio);

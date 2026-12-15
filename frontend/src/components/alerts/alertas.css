@@ -52,10 +52,10 @@
   gap: 16px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgb(255 255 255 / 44%);
-  border: 1px solid rgb(255 255 255 / 68%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgb(255 255 255 / 32%);
+  border: 1px solid rgb(255 255 255 / 58%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .alerta-modal__ilustracion {
@@ -63,7 +63,7 @@
   height: 94px;
   flex: none;
   border-radius: 10px;
-  border: 1px solid rgb(255 255 255 / 72%);
+  border: 1px solid rgb(255 255 255 / 62%);
   overflow: hidden;
   display: block;
 }
@@ -85,15 +85,15 @@
 .alerta-modal__prevencion {
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgb(255 255 255 / 44%);
-  border: 1px solid rgb(255 255 255 / 68%);
-  border-left: 3px solid var(--bad);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgb(255 255 255 / 32%);
+  border: 1px solid rgb(255 255 255 / 58%);
+  box-shadow: inset 3px 0 0 var(--bad);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .alerta-modal__prevencion--frio {
-  border-left-color: #0284c7;
+  box-shadow: inset 3px 0 0 #0284c7;
 }
 
 .alerta-modal__prevencion h3 {
