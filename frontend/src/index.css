@@ -57,6 +57,40 @@ button { cursor: pointer; }
   outline-offset: 2px;
 }
 
+/*
+ * Scrollbar del sitio: fina, redondeada, sin flechas ni riel. Gris azulado en reposo y teal de la
+ * marca al pasar el ratón o arrastrar. Chrome, Edge y Safari solo permiten quitar las flechas con
+ * ::-webkit-scrollbar, y Chrome lo ignora en cuanto un elemento lleva scrollbar-width o
+ * scrollbar-color: por eso las propiedades estándar van solo para Firefox, que no tiene flechas.
+ */
+:root {
+  --scroll-thumb: rgb(79 96 120 / 38%);
+  --scroll-thumb-hover: var(--brand);
+}
+
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
+  /* El borde transparente separa el pulgar del canto y deja una barra visible de 6 px. */
+  ::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    min-width: 36px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--scroll-thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active { background-color: var(--scroll-thumb-hover); }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -2133,7 +2167,7 @@ button { cursor: pointer; }
 
 .mapa__leaflet .punto .leaflet-popup-content { margin: 0; font-family: var(--font-text); line-height: 1.4; }
 .mapa__leaflet .punto .leaflet-popup-tip { border: 1px solid var(--border); box-shadow: none; }
-.mapa__leaflet .punto .leaflet-popup-scrolled { border: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c5d0dc transparent; }
+.mapa__leaflet .punto .leaflet-popup-scrolled { border: 0; overscroll-behavior: contain; }
 
 .mapa__leaflet .punto a.leaflet-popup-close-button {
   top: 2px;
@@ -2157,8 +2191,6 @@ button { cursor: pointer; }
   max-height: 56%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #c5d0dc transparent;
   border-radius: 22px;
   border: 1px solid var(--border);
   background: #fff;
@@ -2390,7 +2422,13 @@ button { cursor: pointer; }
 .mapa--compacto .mapa-opacidad output { font-size: 11px; }
 .mapa--compacto .mapa-zonas { max-width: 100%; }
 .mapa--compacto .mapa-zonas__cuerpo { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.mapa--compacto .mapa-zonas__lista { width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.mapa--compacto .mapa-zonas__lista { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+
+/* Con el dedo la tira se desliza sin barra; con ratón la barra fina es la forma visible de moverla. */
+@media (pointer: coarse) {
+  .mapa--compacto .mapa-zonas__lista { scrollbar-width: none; }
+  .mapa--compacto .mapa-zonas__lista::-webkit-scrollbar { display: none; }
+}
 .mapa--compacto .mapa-zonas__btn { flex-shrink: 0; padding: 0 10px; font-size: 12px; }
 .mapa--compacto .mapa-controles { top: var(--s1); right: var(--s1); }
 
