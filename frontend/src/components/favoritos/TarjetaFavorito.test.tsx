@@ -48,5 +48,8 @@ describe('TarjetaFavorito', () => {
       expect(screen.getByText(/no se pudo cargar el clima/i)).toBeTruthy()
       expect(screen.getByText('19°C')).toBeTruthy()
     })
+    const img = document.querySelector('.favorito__foto') as HTMLImageElement | null
+    expect(img).not.toBeNull()
+    expect(img?.getAttribute('src')).toContain('actividad-correr')
   })
 })

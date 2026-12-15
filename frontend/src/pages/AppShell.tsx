@@ -61,11 +61,11 @@ export default function AppShell() {
       : 'parcial'
 
   return (
-    <div className={`app${vista === 'mapa' ? ' app--mapa' : ''}`}>
-      {vista === 'pronostico' && (
+    <div className={`app${vista === 'mapa' ? ' app--mapa' : ' app--cielo'}`}>
+      {vista !== 'mapa' && (
         <div className="app__sky" aria-hidden="true">
           <Sky categoria={categoria} />
-          {ciclonActivo && (
+          {ciclonActivo && vista === 'pronostico' && (
             <>
               <video
                 className="app__sky-video"

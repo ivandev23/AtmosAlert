@@ -1430,7 +1430,7 @@ button { cursor: pointer; }
   transition: background 0.15s, color 0.15s;
 }
 
-.app__navitem span { display: none; }
+.app__navitem > span:not(.avatar) { display: none; }
 .app__navitem:hover { background: var(--brand-soft); color: var(--brand); }
 .app__navitem[aria-current='page'] { background: var(--brand); color: #fff; }
 .app__navitem--salir:hover { background: var(--bad-soft); color: var(--bad); }
@@ -1439,11 +1439,48 @@ button { cursor: pointer; }
   padding: 6px;
 }
 
+.app__navitem--perfil .avatar {
+  display: inline-flex;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 14%);
+}
+
+.app__navitem--perfil[aria-current='page'] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
 .app__side-foot {
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
+}
+
+.app--cielo .card,
+.app--cielo .favorito,
+.app--cielo .perfil__card,
+.app--cielo .note,
+.app--cielo .error-card {
+  background: rgb(255 255 255 / 44%);
+  border: 1px solid rgb(255 255 255 / 66%);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.app--cielo .tab:not([aria-selected='true']),
+.app--cielo .best__select-wrap {
+  background: rgb(255 255 255 / 44%);
+  border-color: rgb(255 255 255 / 68%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.app--cielo .best__sub,
+.app--cielo .day__reason,
+.app--cielo .day__num,
+.app--cielo .muted {
+  color: #1c2d4a;
 }
 
 .app__main {

@@ -99,6 +99,23 @@
   min-height: 56px;
 }
 
+.favorito__clima-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.favorito__foto {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 1px solid rgb(255 255 255 / 72%);
+  box-shadow: 0 4px 12px rgb(15 23 42 / 14%);
+}
+
 .favorito__temp {
   font-family: var(--font-title);
   font-size: 34px;
