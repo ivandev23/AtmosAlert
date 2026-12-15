@@ -172,16 +172,96 @@
   box-shadow: 0 24px 60px rgb(10 30 50 / 35%), 0 4px 12px rgb(10 30 50 / 20%);
 }
 
-.detalle-flotante--lista {
-  visibility: visible;
-  animation: detalle-crece 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.detalle-flotante--lista { visibility: visible; }
+
+/* La que se está cerrando ya no responde: si no, el ratón la "retendría" al pasar por encima. */
+.detalle-flotante--saliendo { pointer-events: none; }
+
+/*
+ * Entrada en cascada del contenido: primero la fecha, luego la nube con un salto, los datos
+ * uno tras otro y al final las barras por horas, que crecen desde abajo.
+ */
+.detalle-lluvia > :not(.detalle-lluvia__datos),
+.detalle-lluvia__dato {
+  animation: detalle-entra 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-@keyframes detalle-crece {
-  from { opacity: 0; transform: scale(0.35); }
-  to { opacity: 1; transform: scale(1); }
+.detalle-lluvia > :nth-child(1) { animation-delay: 0.05s; }
+.detalle-lluvia > :nth-child(2) { animation-delay: 0.09s; }
+.detalle-lluvia > :nth-child(3) { animation-delay: 0.15s; }
+.detalle-lluvia__dato:nth-child(1) { animation-delay: 0.19s; }
+.detalle-lluvia__dato:nth-child(2) { animation-delay: 0.23s; }
+.detalle-lluvia__dato:nth-child(3) { animation-delay: 0.27s; }
+.detalle-lluvia__dato:nth-child(4) { animation-delay: 0.31s; }
+.detalle-lluvia > .detalle-lluvia__horas { animation-delay: 0.3s; }
+
+.detalle-lluvia__nube.nube-lluvia {
+  animation: detalle-nube 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+
+.detalle-lluvia__barra {
+  transform-origin: 50% 100%;
+  animation: detalle-barra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(0.34s + var(--h, 0) * 18ms);
+}
+
+@keyframes detalle-entra {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes detalle-nube {
+  from { opacity: 0; transform: scale(0.4) rotate(-10deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes detalle-barra {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* Móvil: el popup sube desde abajo con el fondo oscureciéndose, y al cerrar baja y se desvanece. */
+.dialogo[open]:has(.detalle-dialogo) {
+  animation: detalle-dialogo-entra 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.dialogo[open]:has(.detalle-dialogo)::backdrop {
+  animation: detalle-fondo-entra 0.3s ease-out both;
+}
+
+.dialogo[open]:has(.detalle-dialogo--saliendo) {
+  animation: detalle-dialogo-sale 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.dialogo[open]:has(.detalle-dialogo--saliendo)::backdrop {
+  animation: detalle-fondo-sale 0.22s ease-in both;
+}
+
+@keyframes detalle-dialogo-entra {
+  from { opacity: 0; transform: translateY(48px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes detalle-dialogo-sale {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(36px) scale(0.97); }
+}
+
+@keyframes detalle-fondo-entra {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes detalle-fondo-sale {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .detalle-flotante--lista { animation: none; }
+  .detalle-lluvia > :not(.detalle-lluvia__datos),
+  .detalle-lluvia__dato,
+  .detalle-lluvia__nube.nube-lluvia,
+  .detalle-lluvia__barra,
+  .dialogo[open]:has(.detalle-dialogo),
+  .dialogo[open]:has(.detalle-dialogo)::backdrop { animation: none; }
 }

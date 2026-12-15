@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Pronostico, RespuestaLluvia, Ubicacion } from '../../types'
 import { AuthContext, type AuthContextValue } from '../../context/authContext'
 import { RainForecast } from './RainForecast'
@@ -103,6 +103,14 @@ describe('RainForecast · 7 días', () => {
       act(() => { vi.advanceTimersByTime(200) })
     }
 
+    // El detalle se queda un instante en pantalla mientras corre su animación de salida, que va con
+    // requestAnimationFrame y no avanza con relojes falsos.
+    async function esperarSalida() {
+      vi.useRealTimers()
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      vi.useFakeTimers()
+    }
+
     it('al pasar el ratón abre el detalle del día sin mover la lista', () => {
       render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
       const boton = within(filas()[2]).getByRole('button')
@@ -126,21 +134,24 @@ describe('RainForecast · 7 días', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 
-    it('se cierra al sacar el ratón y con Escape', () => {
+    it('se cierra al sacar el ratón y con Escape', async () => {
       render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
       const boton = within(filas()[1]).getByRole('button')
 
       abrirConRaton(boton)
       fireEvent.pointerLeave(boton, { pointerType: 'mouse' })
-      act(() => { vi.advanceTimersByTime(300) })
-      expect(screen.queryByRole('dialog')).toBeNull()
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+      await esperarSalida()
 
       abrirConRaton(boton)
+      expect(screen.getByRole('dialog')).toBeTruthy()
       fireEvent.keyDown(document, { key: 'Escape' })
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+      await esperarSalida()
     })
 
-    it('al tocar se abre y al volver a tocar se cierra', () => {
+    it('al tocar se abre y al volver a tocar se cierra', async () => {
       render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
       const boton = within(filas()[0]).getByRole('button')
 
@@ -150,7 +161,8 @@ describe('RainForecast · 7 días', () => {
 
       fireEvent.pointerDown(boton, { pointerType: 'touch' })
       fireEvent.click(boton)
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(boton.getAttribute('aria-expanded')).toBe('false')
+      await esperarSalida()
     })
   })
 

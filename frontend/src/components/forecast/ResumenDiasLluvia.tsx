@@ -3,6 +3,7 @@ import {
   type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { AnimatePresence, MotionConfig, motion, useIsPresent } from 'motion/react'
 import { Droplets } from 'lucide-react'
 import type { DiaLluvia, DiaPronostico, HoraLluvia, Ubicacion } from '../../types'
 import { useEnPantalla } from '../../hooks/useEnPantalla'
@@ -20,6 +21,8 @@ const RETRASO_ABRIR_MS = 150
 const RETRASO_CERRAR_MS = 150
 const ANCHO_DETALLE = 440
 const MARGEN_PANTALLA = 12
+/** Lo que dura la salida del diálogo en móvil; debe coincidir con la animación de detalleDiaLluvia.css. */
+const SALIDA_DIALOGO_MS = 220
 
 type Modo = 'flotante' | 'dialogo'
 
@@ -44,6 +47,9 @@ function modoSegunPantalla(): Modo {
     : 'flotante'
 }
 
+const reduceMovimiento = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Lista de 7 días. Al pasar el ratón, tocar o enfocar un día, abre su detalle por encima sin mover la lista. */
 export function ResumenDiasLluvia({ dias, temperaturas, horas, ubicacion }: Props) {
   const [ref, visible] = useEnPantalla<HTMLUListElement>()
@@ -52,7 +58,9 @@ export function ResumenDiasLluvia({ dias, temperaturas, horas, ubicacion }: Prop
   const idBase = useId()
 
   const [abierto, setAbierto] = useState<Abierto | null>(null)
+  const [saliendo, setSaliendo] = useState(false)
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const temporizadorSalida = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const ultimoPuntero = useRef('')
   // El foco que devolvemos al cerrar con Escape no debe volver a abrir el detalle.
   const ignorarFoco = useRef(false)
@@ -72,7 +80,21 @@ export function ResumenDiasLluvia({ dias, temperaturas, horas, ubicacion }: Prop
     temporizador.current = setTimeout(accion, ms)
   }
 
-  useEffect(() => () => clearTimeout(temporizador.current), [])
+  // El diálogo nativo desaparece de golpe al cerrarse: primero se anima la salida y luego se cierra.
+  const cerrarDialogo = () => {
+    if (reduceMovimiento()) return cerrar()
+    setSaliendo(true)
+    clearTimeout(temporizadorSalida.current)
+    temporizadorSalida.current = setTimeout(() => {
+      setSaliendo(false)
+      cerrar()
+    }, SALIDA_DIALOGO_MS)
+  }
+
+  useEffect(() => () => {
+    clearTimeout(temporizador.current)
+    clearTimeout(temporizadorSalida.current)
+  }, [])
 
   // La tarjeta flotante se ancla a una posición fija: al desplazar o redimensionar quedaría desfasada, así que se cierra.
   useEffect(() => {
@@ -202,23 +224,31 @@ export function ResumenDiasLluvia({ dias, temperaturas, horas, ubicacion }: Prop
         })}
       </ul>
 
-      {abierto?.modo === 'flotante' && detalle && createPortal(
-        <DetalleFlotante
-          ref={flotante}
-          id={idDetalle}
-          tituloId={idTitulo}
-          ancla={abierto.ancla}
-          onPointerEnter={(e) => { if (e.pointerType === 'mouse') cancelar() }}
-          onPointerLeave={(e) => { if (e.pointerType === 'mouse') programar(cerrar, RETRASO_CERRAR_MS) }}
-        >
-          {detalle}
-        </DetalleFlotante>,
+      {createPortal(
+        // "user": con movimiento reducido solo se funde, sin crecer ni encogerse.
+        <MotionConfig reducedMotion="user">
+          <AnimatePresence>
+            {abierto?.modo === 'flotante' && detalle && (
+              <DetalleFlotante
+                key={abierto.fecha}
+                ref={flotante}
+                id={idDetalle}
+                tituloId={idTitulo}
+                ancla={abierto.ancla}
+                onPointerEnter={(e) => { if (e.pointerType === 'mouse') cancelar() }}
+                onPointerLeave={(e) => { if (e.pointerType === 'mouse') programar(cerrar, RETRASO_CERRAR_MS) }}
+              >
+                {detalle}
+              </DetalleFlotante>
+            )}
+          </AnimatePresence>
+        </MotionConfig>,
         document.body,
       )}
 
       {abierto?.modo === 'dialogo' && detalle && (
-        <Dialogo abierto titulo={`Lluvia en ${ubicacion.nombre}`} onCerrar={cerrar} ancho={ANCHO_DETALLE + 40}>
-          {detalle}
+        <Dialogo abierto titulo={`Lluvia en ${ubicacion.nombre}`} onCerrar={cerrarDialogo} ancho={ANCHO_DETALLE + 40}>
+          <div className={`detalle-dialogo${saliendo ? ' detalle-dialogo--saliendo' : ''}`}>{detalle}</div>
         </Dialogo>
       )}
     </>
@@ -240,13 +270,15 @@ interface FlotanteProps {
  * se desliza en horizontal y recortaría cualquier cosa que sobresalga de ella.
  */
 function DetalleFlotante({ ref, id, tituloId, ancla, onPointerEnter, onPointerLeave, children }: FlotanteProps) {
-  const caja = useRef<HTMLDivElement>(null)
+  const caja = useRef<HTMLDivElement | null>(null)
+  const presente = useIsPresent()
   const [pos, setPos] = useState<{ left: number; top: number; origen: string } | null>(null)
   const ancho = Math.min(ANCHO_DETALLE, window.innerWidth - 2 * MARGEN_PANTALLA)
 
   // Se mide antes de pintar para centrarla sobre su día sin que se salga de la pantalla.
+  // Mientras sale ya no se recoloca: se encoge hacia donde estaba.
   useLayoutEffect(() => {
-    if (!caja.current) return
+    if (!caja.current || !presente) return
     const r = ancla.getBoundingClientRect()
     const alto = caja.current.offsetHeight
     const cx = r.left + r.width / 2
@@ -255,29 +287,35 @@ function DetalleFlotante({ ref, id, tituloId, ancla, onPointerEnter, onPointerLe
     const left = limitar(cx - ancho / 2, window.innerWidth - ancho - MARGEN_PANTALLA)
     const top = limitar(cy - alto / 2, window.innerHeight - alto - MARGEN_PANTALLA)
     setPos({ left, top, origen: `${cx - left}px ${cy - top}px` })
-  }, [ancla, ancho, children])
+  }, [ancla, ancho, children, presente])
 
   return (
-    <div
-      ref={(el) => {
+    <motion.div
+      ref={(el: HTMLDivElement | null) => {
+        // Al cambiar de día conviven la que sale y la que entra: la que sale no debe borrar la referencia de la nueva.
+        const anterior = caja.current
         caja.current = el
         if (typeof ref === 'function') ref(el)
-        else if (ref) ref.current = el
+        else if (ref && (el || ref.current === anterior)) ref.current = el
       }}
       id={id}
       role="dialog"
       aria-labelledby={tituloId}
-      className={`detalle-flotante${pos ? ' detalle-flotante--lista' : ''}`}
+      className={`detalle-flotante${pos ? ' detalle-flotante--lista' : ''}${presente ? '' : ' detalle-flotante--saliendo'}`}
       style={{
         width: ancho,
         left: pos?.left ?? 0,
         top: pos?.top ?? 0,
         transformOrigin: pos?.origen,
       }}
+      // Brota desde su tarjeta con un pequeño rebote y vuelve a ella al cerrarse.
+      initial={{ opacity: 0, scale: 0.34, y: 6 }}
+      animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 420, damping: 30, mass: 0.8 } }}
+      exit={{ opacity: 0, scale: 0.4, y: 6, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
       {children}
-    </div>
+    </motion.div>
   )
 }

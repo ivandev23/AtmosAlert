@@ -846,8 +846,9 @@ button { cursor: pointer; }
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
-  padding: 2px 2px 6px;
-  margin: 0 -2px;
+  /* Aire arriba para que la tarjeta elevada no se recorte: la fila recorta lo que sobresale. */
+  padding: 8px 2px 8px;
+  margin: -6px -2px 0;
 }
 
 .lluvia__dias::-webkit-scrollbar { display: none; }
@@ -861,9 +862,17 @@ button { cursor: pointer; }
   border-radius: 18px;
   background: var(--bg);
   scroll-snap-align: start;
-  transition: border-color 0.2s, box-shadow 0.2s;
-  animation: lluvia-dia-entra 0.4s ease-out both;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* backwards y no both: al terminar la entrada no debe fijar el transform, o anularía la elevación. */
+  animation: lluvia-dia-entra 0.4s ease-out backwards;
   animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@media (hover: hover) {
+  .lluvia__dia:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgb(20 33 61 / 12%);
+  }
 }
 
 /* Toda la tarjeta es el botón que abre el detalle del día. */
@@ -884,9 +893,10 @@ button { cursor: pointer; }
 /* El contorno va por dentro: la fila recorta lo que sobresale porque se desliza. */
 .lluvia__dia-btn:focus-visible { outline-offset: -3px; }
 
-.lluvia__dia--activo {
+.lluvia__dia.lluvia__dia--activo {
+  transform: translateY(-3px);
   border-color: var(--brand);
-  box-shadow: 0 0 0 1px var(--brand);
+  box-shadow: 0 0 0 1px var(--brand), 0 6px 16px rgb(20 33 61 / 12%);
 }
 
 /* Márgenes automáticos en vez de justify-content: center, que dejaría el primer día fuera de alcance al deslizar. */
@@ -946,8 +956,8 @@ button { cursor: pointer; }
   .lluvia__dias {
     gap: 10px;
     scroll-padding-inline: var(--s2);
-    padding: 2px var(--s2) 6px;
-    margin: 0 calc(-1 * var(--s2));
+    padding: 8px var(--s2) 8px;
+    margin: -6px calc(-1 * var(--s2)) 0;
   }
 
   .lluvia__dia {
@@ -3207,6 +3217,9 @@ button { cursor: pointer; }
   .auth__cloud .cloud-rain rect,
   .lluvia__dia,
   .ciclon-hero__pulso { animation: none; }
+  .lluvia__dia,
+  .lluvia__dia:hover,
+  .lluvia__dia.lluvia__dia--activo { transform: none; }
 }
 
 .avatar {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { MapPin } from 'lucide-react'
 import type { DiaLluvia, DiaPronostico, HoraLluvia, Ubicacion } from '../../types'
 import { useUnidad } from '../../hooks/useUnidad'
@@ -7,6 +8,7 @@ import { aUnidad } from '../../lib/temperatura'
 import { etiquetaClima, nivelUv } from '../../lib/weather'
 import { etiquetaViento } from '../../lib/viento'
 import { NubeLluvia } from '../ui/NubeLluvia'
+import { AnimatedNumber } from '../ui/AnimatedNumber'
 import './detalleDiaLluvia.css'
 
 interface Props {
@@ -48,7 +50,13 @@ export function DetalleDiaLluvia({ dia, clima, horas, ubicacion, tituloId }: Pro
           {clima && (
             <p className="detalle-lluvia__temp">
               <span className="sr-only">Máxima </span>
-              <strong>{grados(clima.maxima)}</strong>
+              <strong>
+                {/* La cifra sube contando; el lector de pantalla oye solo el valor final. */}
+                <span aria-hidden="true">
+                  <AnimatedNumber value={Math.round(aUnidad(clima.maxima, unidad))} duration={0.7} suffix="°" />
+                </span>
+                <span className="sr-only">{grados(clima.maxima)}</span>
+              </strong>
               <span className="sr-only">, mínima </span>
               <span className="detalle-lluvia__min">{grados(clima.minima)}</span>
             </p>
@@ -118,7 +126,10 @@ function LluviaPorHoras({ horas }: { horas: HoraLluvia[] }) {
               {h && (
                 <span
                   className="detalle-lluvia__barra"
-                  style={{ height: `${h.precipitacionMm > 0 ? Math.max(8, (h.precipitacionMm / maxMm) * 100) : 0}%` }}
+                  style={{
+                    height: `${h.precipitacionMm > 0 ? Math.max(8, (h.precipitacionMm / maxMm) * 100) : 0}%`,
+                    '--h': hora,
+                  } as CSSProperties}
                 />
               )}
               {hora % 6 === 0 && <span className="detalle-lluvia__hora">{String(hora).padStart(2, '0')}</span>}
