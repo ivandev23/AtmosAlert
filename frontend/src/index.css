@@ -845,13 +845,16 @@ button { cursor: pointer; }
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scrollbar-width: none;
   /* Aire arriba para que la tarjeta elevada no se recorte: la fila recorta lo que sobresale. */
   padding: 8px 2px 8px;
   margin: -6px -2px 0;
 }
 
-.lluvia__dias::-webkit-scrollbar { display: none; }
+/* Con el dedo la fila se desliza sin barra; con ratón la barra fina es la forma visible de moverla. */
+@media (pointer: coarse) {
+  .lluvia__dias { scrollbar-width: none; }
+  .lluvia__dias::-webkit-scrollbar { display: none; }
+}
 
 .lluvia__dia {
   flex: 1 1 0;
