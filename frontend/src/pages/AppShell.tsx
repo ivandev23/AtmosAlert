@@ -12,7 +12,6 @@ import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
 import { useUnidad } from '../hooks/useUnidad'
-import { Avatar } from '../components/ui/Avatar'
 import { VistaFavoritos } from '../components/favoritos/VistaFavoritos'
 import { VistaPerfil } from '../components/perfil/VistaPerfil'
 import { CiclonDetalle } from '../components/forecast/CiclonDetalle'
@@ -25,6 +24,7 @@ import { Sky } from '../components/hero/Sky'
 import { AlertBanner } from '../components/alerts/AlertBanner'
 import { Metrics } from '../components/metrics/Metrics'
 import { Skeleton } from '../components/ui/Skeleton'
+import { Navbar } from '../components/layout/Navbar'
 
 // Leaflet pesa ~150 kB: se carga solo al abrir la vista del mapa.
 const MapaClima = lazy(() => import('../components/map/MapaClima'))
@@ -39,22 +39,13 @@ const secciones = [
   { id: 'estadisticas', label: 'Estadísticas', icon: ChartColumn },
 ] as const
 
-const titulos: Record<Vista, { titulo: string; sub: string }> = {
-  mapa: { titulo: 'Mapa', sub: 'Radar de precipitación y viento en EE. UU.' },
-  pronostico: { titulo: 'Pronóstico', sub: 'Busca una ciudad y revisa su clima' },
-  'mejor-dia': { titulo: 'Mejor día para ir', sub: 'Según tu actividad favorita' },
-  favoritos: { titulo: 'Lugares favoritos', sub: 'Clima actual y límites por actividad' },
-  estadisticas: { titulo: 'Máximas y mínimas', sub: 'Temperaturas de los próximos días' },
-  perfil: { titulo: 'Perfil', sub: 'Tus datos, unidad de temperatura y foto' },
-}
-
 type PronosticoHook = ReturnType<typeof usePronostico>
 type LluviaHook = ReturnType<typeof useLluvia>
 type AlertasHook = ReturnType<typeof useAlertas>
 
 export default function AppShell() {
   const reducido = useReducedMotion()
-  const { usuario, cerrarSesion } = useAuth()
+  const { cerrarSesion } = useAuth()
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const [favoritoMejorDiaId, setFavoritoMejorDiaId] = useState<string | null>(null)
@@ -62,7 +53,6 @@ export default function AppShell() {
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
-  const { titulo, sub } = titulos[vista]
   const categoria = ciclonActivo && vista === 'pronostico'
     ? 'tormenta'
     : pronostico.estado.status === 'ready'
@@ -139,27 +129,13 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
-        {/* El mapa usa toda la altura: sin barra superior, solo la lateral. */}
-        {vista !== 'pronostico' && vista !== 'mapa' && (
-          <header className="app__topbar">
-            <div>
-              <p className="app__eyebrow">AtmosAlert</p>
-              <h1 className="app__title">{titulo}</h1>
-              <p className="app__sub">{sub}</p>
-            </div>
-            <div className="app__user">
-              <span className="app__user-text">
-                <strong title={usuario?.email}>{usuario?.nombre || usuario?.email}</strong>
-                <span>{usuario?.nombre ? usuario.email : 'Sesión iniciada'}</span>
-              </span>
-              {usuario ? (
-                <Avatar usuario={usuario} tamano={42} />
-              ) : (
-                <span className="app__avatar" aria-hidden="true"><UserRound size={20} /></span>
-              )}
-            </div>
-          </header>
-        )}
+        <Navbar
+          ubicacion={ubicacion}
+          onSelectUbicacion={setUbicacion}
+          alertas={alertas.estado}
+          vistaActual={vista}
+          onCambiarVista={(id) => setVista(id as Vista)}
+        />
 
         <section className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}>
           <AnimatePresence mode="wait">
