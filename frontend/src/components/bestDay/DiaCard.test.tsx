@@ -151,8 +151,30 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
     const fotoUv = playa.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
     expect(fotoUv?.dataset.estado).toBe('playa-calor')
+    expect(fotoUv?.getAttribute('src')).toContain('actividad-playa')
     expect(playa.container.querySelector('.ilu__marco--uv .ilu__aviso')).not.toBeNull()
     expect(screen.getByText(/bloqueador FPS 50\+/i)).not.toBeNull()
+    cleanup()
+
+    const biciCalorUv = pintar(
+      {
+        puntaje: 83,
+        recomendacion: 'con_precaucion',
+        etiqueta: 'Con precaución',
+        codigoClima: 1,
+        temperaturaMin: 26.8,
+        temperaturaMax: 33.3,
+        limiteTemperaturaMax: 28,
+        motivo: 'Máxima de 33.3 °C (ideal hasta 28 °C). Índice UV de 7.3 (límite 7).',
+      },
+      'ciclismo',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoBici = biciCalorUv.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoBici?.dataset.estado).toBe('ciclismo-calor')
+    expect(fotoBici?.getAttribute('src')).toContain('actividad-ciclismo')
+    expect(biciCalorUv.container.querySelector('.ilu__marco--uv .ilu__aviso')).not.toBeNull()
+    expect(screen.getByText(/33\.3 °C · Calor intenso · UV alto/)).not.toBeNull()
   })
 
   it('día no_conviene o con alerta nombra la alerta traducida en el tooltip y usa marco azul en alerta invernal', () => {

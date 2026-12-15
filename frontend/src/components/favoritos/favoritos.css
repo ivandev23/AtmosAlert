@@ -173,13 +173,18 @@
   align-items: center;
   gap: var(--s1);
   min-height: 44px;
+}
+
+.limites__interruptor label {
   cursor: pointer;
+  font-weight: 600;
 }
 
 .limites__interruptor input {
   width: 20px;
   height: 20px;
   accent-color: var(--brand);
+  cursor: pointer;
 }
 
 .limites__campos {

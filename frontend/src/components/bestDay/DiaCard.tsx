@@ -63,7 +63,7 @@ function evaluarSenales(d: DiaEvaluado, estado: EstadoIlustracion | null): Senal
     nivel = 'frio'
   } else if (d.hayAlerta || d.recomendacion === 'no_conviene') {
     nivel = 'peligro'
-  } else if (uvAlto && estado !== 'lluvia' && estado !== 'calor') {
+  } else if (uvAlto && estado !== 'lluvia') {
     nivel = 'uv'
   } else if (d.recomendacion === 'con_precaucion' || clima !== 'normal') {
     nivel = 'precaucion'
@@ -80,7 +80,7 @@ function descripcionEstado(d: DiaEvaluado, estado: EstadoIlustracion | null, sen
   }
   if (estado === 'soleado' && !senales.viento && !senales.uvAlto) return 'Día despejado'
   if (estado === 'lluvia') return `Lluvia ${Math.round(d.probabilidadLluvia)}%`
-  if (estado === 'calor') return 'Calor intenso'
+  if (estado === 'calor') return senales.uvAlto ? 'Calor intenso · UV alto' : 'Calor intenso'
   if (estado === 'frio') return 'Hace frío, sal abrigado'
   if (senales.viento) return 'Viento fuerte'
   if (senales.uvAlto) return 'Índice UV alto'

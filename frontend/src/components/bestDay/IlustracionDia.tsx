@@ -1,7 +1,6 @@
 import { Check, CircleX, Snowflake, Sun, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ActividadId } from '../../types'
-import calorFoto from '../../assets/calor-extremo.webp'
 import frioFoto from '../../assets/frio-abrigado.webp'
 import correrFoto from '../../assets/actividad-correr.webp'
 import motoFoto from '../../assets/actividad-moto.webp'
@@ -44,11 +43,6 @@ const FOTOS_NORMAL: Record<ActividadId, FotoConfig> = {
   senderismo: { foto: senderismoFoto, alt: 'Persona haciendo senderismo en montaña' },
 }
 
-const FOTO_CALOR_GENERAL: FotoConfig = {
-  foto: calorFoto,
-  alt: 'Persona hidratándose con agua fría bajo calor intenso',
-}
-
 const FOTO_FRIO_GENERAL: FotoConfig = {
   foto: frioFoto,
   alt: 'Persona bien abrigada con gorro, bufanda y guantes en día frío',
@@ -69,9 +63,6 @@ const FOTOS_POR_CLIMA: Record<Exclude<ClimaFoto, 'normal'>, Partial<Record<Activ
     moto: { foto: motoCalorFoto, alt: 'Motociclista con chaqueta ventilada hidratándose en el sol' },
     picnic: { foto: picnicCalorFoto, alt: 'Picnic bajo sombra con bebidas frías y fruta' },
     viaje: { foto: viajeCalorFoto, alt: 'Vehículo viajando bajo sol intenso en carretera' },
-    ciclismo: FOTO_CALOR_GENERAL,
-    playa: FOTO_CALOR_GENERAL,
-    senderismo: FOTO_CALOR_GENERAL,
   },
   frio: {
     correr: { foto: correrFrioFoto, alt: 'Corredor con chaqueta térmica, gorro y guantes en mañana fría' },

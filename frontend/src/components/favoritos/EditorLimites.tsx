@@ -24,10 +24,20 @@ const acotar = (v: number, min: number, max: number) => Math.min(max, Math.max(m
 
 type EstiloLimite = 'exigente' | 'estandar' | 'flexible'
 
-const ESTILOS: { id: EstiloLimite; label: string; titulo: string }[] = [
-  { id: 'exigente', label: 'Exigente', titulo: 'Menos tolerancia a lluvia, viento o calor/frío' },
-  { id: 'estandar', label: 'Estándar', titulo: 'Valores recomendados para la actividad' },
-  { id: 'flexible', label: 'Flexible', titulo: 'Mayor tolerancia a condiciones cambiantes' },
+const EMOJI_ACTIVIDAD: Record<ActividadId, string> = {
+  correr: '🏃',
+  moto: '🏍️',
+  picnic: '🧺',
+  viaje: '🚗',
+  ciclismo: '🚴',
+  playa: '🏖️',
+  senderismo: '🥾',
+}
+
+const ESTILOS: { id: EstiloLimite; emoji: string; label: string; titulo: string }[] = [
+  { id: 'exigente', emoji: '🎯', label: 'Exigente', titulo: 'Prefiero condiciones casi perfectas' },
+  { id: 'estandar', emoji: '⚖️', label: 'Estándar', titulo: 'Valores recomendados para la actividad' },
+  { id: 'flexible', emoji: '🌦️', label: 'Flexible', titulo: 'Tolero algo de lluvia, viento o calor' },
 ]
 
 function conEstilo(def: LimiteActividad, estilo: EstiloLimite): LimiteActividad {
@@ -108,19 +118,19 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
     return String(esTemp ? redondear1(aUnidad(crudo, unidad)) : crudo)
   }
 
-  const campos: { key: CampoLimite; label: string; pista: string; step: number; esTemp: boolean }[] = [
-    { key: 'lluviaMaximaPct', label: 'Lluvia máxima (%)', pista: 'Encima de esto avisará lluvia', step: 5, esTemp: false },
-    { key: 'vientoMaximoKmh', label: 'Viento máximo (km/h)', pista: 'Ráfaga máxima tolerable', step: 5, esTemp: false },
-    { key: 'temperaturaMinimaC', label: `Temperatura mínima (${sufijo})`, pista: 'Debajo de esto marca frío', step: 1, esTemp: true },
-    { key: 'temperaturaMaximaC', label: `Temperatura máxima (${sufijo})`, pista: 'Encima de esto marca calor', step: 1, esTemp: true },
-    { key: 'uvMaximo', label: 'Índice UV máximo', pista: 'Desde aquí conviene protegerse', step: 1, esTemp: false },
+  const campos: { key: CampoLimite; emoji: string; label: string; pista: string; step: number; esTemp: boolean }[] = [
+    { key: 'lluviaMaximaPct', emoji: '🌧️', label: 'Lluvia máxima (%)', pista: '¿Cuánta probabilidad de lluvia aceptas?', step: 5, esTemp: false },
+    { key: 'vientoMaximoKmh', emoji: '💨', label: 'Viento máximo (km/h)', pista: '¿Qué viento máximo toleras sin molestia?', step: 5, esTemp: false },
+    { key: 'temperaturaMinimaC', emoji: '🥶', label: `Temperatura mínima (${sufijo})`, pista: '¿Por debajo de qué temperatura sientes frío?', step: 1, esTemp: true },
+    { key: 'temperaturaMaximaC', emoji: '🥵', label: `Temperatura máxima (${sufijo})`, pista: '¿Por encima de qué temperatura sientes calor?', step: 1, esTemp: true },
+    { key: 'uvMaximo', emoji: '☀️', label: 'Índice UV máximo', pista: '¿Desde qué nivel de sol prefieres cuidarte?', step: 1, esTemp: false },
   ]
 
   return (
     <fieldset className="limites">
       <legend className="field__label">Actividades y límites</legend>
       <p className="field__hint">
-        Activa las actividades que te gustan y elige un estilo rápido o ajusta los topes. Si un día supera cualquiera de estos valores, bajará su puntaje en «Mejor día».
+        Marca tus actividades favoritas. Elige un estilo rápido o ajusta los topes: cuando el pronóstico los supere, «Mejor día» te avisará.
       </p>
       {listaError && <span className="field__error">{listaError}</span>}
 
@@ -128,17 +138,20 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
         const idx = valor.findIndex((v) => v.actividad === act.id)
         const item = idx >= 0 ? valor[idx] : null
         const activa = item !== null
+        const checkId = `${baseId}-${act.id}-activo`
 
         return (
           <div key={act.id} className={`limites__actividad${activa ? ' limites__actividad--activa' : ''}`}>
-            <label className="limites__interruptor">
+            <div className="limites__interruptor">
               <input
+                id={checkId}
                 type="checkbox"
                 checked={activa}
                 onChange={(e) => alternar(act.id, e.target.checked)}
               />
-              <span>{act.label}</span>
-            </label>
+              <span aria-hidden="true">{EMOJI_ACTIVIDAD[act.id]}</span>
+              <label htmlFor={checkId}>{act.label}</label>
+            </div>
 
             {item && (
               <>
@@ -152,17 +165,19 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
                       title={est.titulo}
                       onClick={() => aplicarEstilo(act.id, est.id)}
                     >
-                      {est.label}
+                      <span aria-hidden="true">{est.emoji}</span> {est.label}
                     </button>
                   ))}
                 </div>
                 <div className="limites__campos">
-                  {campos.map(({ key, label, pista, step, esTemp }) => {
+                  {campos.map(({ key, emoji, label, pista, step, esTemp }) => {
                     const inputId = `${baseId}-${act.id}-${key}`
                     const errCampo = errores[`actividades[${idx}].${key}`]?.[0]
                     return (
                       <div key={key} className="field">
-                        <label htmlFor={inputId} className="field__label">{label}</label>
+                        <label htmlFor={inputId} className="field__label">
+                          <span aria-hidden="true">{emoji} </span>{label}
+                        </label>
                         <div className="field__control">
                           <input
                             id={inputId}
@@ -181,7 +196,7 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
                   })}
                 </div>
                 <p className="limites__resumen">
-                  Te avisaremos si llueve más de {item.lluviaMaximaPct}%, hay viento mayor a {item.vientoMaximoKmh} km/h,
+                  <span aria-hidden="true">💡 </span>Te avisaremos si llueve más de {item.lluviaMaximaPct}%, hay viento mayor a {item.vientoMaximoKmh} km/h,
                   UV mayor a {item.uvMaximo} o la temperatura sale de{' '}
                   {redondear1(aUnidad(item.temperaturaMinimaC, unidad))} {sufijo} a{' '}
                   {redondear1(aUnidad(item.temperaturaMaximaC, unidad))} {sufijo}.
