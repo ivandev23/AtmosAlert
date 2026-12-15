@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
-import type { RespuestaLluvia, Ubicacion } from '../../types'
+import type { Pronostico, RespuestaLluvia, Ubicacion } from '../../types'
+import { AuthContext, type AuthContextValue } from '../../context/authContext'
 import { RainForecast } from './RainForecast'
 
 beforeEach(() => {
@@ -32,6 +33,16 @@ const lluvia: RespuestaLluvia = {
   ],
 }
 
+// Solo dos días con temperatura: los demás no deben romper nada.
+const pronostico = {
+  zonaHoraria: 'America/Bogota',
+  actual: { actualizado: '2026-12-14T08:00', temperatura: 18, sensacionTermica: 18, humedad: 70, vientoKmh: 8, codigoClima: 3 },
+  dias: [
+    { fecha: '2026-12-14', codigoClima: 3, maxima: 21.2, minima: 12, probabilidadLluvia: 5, vientoMaxKmh: 10, uv: 5 },
+    { fecha: '2026-12-15', codigoClima: 61, maxima: 18, minima: 9.4, probabilidadLluvia: 40, vientoMaxKmh: 12, uv: 3 },
+  ],
+} as Pronostico
+
 function filas() {
   const lista = screen.getByRole('list', { name: /resumen de lluvia de 7 días/i })
   return within(lista).getAllByRole('listitem')
@@ -59,5 +70,45 @@ describe('RainForecast · 7 días', () => {
     expect(within(moderada).getByRole('img', { name: 'Lluvia moderada' })).toBeTruthy()
     expect(within(fuerte).getByRole('img', { name: 'Lluvia fuerte' })).toBeTruthy()
     expect(within(fuerte).getByText('14 mm')).toBeTruthy()
+  })
+
+  it('sin pronóstico del clima las tarjetas siguen saliendo, sin temperatura', () => {
+    render(<RainForecast ubicacion={ubicacion} lluvia={{ status: 'ready', data: lluvia }} onRetry={() => {}} />)
+    const [hoy] = filas()
+    expect(hoy.querySelector('.lluvia__dia-temp')).toBeNull()
+  })
+
+  it('cada día muestra la máxima y la mínima de su fecha', () => {
+    render(
+      <RainForecast
+        ubicacion={ubicacion}
+        lluvia={{ status: 'ready', data: lluvia }}
+        pronostico={{ status: 'ready', data: pronostico }}
+        onRetry={() => {}}
+      />,
+    )
+    const [hoy, ligera] = filas()
+    expect(within(hoy).getByText('21°')).toBeTruthy()
+    expect(within(hoy).getByText('12°')).toBeTruthy()
+    expect(within(ligera).getByText('18°')).toBeTruthy()
+    expect(within(ligera).getByText('9°')).toBeTruthy()
+  })
+
+  it('muestra la temperatura en °F si el usuario la prefiere', () => {
+    const auth = { usuario: { unidadTemperatura: 'F' } } as AuthContextValue
+    render(
+      <AuthContext.Provider value={auth}>
+        <RainForecast
+          ubicacion={ubicacion}
+          lluvia={{ status: 'ready', data: lluvia }}
+          pronostico={{ status: 'ready', data: pronostico }}
+          onRetry={() => {}}
+        />
+      </AuthContext.Provider>,
+    )
+    const [hoy] = filas()
+    // 21 °C = 69.8 °F y 12 °C = 53.6 °F
+    expect(within(hoy).getByText('70°')).toBeTruthy()
+    expect(within(hoy).getByText('54°')).toBeTruthy()
   })
 })

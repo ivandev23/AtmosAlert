@@ -2,9 +2,11 @@ import { useState, type CSSProperties } from 'react'
 import {
   CloudDrizzle, CloudOff, CloudRain, CloudRainWind, Clock, Droplets, Info, Umbrella,
 } from 'lucide-react'
-import type { DiaLluvia, RespuestaLluvia, Ubicacion } from '../../types'
+import type { DiaLluvia, DiaPronostico, Pronostico, RespuestaLluvia, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { useEnPantalla } from '../../hooks/useEnPantalla'
+import { useUnidad } from '../../hooks/useUnidad'
+import { aUnidad } from '../../lib/temperatura'
 import { diaCortoDe, diaLargoDe, horaLocal, numeroDia } from '../../lib/format'
 import {
   UMBRALES_LLUVIA, clasificarDiaLluvia, clasificarIntensidadLluvia, formatearHoraLluviaLocal, formatearMm,
@@ -16,28 +18,43 @@ import { Reveal } from '../ui/Reveal'
 import { NubeLluvia } from '../ui/NubeLluvia'
 
 /** Lista de 7 días. Va aparte para observar su visibilidad desde que se monta. */
-function ResumenDias({ dias }: { dias: DiaLluvia[] }) {
+function ResumenDias({ dias, temperaturas }: { dias: DiaLluvia[]; temperaturas: Map<string, DiaPronostico> }) {
   const [ref, visible] = useEnPantalla<HTMLUListElement>()
+  const unidad = useUnidad()
+  const grados = (celsius: number) => `${Math.round(aUnidad(celsius, unidad))}°`
+
   return (
     <ul
       ref={ref}
       className={`lluvia__dias${visible ? '' : ' lluvia__dias--pausado'}`}
       aria-label="Resumen de lluvia de 7 días"
-      // En móvil la lista se desliza en horizontal: con el foco, las flechas del teclado la mueven.
+      // Cuando las tarjetas no caben, la fila se desliza: con el foco, las flechas del teclado la mueven.
       tabIndex={0}
     >
       {dias.map((dia, i) => {
         const info = clasificarDiaLluvia(dia.precipitacionMm, dia.probabilidadMaxLluvia)
+        const temp = temperaturas.get(dia.fecha)
         return (
           <li key={dia.fecha} className="lluvia__dia" style={{ '--i': i } as CSSProperties}>
-            <NubeLluvia nivel={info.nivel} conSol={info.conSol} etiqueta={info.etiqueta} />
             <div className="lluvia__dia-nombre">
               <strong>{i === 0 ? 'Hoy' : diaCortoDe(dia.fecha)}</strong>
               <span>{numeroDia(dia.fecha)}</span>
               <span className="sr-only">{diaLargoDe(dia.fecha)}</span>
             </div>
+            <NubeLluvia nivel={info.nivel} conSol={info.conSol} etiqueta={info.etiqueta} />
+            {temp && (
+              <p className="lluvia__dia-temp">
+                <span className="sr-only">Máxima </span>
+                <strong>{grados(temp.maxima)}</strong>
+                <span className="sr-only">, mínima </span>
+                <span className="lluvia__dia-min">{grados(temp.minima)}</span>
+              </p>
+            )}
             <div className="lluvia__dia-datos">
-              <strong>{formatearMm(dia.precipitacionMm)} mm</strong>
+              <strong>
+                <Droplets size={13} aria-hidden="true" />
+                {formatearMm(dia.precipitacionMm)} mm
+              </strong>
               <span>
                 {Math.round(dia.probabilidadMaxLluvia)}% máx.
                 <span className="lluvia__dia-sep"> · </span>
@@ -71,6 +88,8 @@ function BadgeIntensidad({ nivel, texto }: { nivel: NivelIntensidadLluvia; texto
 interface Props {
   ubicacion: Ubicacion
   lluvia: Estado<RespuestaLluvia>
+  /** Solo aporta la máxima y mínima de cada día; si no está listo, las tarjetas salen sin temperatura. */
+  pronostico?: Estado<Pronostico>
   onRetry: () => void
 }
 
@@ -78,9 +97,12 @@ const W = 680
 const H = 220
 const PAD = { top: 24, right: 34, bottom: 38, left: 36 }
 
-export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
+export function RainForecast({ ubicacion, lluvia, pronostico, onRetry }: Props) {
   const [ventanaHoras, setVentanaHoras] = useState<24 | 48>(24)
   const [indiceSeleccionado, setIndiceSeleccionado] = useState<number | null>(null)
+  const temperaturas = new Map(
+    pronostico?.status === 'ready' ? pronostico.data.dias.map((d) => [d.fecha, d] as const) : [],
+  )
 
   return (
     <section className="card lluvia" aria-labelledby="lluvia-title" id="lluvia">
@@ -330,7 +352,7 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
             {/* Resumen de 7 días */}
             <div className="lluvia__bloque">
               <h3 className="lluvia__subtitulo">Pronóstico de lluvia · 7 días</h3>
-              <ResumenDias dias={d.dias} />
+              <ResumenDias dias={d.dias} temperaturas={temperaturas} />
             </div>
 
             <footer className="lluvia__pie">
