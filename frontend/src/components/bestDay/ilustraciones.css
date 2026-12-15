@@ -31,6 +31,44 @@
   border-color: rgb(110 231 168 / 28%);
 }
 
+.day__alerta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(163 29 29 / 28%);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.day__alerta-btn:hover {
+  background: rgb(254 226 226 / 90%);
+  border-color: rgb(163 29 29 / 45%);
+}
+
+.day__alerta-btn--frio {
+  border-color: rgb(2 132 199 / 32%);
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.day__alerta-btn--frio:hover {
+  background: #bae6fd;
+  border-color: rgb(2 132 199 / 50%);
+}
+
+.day__alerta-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 /* Tooltip anclado al borde de toda la tarjeta para que nunca tape el anillo ni el texto. */
 .days > li:has(.tip__burbuja) { position: relative; z-index: 20; }
 

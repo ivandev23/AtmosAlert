@@ -204,6 +204,49 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(screen.getByText(/Alerta vigente \(Aviso de clima invernal\)/i)).not.toBeNull()
   })
 
+  it('cuando hayAlerta muestra botón Info alerta después del anillo y abre la ventana con detalle e imagen', () => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open')
+    })
+
+    const { container } = pintar(
+      {
+        puntaje: 36,
+        recomendacion: 'no_conviene',
+        etiqueta: 'No conviene',
+        hayAlerta: true,
+        alertaEvento: 'Aviso de clima invernal',
+        alertaCategoria: 'invierno',
+        alertaSeveridad: 'Moderada',
+        alertaDescripcion: 'Nevadas o lluvia helada con vías resbaladizas.',
+        alertaRecomendacion: 'Evita rodar en vías heladas y usa capas térmicas.',
+        alertaZona: 'Anchorage, AK',
+        alertaExpira: '2026-12-16T00:00:00Z',
+        temperaturaMin: -4.1,
+        temperaturaMax: 0,
+        limiteTemperaturaMin: 8,
+        probabilidadLluvia: 89,
+        limiteLluvia: 25,
+        motivo: 'Alerta vigente: Aviso de clima invernal.',
+      },
+      'moto',
+    )
+
+    const visual = container.querySelector('.day__visual')
+    expect(visual?.firstElementChild?.classList.contains('ring')).toBe(true)
+
+    const btn = screen.getByRole('button', { name: /Ver información de la alerta: Aviso de clima invernal/i })
+    expect(visual?.contains(btn)).toBe(true)
+
+    fireEvent.click(btn)
+    expect(screen.getByRole('img', { name: /Ilustración de referencia: clima invernal/i })).not.toBeNull()
+    expect(screen.getByText(/Nevadas o lluvia helada con vías resbaladizas\./i)).not.toBeNull()
+    expect(screen.getByText(/Evita rodar en vías heladas y usa capas térmicas\./i)).not.toBeNull()
+  })
+
   it('calor intenso en Viaje y frío en Senderismo muestran imágenes de calor y frío respectivamente', () => {
     const viaje = pintar(
       {

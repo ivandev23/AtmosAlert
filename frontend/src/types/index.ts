@@ -168,6 +168,11 @@ export interface DiaEvaluado {
   hayAlerta: boolean
   alertaEvento?: string | null
   alertaCategoria?: string | null
+  alertaSeveridad?: string | null
+  alertaDescripcion?: string | null
+  alertaRecomendacion?: string | null
+  alertaZona?: string | null
+  alertaExpira?: string | null
   motivo: string
   codigoClima: number
   probabilidadLluvia: number

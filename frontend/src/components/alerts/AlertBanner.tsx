@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { Ban, CircleCheck, Clock, ShieldAlert, TriangleAlert, WifiOff } from 'lucide-react'
+import { Ban, CircleCheck, Clock, TriangleAlert, WifiOff } from 'lucide-react'
 import type { Alerta, RespuestaAlertas } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { diaHoraDe } from '../../lib/format'
-import { Dialogo } from '../ui/Dialogo'
 import { Skeleton } from '../ui/Skeleton'
-import { detalleDeAlerta } from '../../lib/alertas'
-import { AlertaIlustracion } from './AlertaIlustracion'
+import { AlertaModal } from './AlertaModal'
 import './alertas.css'
 
 interface Props {
@@ -62,8 +60,6 @@ export function AlertBanner({ estado, onRetry }: Props) {
     )
   }
 
-  const detalle = alertaActiva ? detalleDeAlerta(alertaActiva) : null
-
   return (
     <>
       <div className="banner-list">
@@ -98,44 +94,7 @@ export function AlertBanner({ estado, onRetry }: Props) {
         ))}
       </div>
 
-      <Dialogo
-        abierto={alertaActiva !== null}
-        titulo={alertaActiva?.evento ?? ''}
-        onCerrar={() => setAlertaActiva(null)}
-        ancho={560}
-      >
-        {alertaActiva && detalle && (
-          <div className="alerta-modal">
-            <div className="alerta-modal__meta">
-              <span className="badge badge--no_conviene">Severidad {alertaActiva.severidad}</span>
-              <span className="muted">Vence {diaHoraDe(alertaActiva.expira)} · {alertaActiva.fuente}</span>
-            </div>
-
-            <div className="alerta-modal__hero">
-              <AlertaIlustracion categoria={detalle.categoria} etiqueta={detalle.etiqueta} />
-              <div className="alerta-modal__bloque">
-                <h3>Qué está ocurriendo</h3>
-                <p>{detalle.descripcion}</p>
-              </div>
-            </div>
-
-            <div className="alerta-modal__bloque alerta-modal__prevencion">
-              <h3>
-                <ShieldAlert size={16} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: 6 }} />
-                Cómo evitar el problema
-              </h3>
-              <p>{detalle.recomendacion}</p>
-            </div>
-
-            {alertaActiva.zona && (
-              <div className="alerta-modal__bloque">
-                <h3>Zonas incluidas</h3>
-                <p>{alertaActiva.zona}</p>
-              </div>
-            )}
-          </div>
-        )}
-      </Dialogo>
+      <AlertaModal alerta={alertaActiva} onCerrar={() => setAlertaActiva(null)} />
     </>
   )
 }

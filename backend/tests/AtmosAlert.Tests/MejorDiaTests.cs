@@ -53,6 +53,11 @@ public class MejorDiaTests
         Assert.Contains("Advertencia de tornado", hoy.Motivo);
         Assert.Equal("Advertencia de tornado", hoy.AlertaEvento);
         Assert.Equal("tornado", hoy.AlertaCategoria);
+        Assert.Equal("Extrema", hoy.AlertaSeveridad);
+        Assert.Equal("Sedgwick", hoy.AlertaZona);
+        Assert.False(string.IsNullOrWhiteSpace(hoy.AlertaDescripcion));
+        Assert.False(string.IsNullOrWhiteSpace(hoy.AlertaRecomendacion));
+        Assert.Equal(alerta.Expira, hoy.AlertaExpira);
         Assert.Equal(Recomendacion.Conviene, r.Dias[2].Recomendacion);
     }
 

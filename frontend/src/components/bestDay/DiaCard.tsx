@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { CircleCheck, CircleX, Star, TriangleAlert } from 'lucide-react'
-import type { ActividadId, DiaEvaluado, Recomendacion, Unidad } from '../../types'
+import { CircleCheck, CircleX, Info, Snowflake, Star, TriangleAlert } from 'lucide-react'
+import type { ActividadId, Alerta, DiaEvaluado, Recomendacion, Unidad } from '../../types'
 import { esDiaOptimo, estadoIlustracion, type EstadoIlustracion } from '../../lib/estadoDia'
 import { diaCortoDe, diaLargoDe, numeroDia } from '../../lib/format'
 import { aUnidad, simboloUnidad } from '../../lib/temperatura'
 import { useUnidad } from '../../hooks/useUnidad'
 import { BotonTip } from '../ui/Tooltip'
+import { AlertaModal } from '../alerts/AlertaModal'
 import { FotoEstadoDia, IndicadorOptimo, type ClimaFoto, type NivelFoto } from './IlustracionDia'
 import { ScoreRing } from './ScoreRing'
 
@@ -286,11 +287,32 @@ interface Props {
   esMejor: boolean
 }
 
+function alertaDeDia(d: DiaEvaluado): Alerta | null {
+  if (!d.hayAlerta) return null
+  const evento = extraerNombreAlerta(d) ?? 'Alerta meteorológica'
+  return {
+    evento,
+    severidad: d.alertaSeveridad?.trim() || 'Vigente',
+    titular: d.motivo,
+    zona: d.alertaZona?.trim() || '',
+    inicio: null,
+    expira: d.alertaExpira?.trim() || '',
+    fuente: 'NWS',
+    categoria: d.alertaCategoria ?? undefined,
+    descripcion: d.alertaDescripcion ?? null,
+    recomendacion: d.alertaRecomendacion ?? null,
+  }
+}
+
 export function DiaCard({ dia: d, actividad, indice: i, esMejor }: Props) {
   const reducido = useReducedMotion()
   const [hoverTarjeta, setHoverTarjeta] = useState(false)
+  const [verAlerta, setVerAlerta] = useState(false)
   const estado = estadoIlustracion(d)
   const optimo = esDiaOptimo(d)
+  const alertaDia = alertaDeDia(d)
+  const esAlertaInvernal = alertaDia !== null && (d.alertaCategoria === 'invierno' || (d.temperaturaMax <= 2 && d.probabilidadLluvia > d.limiteLluvia))
+  const IconoAlertaBtn = esAlertaInvernal ? Snowflake : Info
 
   // Secuencia: tarjeta -> badge (+0.2 s) -> indicador óptimo (+0.15 s después del badge).
   const retrasoBadge = i * 0.06 + 0.2
@@ -306,7 +328,7 @@ export function DiaCard({ dia: d, actividad, indice: i, esMejor }: Props) {
         className={`card card--hover day day--${d.recomendacion}`}
         aria-label={`${diaLargoDe(d.fecha)}: ${d.puntaje} de 100, ${d.etiqueta}`}
         onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') setHoverTarjeta(true)
+          if (e.pointerType === 'mouse' && !verAlerta) setHoverTarjeta(true)
         }}
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') setHoverTarjeta(false)
@@ -324,6 +346,20 @@ export function DiaCard({ dia: d, actividad, indice: i, esMejor }: Props) {
         <div className="day__visual">
           <ScoreRing puntaje={d.puntaje} recomendacion={d.recomendacion} />
           {optimo && <IndicadorOptimo retraso={retrasoImagen} />}
+          {alertaDia && (
+            <button
+              type="button"
+              className={`day__alerta-btn${esAlertaInvernal ? ' day__alerta-btn--frio' : ''}`}
+              aria-label={`Ver información de la alerta: ${alertaDia.evento}`}
+              onClick={() => {
+                setHoverTarjeta(false)
+                setVerAlerta(true)
+              }}
+            >
+              <IconoAlertaBtn size={15} aria-hidden="true" />
+              <span>Info alerta</span>
+            </button>
+          )}
         </div>
         <Etiqueta
           dia={d}
@@ -335,6 +371,7 @@ export function DiaCard({ dia: d, actividad, indice: i, esMejor }: Props) {
         />
         <p className="day__reason">{d.motivo}</p>
       </article>
+      <AlertaModal alerta={verAlerta ? alertaDia : null} onCerrar={() => setVerAlerta(false)} />
     </motion.li>
   )
 }
