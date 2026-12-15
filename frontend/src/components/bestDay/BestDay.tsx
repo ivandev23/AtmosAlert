@@ -41,26 +41,29 @@ export function BestDay({ ubicacion, actividad, actividades, onActividad, select
       <Reveal>
         <h2 id="best-title" className="section-title">Mejor día para ir</h2>
         <p className="muted best__sub">Próximos 7 días en {ubicacion.nombre}, según tu actividad.</p>
-        {selector}
 
-        <div className="tabs" role="tablist" aria-label="Actividad">
-          {listaActividades.map((a, i) => (
-            <button
-              key={a.id}
-              ref={(el) => { tabs.current[i] = el }}
-              type="button"
-              role="tab"
-              id={`tab-${a.id}`}
-              aria-selected={a.id === actividad}
-              aria-controls="panel-dias"
-              tabIndex={a.id === actividad ? 0 : -1}
-              className="tab"
-              onClick={() => onActividad(a.id)}
-              onKeyDown={(e) => teclas(e, i)}
-            >
-              {a.label}
-            </button>
-          ))}
+        <div className="best__controles">
+          {selector}
+
+          <div className="tabs" role="tablist" aria-label="Actividad">
+            {listaActividades.map((a, i) => (
+              <button
+                key={a.id}
+                ref={(el) => { tabs.current[i] = el }}
+                type="button"
+                role="tab"
+                id={`tab-${a.id}`}
+                aria-selected={a.id === actividad}
+                aria-controls="panel-dias"
+                tabIndex={a.id === actividad ? 0 : -1}
+                className="tab"
+                onClick={() => onActividad(a.id)}
+                onKeyDown={(e) => teclas(e, i)}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
         </div>
       </Reveal>
 

@@ -20,6 +20,33 @@ type CampoLimite =
   | 'uvMaximo'
 
 const redondear1 = (n: number) => Math.round(n * 10) / 10
+const acotar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+
+type EstiloLimite = 'exigente' | 'estandar' | 'flexible'
+
+const ESTILOS: { id: EstiloLimite; label: string; titulo: string }[] = [
+  { id: 'exigente', label: 'Exigente', titulo: 'Menos tolerancia a lluvia, viento o calor/frío' },
+  { id: 'estandar', label: 'Estándar', titulo: 'Valores recomendados para la actividad' },
+  { id: 'flexible', label: 'Flexible', titulo: 'Mayor tolerancia a condiciones cambiantes' },
+]
+
+function conEstilo(def: LimiteActividad, estilo: EstiloLimite): LimiteActividad {
+  if (estilo === 'estandar') return { ...def }
+  const deltaLluvia = estilo === 'exigente' ? -10 : 15
+  const deltaViento = estilo === 'exigente' ? -5 : 10
+  const deltaTemp = estilo === 'exigente' ? 2 : -4
+  const deltaUv = estilo === 'exigente' ? -1 : 2
+  const tempMin = redondear1(acotar(def.temperaturaMinimaC + deltaTemp, -20, 40))
+  const tempMax = redondear1(acotar(def.temperaturaMaximaC - deltaTemp, tempMin + 2, 50))
+  return {
+    ...def,
+    lluviaMaximaPct: Math.round(acotar(def.lluviaMaximaPct + deltaLluvia, 0, 100)),
+    vientoMaximoKmh: Math.round(acotar(def.vientoMaximoKmh + deltaViento, 5, 100)),
+    temperaturaMinimaC: tempMin,
+    temperaturaMaximaC: tempMax,
+    uvMaximo: Math.round(acotar(def.uvMaximo + deltaUv, 1, 12)),
+  }
+}
 
 export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: Props) {
   const baseId = useId()
@@ -57,10 +84,10 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
     }
   }
 
-  const restablecer = (act: ActividadId) => {
+  const aplicarEstilo = (act: ActividadId, estilo: EstiloLimite) => {
     limpiarBorradoresDe(act)
-    const def = { ...defectoDe(act) }
-    onCambio(valor.map((v) => (v.actividad === act ? def : v)))
+    const ajustado = conEstilo(defectoDe(act), estilo)
+    onCambio(valor.map((v) => (v.actividad === act ? ajustado : v)))
   }
 
   const actualizarCampo = (act: ActividadId, campo: CampoLimite, texto: string, esTemp: boolean) => {
@@ -81,18 +108,20 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
     return String(esTemp ? redondear1(aUnidad(crudo, unidad)) : crudo)
   }
 
-  const campos: { key: CampoLimite; label: string; step: number; esTemp: boolean }[] = [
-    { key: 'lluviaMaximaPct', label: 'Lluvia máxima (%)', step: 5, esTemp: false },
-    { key: 'vientoMaximoKmh', label: 'Viento máximo (km/h)', step: 5, esTemp: false },
-    { key: 'temperaturaMinimaC', label: `Temperatura mínima (${sufijo})`, step: 1, esTemp: true },
-    { key: 'temperaturaMaximaC', label: `Temperatura máxima (${sufijo})`, step: 1, esTemp: true },
-    { key: 'uvMaximo', label: 'Índice UV máximo', step: 1, esTemp: false },
+  const campos: { key: CampoLimite; label: string; pista: string; step: number; esTemp: boolean }[] = [
+    { key: 'lluviaMaximaPct', label: 'Lluvia máxima (%)', pista: 'Encima de esto avisará lluvia', step: 5, esTemp: false },
+    { key: 'vientoMaximoKmh', label: 'Viento máximo (km/h)', pista: 'Ráfaga máxima tolerable', step: 5, esTemp: false },
+    { key: 'temperaturaMinimaC', label: `Temperatura mínima (${sufijo})`, pista: 'Debajo de esto marca frío', step: 1, esTemp: true },
+    { key: 'temperaturaMaximaC', label: `Temperatura máxima (${sufijo})`, pista: 'Encima de esto marca calor', step: 1, esTemp: true },
+    { key: 'uvMaximo', label: 'Índice UV máximo', pista: 'Desde aquí conviene protegerse', step: 1, esTemp: false },
   ]
 
   return (
     <fieldset className="limites">
       <legend className="field__label">Actividades y límites</legend>
-      <p className="field__hint">Activa una o varias actividades para personalizar sus umbrales.</p>
+      <p className="field__hint">
+        Activa las actividades que te gustan y elige un estilo rápido o ajusta los topes. Si un día supera cualquiera de estos valores, bajará su puntaje en «Mejor día».
+      </p>
       {listaError && <span className="field__error">{listaError}</span>}
 
       {ACTIVIDADES.map((act) => {
@@ -113,8 +142,22 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
 
             {item && (
               <>
+                <div className="limites__estilos" role="group" aria-label={`Estilo rápido para ${act.label}`}>
+                  <span className="limites__estilos-label">Estilo rápido:</span>
+                  {ESTILOS.map((est) => (
+                    <button
+                      key={est.id}
+                      type="button"
+                      className="btn btn--soft limites__estilo-btn"
+                      title={est.titulo}
+                      onClick={() => aplicarEstilo(act.id, est.id)}
+                    >
+                      {est.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="limites__campos">
-                  {campos.map(({ key, label, step, esTemp }) => {
+                  {campos.map(({ key, label, pista, step, esTemp }) => {
                     const inputId = `${baseId}-${act.id}-${key}`
                     const errCampo = errores[`actividades[${idx}].${key}`]?.[0]
                     return (
@@ -131,15 +174,22 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
                             aria-describedby={errCampo ? `${inputId}-err` : undefined}
                           />
                         </div>
+                        <span className="limites__pista">{pista}</span>
                         {errCampo && <span id={`${inputId}-err`} className="field__error">{errCampo}</span>}
                       </div>
                     )
                   })}
                 </div>
+                <p className="limites__resumen">
+                  Te avisaremos si llueve más de {item.lluviaMaximaPct}%, hay viento mayor a {item.vientoMaximoKmh} km/h,
+                  UV mayor a {item.uvMaximo} o la temperatura sale de{' '}
+                  {redondear1(aUnidad(item.temperaturaMinimaC, unidad))} {sufijo} a{' '}
+                  {redondear1(aUnidad(item.temperaturaMaximaC, unidad))} {sufijo}.
+                </p>
                 <button
                   type="button"
                   className="btn btn--soft limites__reset"
-                  onClick={() => restablecer(act.id)}
+                  onClick={() => aplicarEstilo(act.id, 'estandar')}
                 >
                   <RotateCcw size={16} aria-hidden="true" /> Restablecer valores
                 </button>

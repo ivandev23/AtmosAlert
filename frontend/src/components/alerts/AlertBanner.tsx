@@ -5,7 +5,8 @@ import type { Estado } from '../../hooks/useFetch'
 import { diaHoraDe } from '../../lib/format'
 import { Dialogo } from '../ui/Dialogo'
 import { Skeleton } from '../ui/Skeleton'
-import { AlertaIlustracion, detalleDeAlerta } from './AlertaIlustracion'
+import { detalleDeAlerta } from '../../lib/alertas'
+import { AlertaIlustracion } from './AlertaIlustracion'
 import './alertas.css'
 
 interface Props {

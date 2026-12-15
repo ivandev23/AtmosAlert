@@ -6,7 +6,8 @@ import {
 import type { ActividadId, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
-import { listarFavoritos } from '../services/favoritosService'
+import { ApiError } from '../services/api'
+import { borrarFavorito, crearFavorito, getActividades, listarFavoritos } from '../services/favoritosService'
 import { CIUDADES } from '../lib/cities'
 import { categoriaCielo } from '../lib/weather'
 import { navegar } from '../lib/router'
@@ -39,15 +40,6 @@ const secciones = [
   { id: 'estadisticas', label: 'Estadísticas', icon: ChartColumn },
 ] as const
 
-const titulos: Record<Vista, { titulo: string; sub: string }> = {
-  mapa: { titulo: 'Mapa', sub: 'Radar de precipitación y viento en EE. UU.' },
-  pronostico: { titulo: 'Pronóstico', sub: 'Busca una ciudad y revisa su clima' },
-  'mejor-dia': { titulo: 'Mejor día para ir', sub: 'Según tu actividad favorita' },
-  favoritos: { titulo: 'Lugares favoritos', sub: 'Clima actual y límites por actividad' },
-  estadisticas: { titulo: 'Máximas y mínimas', sub: 'Temperaturas de los próximos días' },
-  perfil: { titulo: 'Perfil', sub: 'Tus datos, unidad de temperatura y foto' },
-}
-
 type PronosticoHook = ReturnType<typeof usePronostico>
 type LluviaHook = ReturnType<typeof useLluvia>
 type AlertasHook = ReturnType<typeof useAlertas>
@@ -62,7 +54,6 @@ export default function AppShell() {
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
-  const { titulo, sub } = titulos[vista]
   const categoria = ciclonActivo && vista === 'pronostico'
     ? 'tormenta'
     : pronostico.estado.status === 'ready'
@@ -115,13 +106,13 @@ export default function AppShell() {
         <div className="app__side-foot">
           <button
             type="button"
-            className="app__navitem"
+            className="app__navitem app__navitem--perfil"
             aria-label="Perfil"
             aria-current={vista === 'perfil' ? 'page' : undefined}
             onClick={() => setVista('perfil')}
-            title="Perfil"
+            title={usuario ? `${usuario.nombre || usuario.email} · Perfil` : 'Perfil'}
           >
-            <UserRound size={22} aria-hidden="true" />
+            {usuario ? <Avatar usuario={usuario} tamano={34} /> : <UserRound size={22} aria-hidden="true" />}
           </button>
           <button
             type="button"
@@ -139,28 +130,6 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
-        {/* El mapa usa toda la altura: sin barra superior, solo la lateral. */}
-        {vista !== 'pronostico' && vista !== 'mapa' && (
-          <header className="app__topbar">
-            <div>
-              <p className="app__eyebrow">AtmosAlert</p>
-              <h1 className="app__title">{titulo}</h1>
-              <p className="app__sub">{sub}</p>
-            </div>
-            <div className="app__user">
-              <span className="app__user-text">
-                <strong title={usuario?.email}>{usuario?.nombre || usuario?.email}</strong>
-                <span>{usuario?.nombre ? usuario.email : 'Sesión iniciada'}</span>
-              </span>
-              {usuario ? (
-                <Avatar usuario={usuario} tamano={42} />
-              ) : (
-                <span className="app__avatar" aria-hidden="true"><UserRound size={20} /></span>
-              )}
-            </div>
-          </header>
-        )}
-
         <section className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}>
           <AnimatePresence mode="wait">
             <motion.div
@@ -249,6 +218,52 @@ function VistaPronostico({
   onVolverMapa: () => void
   onSalirCiclon: () => void
 }) {
+  const [favoritos, setFavoritos] = useState<Favorito[]>([])
+  const [guardandoFav, setGuardandoFav] = useState(false)
+  const [avisoFav, setAvisoFav] = useState<{ texto: string; error: boolean } | null>(null)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    listarFavoritos(ctrl.signal)
+      .then((res) => setFavoritos(res.favoritos))
+      .catch(() => {
+        /* sin sesión o sin favoritos aún */
+      })
+    return () => ctrl.abort()
+  }, [ubicacion.id])
+
+  const favoritoMatch = favoritos.find(
+    (f) => Math.abs(f.latitud - ubicacion.lat) < 0.01 && Math.abs(f.longitud - ubicacion.lon) < 0.01,
+  )
+
+  const alternarFavorito = async () => {
+    if (guardandoFav) return
+    setGuardandoFav(true)
+    setAvisoFav(null)
+    try {
+      if (favoritoMatch) {
+        await borrarFavorito(favoritoMatch.id)
+        setFavoritos((prev) => prev.filter((f) => f.id !== favoritoMatch.id))
+        setAvisoFav({ texto: 'Quitado de favoritos.', error: false })
+      } else {
+        const actividades = await getActividades()
+        const creado = await crearFavorito({
+          nombre: ubicacion.nombre,
+          latitud: ubicacion.lat,
+          longitud: ubicacion.lon,
+          actividades,
+        })
+        setFavoritos((prev) => [...prev, creado])
+        setAvisoFav({ texto: 'Guardado en tus favoritos.', error: false })
+      }
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : 'No se pudo actualizar favoritos.'
+      setAvisoFav({ texto: msg, error: true })
+    } finally {
+      setGuardandoFav(false)
+    }
+  }
+
   return (
     <div className={`pronostico-app${ciclon ? ' pronostico-app--ciclon' : ''}`}>
       <div className="pronostico-app__scroll">
@@ -264,8 +279,18 @@ function VistaPronostico({
             conFondo={false}
             ubicacion={ubicacion}
             pronostico={pronostico.estado}
-            onSelect={onSelect}
+            onSelect={(u) => {
+              setAvisoFav(null)
+              onSelect(u)
+            }}
             onRetry={pronostico.reintentar}
+            favorito={{
+              esFavorito: Boolean(favoritoMatch),
+              guardando: guardandoFav,
+              mensaje: avisoFav?.texto ?? null,
+              error: avisoFav?.error,
+              onAlternar: alternarFavorito,
+            }}
           />
         )}
         <div className="pronostico-app__content">

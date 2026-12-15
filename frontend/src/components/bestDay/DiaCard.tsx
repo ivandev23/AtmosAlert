@@ -17,17 +17,35 @@ const fmtGrados = (v: number, u: Unidad) => `${Math.round(aUnidad(v, u) * 10) / 
 interface SenalesClima {
   viento: boolean
   uvAlto: boolean
+  esInvernal: boolean
   clima: ClimaFoto
   nivel: NivelFoto
+}
+
+const CLIMA_POR_CATEGORIA_ALERTA: Record<string, ClimaFoto> = {
+  invierno: 'frio',
+  inundacion: 'lluvia',
+  tormenta: 'lluvia',
+  calor: 'calor',
+  viento: 'viento',
+  costa: 'viento',
 }
 
 function evaluarSenales(d: DiaEvaluado, estado: EstadoIlustracion | null): SenalesClima {
   const motivo = d.motivo.toLowerCase()
   const viento = motivo.includes('viento')
   const uvAlto = motivo.includes('uv')
+  const bajoCeroConPrecip = d.temperaturaMax <= 2 && d.probabilidadLluvia > d.limiteLluvia
+  const esInvernal =
+    d.alertaCategoria === 'invierno' ||
+    bajoCeroConPrecip ||
+    estado === 'frio' ||
+    d.temperaturaMin < d.limiteTemperaturaMin
 
   let clima: ClimaFoto = 'normal'
-  if (estado === 'lluvia' || d.probabilidadLluvia > d.limiteLluvia) {
+  if (d.alertaCategoria === 'invierno' || bajoCeroConPrecip) {
+    clima = 'frio'
+  } else if (estado === 'lluvia' || d.probabilidadLluvia > d.limiteLluvia) {
     clima = 'lluvia'
   } else if (estado === 'calor' || d.temperaturaMax > d.limiteTemperaturaMax || uvAlto) {
     clima = 'calor'
@@ -35,20 +53,30 @@ function evaluarSenales(d: DiaEvaluado, estado: EstadoIlustracion | null): Senal
     clima = 'frio'
   } else if (viento) {
     clima = 'viento'
-  } else if (d.hayAlerta && d.codigoClima >= 51) {
-    clima = 'lluvia'
+  } else if (d.hayAlerta) {
+    clima = (d.alertaCategoria && CLIMA_POR_CATEGORIA_ALERTA[d.alertaCategoria]) || (d.codigoClima >= 51 ? 'lluvia' : 'normal')
   }
 
   let nivel: NivelFoto = 'normal'
-  if (d.hayAlerta || d.recomendacion === 'no_conviene') {
+  if (clima === 'frio') {
+    nivel = 'frio'
+  } else if (d.hayAlerta || d.recomendacion === 'no_conviene') {
     nivel = 'peligro'
+  } else if (uvAlto && estado !== 'lluvia' && estado !== 'calor') {
+    nivel = 'uv'
   } else if (d.recomendacion === 'con_precaucion' || clima !== 'normal') {
     nivel = 'precaucion'
   }
-  return { viento, uvAlto, clima, nivel }
+
+  return { viento, uvAlto, esInvernal, clima, nivel }
 }
 
 function descripcionEstado(d: DiaEvaluado, estado: EstadoIlustracion | null, senales: SenalesClima): string {
+  if (senales.clima === 'frio' && (d.alertaCategoria === 'invierno' || (d.temperaturaMax <= 2 && d.probabilidadLluvia > d.limiteLluvia))) {
+    return d.probabilidadLluvia > d.limiteLluvia
+      ? `Clima invernal · ${Math.round(d.probabilidadLluvia)}%`
+      : 'Clima invernal'
+  }
   if (estado === 'soleado' && !senales.viento && !senales.uvAlto) return 'Día despejado'
   if (estado === 'lluvia') return `Lluvia ${Math.round(d.probabilidadLluvia)}%`
   if (estado === 'calor') return 'Calor intenso'
@@ -59,14 +87,20 @@ function descripcionEstado(d: DiaEvaluado, estado: EstadoIlustracion | null, sen
   return ''
 }
 
-const MENSAJES_ALERTA: Record<ActividadId, string> = {
-  correr: 'Alerta vigente: evita correr al aire libre y entrena en interior.',
-  moto: 'Alerta vigente: evita salir en moto por riesgo en la vía.',
-  picnic: 'Alerta vigente: suspende el picnic al aire libre y busca refugio.',
-  viaje: 'Alerta vigente: aplaza el viaje por carretera si no es urgente.',
-  ciclismo: 'Alerta vigente: no salgas a rodar hasta que cese el aviso.',
-  playa: 'Alerta vigente: aléjate de la costa y no ingreses al mar.',
-  senderismo: 'Alerta vigente: evita senderos de montaña por riesgo climático.',
+const ACCIONES_ALERTA: Record<ActividadId, string> = {
+  correr: 'evita correr al aire libre y entrena en interior.',
+  moto: 'evita salir en moto por riesgo en la vía.',
+  picnic: 'suspende el picnic al aire libre y busca refugio.',
+  viaje: 'aplaza el viaje por carretera si no es urgente.',
+  ciclismo: 'no salgas a rodar hasta que cese el aviso.',
+  playa: 'aléjate de la costa y no ingreses al mar.',
+  senderismo: 'evita senderos de montaña por riesgo climático.',
+}
+
+function extraerNombreAlerta(d: DiaEvaluado): string | null {
+  if (d.alertaEvento?.trim()) return d.alertaEvento.trim()
+  const match = d.motivo.match(/Alerta vigente:\s*([^.]+)/i)
+  return match ? match[1].trim() : null
 }
 
 const MENSAJES_LLUVIA: Record<ActividadId, string> = {
@@ -167,7 +201,11 @@ function textoRecomendacion(
   unidad: Unidad,
   senales: SenalesClima,
 ): string {
-  if (d.hayAlerta) return MENSAJES_ALERTA[actividad]
+  if (d.hayAlerta) {
+    const nombre = extraerNombreAlerta(d)
+    const prefijo = nombre ? `Alerta vigente (${nombre})` : 'Alerta vigente'
+    return `${prefijo}: ${ACCIONES_ALERTA[actividad]}`
+  }
   if (estado === 'lluvia') return MENSAJES_LLUVIA[actividad]
 
   const maxG = fmtGrados(d.temperaturaMax, unidad)

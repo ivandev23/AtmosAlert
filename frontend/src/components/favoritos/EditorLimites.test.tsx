@@ -57,4 +57,23 @@ describe('EditorLimites', () => {
     expect(ultimo.temperaturaMinimaC).toBeCloseTo(10, 5)
     expect(ultimo.temperaturaMaximaC).toBe(24.77)
   })
+
+  it('ofrece estilos rápidos (Exigente / Estándar / Flexible) y resumen claro en español', () => {
+    const onCambio = vi.fn()
+    render(
+      <EditorLimites valor={[POR_DEFECTO[0]]} porDefecto={POR_DEFECTO} unidad="C" errores={{}} onCambio={onCambio} />,
+    )
+
+    expect(screen.getByText(/Te avisaremos si llueve más de 30%/i)).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Flexible/i }))
+    const flexible = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
+    expect(flexible.lluviaMaximaPct).toBeGreaterThan(POR_DEFECTO[0].lluviaMaximaPct)
+    expect(flexible.vientoMaximoKmh).toBeGreaterThan(POR_DEFECTO[0].vientoMaximoKmh)
+
+    fireEvent.click(screen.getByRole('button', { name: /Exigente/i }))
+    const exigente = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
+    expect(exigente.lluviaMaximaPct).toBeLessThan(POR_DEFECTO[0].lluviaMaximaPct)
+    expect(exigente.vientoMaximoKmh).toBeLessThan(POR_DEFECTO[0].vientoMaximoKmh)
+  })
 })

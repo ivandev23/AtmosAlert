@@ -53,7 +53,7 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(screen.getByText(/12 °C – 21 °C · Día despejado/)).not.toBeNull()
   })
 
-  it('día frío en Correr muestra foto de frío para correr, marco de aviso y temperatura mínima en °C', () => {
+  it('día frío en Correr muestra foto de frío, marco azul con copo de nieve y temperatura mínima en °C', () => {
     vi.useFakeTimers()
     const { container } = pintar({
       puntaje: 79,
@@ -72,7 +72,7 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     expect(foto).not.toBeNull()
     expect(foto?.dataset.estado).toBe('correr-frio')
     expect(foto?.getAttribute('src')).toContain('actividad-correr-frio')
-    expect(container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
+    expect(container.querySelector('.ilu__marco--frio .ilu__aviso')).not.toBeNull()
     expect(screen.getByText(/1 °C – 12 °C · Hace frío, sal abrigado/)).not.toBeNull()
     expect(screen.getByText(/1 °C.*capas térmicas ligeras y guantes/i)).not.toBeNull()
   })
@@ -151,27 +151,57 @@ describe('DiaCard · indicador óptimo y tooltip adaptado por categoría', () =>
     fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
     const fotoUv = playa.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
     expect(fotoUv?.dataset.estado).toBe('playa-calor')
-    expect(playa.container.querySelector('.ilu__marco--precaucion .ilu__aviso')).not.toBeNull()
+    expect(playa.container.querySelector('.ilu__marco--uv .ilu__aviso')).not.toBeNull()
     expect(screen.getByText(/bloqueador FPS 50\+/i)).not.toBeNull()
   })
 
-  it('día no_conviene o con alerta de tormenta muestra marco de peligro sobre la foto de lluvia de la categoría', () => {
+  it('día no_conviene o con alerta nombra la alerta traducida en el tooltip y usa marco azul en alerta invernal', () => {
     const { container } = pintar(
       {
         puntaje: 35,
         recomendacion: 'no_conviene',
         etiqueta: 'No conviene',
         hayAlerta: true,
+        alertaEvento: 'Vigilancia de inundaciones',
+        alertaCategoria: 'inundacion',
         codigoClima: 95,
-        motivo: 'Hay una alerta meteorológica activa.',
+        probabilidadLluvia: 96,
+        limiteLluvia: 30,
+        motivo: 'Alerta vigente: Vigilancia de inundaciones. Probabilidad de lluvia de 96%.',
       },
-      'senderismo',
+      'correr',
     )
     fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
     const foto = container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
-    expect(foto?.dataset.estado).toBe('senderismo-lluvia')
+    expect(foto?.dataset.estado).toBe('correr-lluvia')
     expect(container.querySelector('.ilu__marco--peligro .ilu__aviso')).not.toBeNull()
-    expect(screen.getByText(/evita senderos de montaña/i)).not.toBeNull()
+    expect(screen.getByText(/Alerta vigente \(Vigilancia de inundaciones\)/i)).not.toBeNull()
+    cleanup()
+
+    const invierno = pintar(
+      {
+        puntaje: 30,
+        recomendacion: 'no_conviene',
+        etiqueta: 'No conviene',
+        hayAlerta: true,
+        alertaEvento: 'Aviso de clima invernal',
+        alertaCategoria: 'invierno',
+        temperaturaMin: -16.1,
+        temperaturaMax: -11.7,
+        limiteTemperaturaMin: 16,
+        probabilidadLluvia: 100,
+        limiteLluvia: 15,
+        codigoClima: 75,
+        motivo: 'Alerta vigente: Aviso de clima invernal. Mínima de -16.1 °C.',
+      },
+      'picnic',
+    )
+    fireEvent.pointerEnter(screen.getByRole('article'), { pointerType: 'mouse' })
+    const fotoInv = invierno.container.querySelector('.tip__burbuja .ilu__foto') as HTMLImageElement | null
+    expect(fotoInv?.dataset.estado).toBe('picnic-frio')
+    expect(invierno.container.querySelector('.ilu__marco--frio .ilu__aviso')).not.toBeNull()
+    expect(screen.getByText(/-16\.1 °C – -11\.7 °C · Clima invernal/)).not.toBeNull()
+    expect(screen.getByText(/Alerta vigente \(Aviso de clima invernal\)/i)).not.toBeNull()
   })
 
   it('calor intenso en Viaje y frío en Senderismo muestran imágenes de calor y frío respectivamente', () => {

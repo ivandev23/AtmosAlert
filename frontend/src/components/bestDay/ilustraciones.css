@@ -74,6 +74,18 @@
   box-shadow: 0 6px 16px rgb(239 68 68 / 45%);
 }
 
+.ilu__marco--frio .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #bae6fd, #0284c7);
+  box-shadow: 0 6px 16px rgb(2 132 199 / 45%);
+}
+
+.ilu__marco--uv .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #e9d5ff, #9333ea);
+  box-shadow: 0 6px 16px rgb(147 51 234 / 45%);
+}
+
 .ilu__aviso {
   position: absolute;
   top: -5px;
@@ -95,6 +107,14 @@
 
 .ilu__marco--peligro .ilu__aviso {
   background: #dc2626;
+}
+
+.ilu__marco--frio .ilu__aviso {
+  background: #0284c7;
+}
+
+.ilu__marco--uv .ilu__aviso {
+  background: #9333ea;
 }
 
 .ilu__foto {

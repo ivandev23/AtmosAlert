@@ -1,4 +1,4 @@
-import { Check, CircleX, TriangleAlert } from 'lucide-react'
+import { Check, CircleX, Snowflake, Sun, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ActividadId } from '../../types'
 import calorFoto from '../../assets/calor-extremo.webp'
@@ -25,7 +25,7 @@ import correrFrioFoto from '../../assets/actividad-correr-frio.webp'
 import motoFrioFoto from '../../assets/actividad-moto-frio.webp'
 import './ilustraciones.css'
 
-export type NivelFoto = 'normal' | 'precaucion' | 'peligro'
+export type NivelFoto = 'normal' | 'precaucion' | 'peligro' | 'frio' | 'uv'
 export type ClimaFoto = 'normal' | 'lluvia' | 'calor' | 'frio' | 'viento'
 
 interface FotoConfig {
@@ -104,6 +104,13 @@ export function IndicadorOptimo({ retraso = 0 }: { retraso?: number }) {
   )
 }
 
+const ICONOS_NIVEL = {
+  peligro: CircleX,
+  frio: Snowflake,
+  uv: Sun,
+  precaucion: TriangleAlert,
+} as const
+
 /** Foto editorial acorde al clima real (lluvia, calor, frío, viento o normal) y marco visual de alerta. */
 export function FotoEstadoDia({
   actividad,
@@ -117,14 +124,14 @@ export function FotoEstadoDia({
   const esAdverso = nivel !== 'normal'
   const config = clima === 'normal' ? FOTOS_NORMAL[actividad] : (FOTOS_POR_CLIMA[clima][actividad] ?? FOTOS_NORMAL[actividad])
   const clave = clima === 'normal' ? actividad : `${actividad}-${clima}`
-  const IconoAviso = nivel === 'peligro' ? CircleX : TriangleAlert
+  const IconoAviso = nivel === 'normal' ? null : ICONOS_NIVEL[nivel]
 
   return (
     <span className={`ilu__marco ilu__marco--${nivel}`} aria-hidden="true">
       <span className="ilu__diagonal">
         <img className="ilu__foto" src={config.foto} alt="" data-estado={clave} />
       </span>
-      {esAdverso && (
+      {esAdverso && IconoAviso && (
         <span className="ilu__aviso">
           <IconoAviso size={13} strokeWidth={2.5} />
         </span>

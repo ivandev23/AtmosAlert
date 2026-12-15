@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { CalendarCheck, CircleAlert, Cpu, LocateFixed, MapPin, Radio } from 'lucide-react'
+import { CalendarCheck, CircleAlert, Cpu, LocateFixed, MapPin, Radio, Star } from 'lucide-react'
 import type { Pronostico, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { categoriaCielo, etiquetaClima } from '../../lib/weather'
@@ -13,15 +13,24 @@ import { ErrorCard } from '../ui/ErrorCard'
 import { Sky } from './Sky'
 import { BuscadorLugares } from './BuscadorLugares'
 
+export interface FavoritoHero {
+  esFavorito: boolean
+  guardando: boolean
+  mensaje?: string | null
+  error?: boolean
+  onAlternar: () => void
+}
+
 interface Props {
   ubicacion: Ubicacion
   pronostico: Estado<Pronostico>
   onSelect: (u: Ubicacion) => void
   onRetry: () => void
   conFondo?: boolean
+  favorito?: FavoritoHero
 }
 
-export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true }: Props) {
+export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true, favorito }: Props) {
   const reducido = useReducedMotion()
   const unidad = useUnidad()
   const geo = useGeolocalizacion(onSelect)
@@ -57,11 +66,38 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
 
       <div className="hero__inner">
         <motion.div className="hero__panel" {...entrada(0)}>
-          <p className="hero__place">
-            <MapPin size={18} aria-hidden="true" />
-            <span id="hero-ciudad">{ubicacion.nombre}</span>
-            {detalleLugar && <small className="hero__place-sub">{detalleLugar}</small>}
-          </p>
+          <div className="hero__head">
+            <p className="hero__place">
+              <MapPin size={18} aria-hidden="true" />
+              <span id="hero-ciudad">{ubicacion.nombre}</span>
+              {detalleLugar && <small className="hero__place-sub">{detalleLugar}</small>}
+            </p>
+            {favorito && (
+              <button
+                type="button"
+                className={`hero__fav-btn${favorito.esFavorito ? ' hero__fav-btn--activo' : ''}`}
+                aria-label={
+                  favorito.esFavorito
+                    ? `Quitar ${ubicacion.nombre} de favoritos`
+                    : `Guardar ${ubicacion.nombre} en favoritos`
+                }
+                aria-pressed={favorito.esFavorito}
+                title={favorito.esFavorito ? 'Guardado en favoritos (clic para quitar)' : 'Guardar en favoritos'}
+                disabled={favorito.guardando}
+                onClick={favorito.onAlternar}
+              >
+                <Star size={22} fill={favorito.esFavorito ? 'currentColor' : 'none'} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {favorito?.mensaje && (
+            <p
+              className={`hero__fav-msg${favorito.error ? ' hero__fav-msg--error' : ''}`}
+              role={favorito.error ? 'alert' : 'status'}
+            >
+              {favorito.mensaje}
+            </p>
+          )}
 
           <AnimatePresence mode="wait">
             <motion.div
