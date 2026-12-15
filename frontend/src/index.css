@@ -872,6 +872,53 @@ button { cursor: pointer; }
 
 .lluvia__dia-datos strong { font-size: 15px; color: var(--text); }
 
+/*
+ * En móvil siete filas ocupan una pantalla entera: los días pasan a una tira de tarjetas que se
+ * desliza en horizontal, y la siguiente asoma para que se note que hay más.
+ */
+@media (max-width: 640px) {
+  .lluvia.card { padding: var(--s2); }
+
+  /* La tira llega hasta el borde de la tarjeta para ganar ancho; el relleno vuelve dentro del scroll. */
+  .lluvia__dias {
+    flex-direction: row;
+    gap: 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--s2);
+    scrollbar-width: none;
+    padding: 2px var(--s2) 6px;
+    margin: 0 calc(-1 * var(--s2));
+  }
+
+  .lluvia__dias::-webkit-scrollbar { display: none; }
+
+  .lluvia__dia {
+    flex: 0 0 calc((100% - 2 * var(--s2) - 30px) / 3.3);
+    min-width: 92px;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 8px;
+    padding: 12px 6px 10px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    text-align: center;
+    scroll-snap-align: start;
+  }
+
+  .lluvia__dia-nombre { order: -1; justify-content: center; }
+  .lluvia__dia-datos { align-items: center; font-size: 12px; line-height: 1.35; }
+  .lluvia__dia-datos strong { font-size: 16px; }
+  .lluvia__dia-sep { display: none; }
+  .lluvia__dia-estado { display: block; }
+
+  /* Con .lluvia delante para ganar a las reglas base del pie, que están más abajo en el archivo. */
+  .lluvia .lluvia__pie { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .lluvia .lluvia__pie span { display: block; }
+  .lluvia .lluvia__pie svg { margin-right: 4px; vertical-align: -2px; }
+}
+
 .lluvia__pie {
   display: flex;
   flex-wrap: wrap;

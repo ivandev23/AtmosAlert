@@ -52,10 +52,10 @@ describe('RainForecast · 7 días', () => {
     expect(within(hoy).getByRole('img', { name: 'Día seco' })).toBeTruthy()
     expect(within(hoy).getByText('Hoy')).toBeTruthy()
     expect(within(hoy).getByText('0.0 mm')).toBeTruthy()
-    expect(within(hoy).getByText('5% máx. · Seco')).toBeTruthy()
+    expect(hoy.textContent).toContain('5% máx. · Seco')
 
     expect(within(ligera).getByRole('img', { name: 'Lluvia ligera' })).toBeTruthy()
-    expect(within(ligera).getByText('40% máx. · Con lluvia')).toBeTruthy()
+    expect(ligera.textContent).toContain('40% máx. · Con lluvia')
     expect(within(moderada).getByRole('img', { name: 'Lluvia moderada' })).toBeTruthy()
     expect(within(fuerte).getByRole('img', { name: 'Lluvia fuerte' })).toBeTruthy()
     expect(within(fuerte).getByText('14 mm')).toBeTruthy()

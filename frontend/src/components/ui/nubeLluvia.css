@@ -1,31 +1,63 @@
-/* Paleta de los íconos de clima. En modo claro la nube no es blanca pura para no perderse sobre el vidrio. */
+/*
+ * Paleta de los íconos de clima. La nube es casi blanca, con un degradado gris azulado en la base,
+ * y el recuadro de cielo le da contraste sobre el vidrio claro de Home y App.
+ */
 :root {
-  --icon-cloud-top: #e2e9f2;
-  --icon-cloud-bottom: #9fb1c7;
-  --icon-cloud-storm-top: #9aa9bd;
-  --icon-cloud-storm-bottom: #5b6b82;
-  --icon-drop: #0aa6c4;
-  --icon-sun: #f6b63a;
-  --icon-shadow: rgb(20 33 61 / 22%);
+  --icon-cloud-top: #ffffff;
+  --icon-cloud-bottom: #d5e3ef;
+  --icon-cloud-storm-top: #dfe6ee;
+  --icon-cloud-storm-bottom: #9fb0c3;
+  --icon-drop: #8ee9ff;
+  --icon-sun: #ffc23d;
+  --icon-shadow: rgb(6 40 56 / 35%);
+
+  --icon-sky-clear-top: #6cc3e2;
+  --icon-sky-clear-bottom: #2b8db0;
+  --icon-sky-overcast-top: #9db7ca;
+  --icon-sky-overcast-bottom: #6a8ca6;
+  --icon-sky-light-top: #2f9bb5;
+  --icon-sky-light-bottom: #0b6e85;
+  --icon-sky-moderate-top: #1c7590;
+  --icon-sky-moderate-bottom: #0a4a5d;
+  --icon-sky-storm-top: #445a70;
+  --icon-sky-storm-bottom: #1d2c3d;
 }
 
 [data-theme='dark'] {
-  --icon-cloud-top: #d3dce8;
-  --icon-cloud-bottom: #8496ad;
-  --icon-cloud-storm-top: #7f8ea4;
-  --icon-cloud-storm-bottom: #46546a;
-  --icon-drop: #3fd3ee;
-  --icon-sun: #ffc857;
-  --icon-shadow: rgb(0 0 0 / 45%);
+  --icon-cloud-top: #eef3f8;
+  --icon-cloud-bottom: #b9c8d8;
+  --icon-drop: #5fdcf7;
+  --icon-shadow: rgb(0 0 0 / 50%);
+  --icon-sky-clear-top: #2a7d9c;
+  --icon-sky-clear-bottom: #165a74;
+  --icon-sky-overcast-top: #5d7488;
+  --icon-sky-overcast-bottom: #3c5164;
+  --icon-sky-light-top: #1b7a92;
+  --icon-sky-light-bottom: #0a5163;
+  --icon-sky-moderate-top: #135f75;
+  --icon-sky-moderate-bottom: #083846;
+  --icon-sky-storm-top: #33465a;
+  --icon-sky-storm-bottom: #141f2b;
 }
 
 .nube-lluvia {
   width: 44px;
   height: 44px;
   flex: none;
-  overflow: visible;
-  filter: drop-shadow(0 2px 3px var(--icon-shadow));
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgb(20 33 61 / 14%), inset 0 0 0 1px rgb(255 255 255 / 18%);
 }
+
+.nube-lluvia--cielo-despejado .nube-lluvia__cielo-alto { stop-color: var(--icon-sky-clear-top); }
+.nube-lluvia--cielo-despejado .nube-lluvia__cielo-bajo { stop-color: var(--icon-sky-clear-bottom); }
+.nube-lluvia--cielo-cubierto .nube-lluvia__cielo-alto { stop-color: var(--icon-sky-overcast-top); }
+.nube-lluvia--cielo-cubierto .nube-lluvia__cielo-bajo { stop-color: var(--icon-sky-overcast-bottom); }
+.nube-lluvia--cielo-ligera .nube-lluvia__cielo-alto { stop-color: var(--icon-sky-light-top); }
+.nube-lluvia--cielo-ligera .nube-lluvia__cielo-bajo { stop-color: var(--icon-sky-light-bottom); }
+.nube-lluvia--cielo-moderada .nube-lluvia__cielo-alto { stop-color: var(--icon-sky-moderate-top); }
+.nube-lluvia--cielo-moderada .nube-lluvia__cielo-bajo { stop-color: var(--icon-sky-moderate-bottom); }
+.nube-lluvia--cielo-fuerte .nube-lluvia__cielo-alto { stop-color: var(--icon-sky-storm-top); }
+.nube-lluvia--cielo-fuerte .nube-lluvia__cielo-bajo { stop-color: var(--icon-sky-storm-bottom); }
 
 .nube-lluvia__tono-alto { stop-color: var(--icon-cloud-top); }
 .nube-lluvia__tono-bajo { stop-color: var(--icon-cloud-bottom); }
@@ -33,9 +65,10 @@
 .nube-lluvia--fuerte .nube-lluvia__tono-bajo { stop-color: var(--icon-cloud-storm-bottom); }
 
 .nube-lluvia__sol { fill: var(--icon-sun); }
-.nube-lluvia__halo { opacity: 0.3; }
+.nube-lluvia__halo { opacity: 0.35; }
 
 .nube-lluvia__cuerpo {
+  filter: drop-shadow(0 1.5px 1.5px var(--icon-shadow));
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -44,7 +77,9 @@
 .nube-lluvia--fuerte .nube-lluvia__cuerpo { animation: nube-lluvia-vaiven 2.4s ease-in-out infinite; }
 
 .nube-lluvia__gota {
-  fill: var(--icon-drop);
+  stroke: var(--icon-drop);
+  stroke-width: 3.2;
+  stroke-linecap: round;
   transform-box: fill-box;
   transform-origin: 50% 0%;
   animation: nube-lluvia-gota var(--nube-lluvia-caida, 1.2s) linear infinite;
@@ -56,18 +91,18 @@
 
 @keyframes nube-lluvia-flota {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  50% { transform: translateY(-1.8px); }
 }
 
 @keyframes nube-lluvia-vaiven {
-  0%, 100% { transform: translateX(-3px) rotate(-1.5deg); }
-  50% { transform: translateX(3px) rotate(1.5deg); }
+  0%, 100% { transform: translateX(-1px) rotate(-1.5deg); }
+  50% { transform: translateX(1px) rotate(1.5deg); }
 }
 
 @keyframes nube-lluvia-gota {
-  0% { opacity: 0; transform: translateY(-6px); }
+  0% { opacity: 0; transform: translateY(-2px); }
   20% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(24px); }
+  100% { opacity: 0; transform: translateY(9px); }
 }
 
 /* Sin animación queda el dibujo quieto con todas sus gotas visibles: la intensidad se sigue leyendo. */

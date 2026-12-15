@@ -23,6 +23,8 @@ function ResumenDias({ dias }: { dias: DiaLluvia[] }) {
       ref={ref}
       className={`lluvia__dias${visible ? '' : ' lluvia__dias--pausado'}`}
       aria-label="Resumen de lluvia de 7 días"
+      // En móvil la lista se desliza en horizontal: con el foco, las flechas del teclado la mueven.
+      tabIndex={0}
     >
       {dias.map((dia, i) => {
         const info = clasificarDiaLluvia(dia.precipitacionMm, dia.probabilidadMaxLluvia)
@@ -36,7 +38,11 @@ function ResumenDias({ dias }: { dias: DiaLluvia[] }) {
             </div>
             <div className="lluvia__dia-datos">
               <strong>{formatearMm(dia.precipitacionMm)} mm</strong>
-              <span>{Math.round(dia.probabilidadMaxLluvia)}% máx. · {info.nivel === 'seco' ? 'Seco' : 'Con lluvia'}</span>
+              <span>
+                {Math.round(dia.probabilidadMaxLluvia)}% máx.
+                <span className="lluvia__dia-sep"> · </span>
+                <span className="lluvia__dia-estado">{info.nivel === 'seco' ? 'Seco' : 'Con lluvia'}</span>
+              </span>
             </div>
           </li>
         )

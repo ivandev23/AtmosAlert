@@ -47,7 +47,7 @@ describe('NubeLluvia', () => {
     expect(new Set(retrasos).size).toBe(retrasos.length)
   })
 
-  it('dos nubes en la misma página no comparten el id del degradado', () => {
+  it('dos nubes en la misma página no comparten ids de degradado', () => {
     render(
       <>
         <NubeLluvia nivel="seco" conSol={false} etiqueta="A" />
@@ -55,6 +55,20 @@ describe('NubeLluvia', () => {
       </>,
     )
     const ids = [...document.querySelectorAll('linearGradient')].map((g) => g.id)
-    expect(new Set(ids).size).toBe(2)
+    expect(ids.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('el cielo de fondo cambia con la intensidad', () => {
+    render(
+      <>
+        <NubeLluvia nivel="seco" conSol etiqueta="Día seco" />
+        <NubeLluvia nivel="fuerte" conSol={false} etiqueta="Lluvia fuerte" />
+      </>,
+    )
+    const cieloSeco = screen.getByRole('img', { name: 'Día seco' }).querySelector('.nube-lluvia__cielo')
+    const cieloFuerte = screen.getByRole('img', { name: 'Lluvia fuerte' }).querySelector('.nube-lluvia__cielo')
+    expect(cieloSeco?.getAttribute('class')).toContain('nube-lluvia__cielo--despejado')
+    expect(cieloFuerte?.getAttribute('class')).toContain('nube-lluvia__cielo--fuerte')
   })
 })

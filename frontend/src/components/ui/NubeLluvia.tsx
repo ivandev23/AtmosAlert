@@ -9,85 +9,89 @@ interface Props {
   className?: string
 }
 
-interface Gota {
-  x: number
-  alto: number
-  retraso: number
+interface Lluvia {
+  xs: number[]
+  largo: number
+  retrasos: number[]
 }
 
 // Retrasos sin orden para que las gotas no caigan en fila; la velocidad la pone el CSS por nivel.
-const GOTAS: Record<NivelLluviaDia, Gota[]> = {
-  seco: [],
-  ligera: [
-    { x: 86, alto: 12, retraso: 0 },
-    { x: 110, alto: 12, retraso: 0.7 },
-    { x: 134, alto: 12, retraso: 1.2 },
-  ],
-  moderada: [
-    { x: 72, alto: 16, retraso: 0 },
-    { x: 92, alto: 16, retraso: 0.45 },
-    { x: 112, alto: 16, retraso: 0.15 },
-    { x: 132, alto: 16, retraso: 0.65 },
-    { x: 152, alto: 16, retraso: 0.3 },
-  ],
-  fuerte: [
-    { x: 64, alto: 20, retraso: 0 },
-    { x: 80, alto: 20, retraso: 0.3 },
-    { x: 96, alto: 20, retraso: 0.12 },
-    { x: 112, alto: 20, retraso: 0.42 },
-    { x: 128, alto: 20, retraso: 0.2 },
-    { x: 144, alto: 20, retraso: 0.5 },
-    { x: 160, alto: 20, retraso: 0.06 },
-  ],
+const LLUVIA: Record<Exclude<NivelLluviaDia, 'seco'>, Lluvia> = {
+  ligera: { xs: [25, 33, 41], largo: 6, retrasos: [0, 0.7, 1.2] },
+  moderada: { xs: [21, 27, 33, 39, 45], largo: 7, retrasos: [0, 0.45, 0.15, 0.65, 0.3] },
+  fuerte: { xs: [18, 23.5, 29, 34.5, 40, 45.5, 51], largo: 8, retrasos: [0, 0.3, 0.12, 0.42, 0.2, 0.5, 0.06] },
 }
 
-/** Nubecita del pronóstico: misma silueta que WeatherCloud, con degradado y gotas según la intensidad. */
+type Cielo = 'despejado' | 'cubierto' | Exclude<NivelLluviaDia, 'seco'>
+
+/**
+ * Ícono de lluvia diaria: nube blanca rellena sobre un recuadro de cielo.
+ * El cielo lleva el color de la intensidad para que la nube blanca se lea sobre los fondos de vidrio claros.
+ */
 export function NubeLluvia({ nivel, conSol, etiqueta, className }: Props) {
-  const idDegradado = `nube-${useId().replace(/:/g, '')}`
-  const gotas = GOTAS[nivel]
+  const base = useId().replace(/:/g, '')
+  const idCielo = `cielo-${base}`
+  const idNube = `nube-${base}`
+  const cielo: Cielo = nivel === 'seco' ? (conSol ? 'despejado' : 'cubierto') : nivel
+  const lluvia = nivel === 'seco' ? null : LLUVIA[nivel]
+  // Sin gotas, la nube baja al centro del recuadro; con sol se corre para dejarlo asomar.
+  const posNube = lluvia ? 'translate(0 0)' : conSol ? 'translate(-3 7)' : 'translate(0 6)'
 
   return (
     <svg
-      className={`nube-lluvia nube-lluvia--${nivel}${className ? ` ${className}` : ''}`}
-      viewBox="34 4 152 150"
+      className={`nube-lluvia nube-lluvia--${nivel} nube-lluvia--cielo-${cielo}${className ? ` ${className}` : ''}`}
+      viewBox="0 0 64 64"
       role="img"
       aria-label={etiqueta}
       focusable="false"
     >
       <defs>
-        <linearGradient id={idDegradado} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={idCielo} x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0" className="nube-lluvia__cielo-alto" />
+          <stop offset="1" className="nube-lluvia__cielo-bajo" />
+        </linearGradient>
+        <linearGradient id={idNube} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" className="nube-lluvia__tono-alto" />
           <stop offset="1" className="nube-lluvia__tono-bajo" />
         </linearGradient>
       </defs>
 
+      <rect
+        className={`nube-lluvia__cielo nube-lluvia__cielo--${cielo}`}
+        width="64"
+        height="64"
+        rx="16"
+        fill={`url(#${idCielo})`}
+      />
+
       {conSol && (
         <g className="nube-lluvia__sol">
-          <circle cx="160" cy="40" r="34" className="nube-lluvia__halo" />
-          <circle cx="160" cy="40" r="24" />
+          <circle cx="42" cy="22" r="11" className="nube-lluvia__halo" />
+          <circle cx="42" cy="22" r="7.5" />
         </g>
       )}
 
-      <g className="nube-lluvia__cuerpo" fill={`url(#${idDegradado})`}>
-        <circle cx="74" cy="64" r="26" />
-        <circle cx="146" cy="64" r="24" />
-        <circle cx="110" cy="48" r="36" />
-        <rect x="58" y="58" width="104" height="32" rx="16" />
+      <g transform={posNube}>
+        <g className="nube-lluvia__cuerpo" fill={`url(#${idNube})`}>
+          <circle cx="23" cy="29" r="8" />
+          <circle cx="33" cy="23.5" r="11" />
+          <circle cx="43" cy="29" r="7.5" />
+          <rect x="14" y="27" width="37" height="12" rx="6" />
+        </g>
       </g>
 
-      {gotas.length > 0 && (
-        // En lluvia fuerte la inclinación es del grupo: así la caída animada también sale en diagonal.
-        <g transform={nivel === 'fuerte' ? 'translate(28 0) skewX(-14)' : undefined}>
-          {gotas.map((g) => (
-            <rect
-              key={g.x}
+      {lluvia && (
+        // La inclinación es del grupo: así la caída animada también sale en diagonal, como en la lluvia con viento.
+        <g transform={nivel === 'fuerte' ? 'translate(10 0) skewX(-22)' : 'translate(6 0) skewX(-14)'}>
+          {lluvia.xs.map((x, i) => (
+            <line
+              key={x}
               className="nube-lluvia__gota"
-              x={g.x - 3}
-              y={100}
-              width={6}
-              height={g.alto}
-              rx={3}
-              style={{ animationDelay: `${g.retraso}s` }}
+              x1={x}
+              y1={44}
+              x2={x}
+              y2={44 + lluvia.largo}
+              style={{ animationDelay: `${lluvia.retrasos[i]}s` }}
             />
           ))}
         </g>
