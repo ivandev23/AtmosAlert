@@ -20,6 +20,7 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
       titulo={alerta?.evento ?? ''}
       onCerrar={onCerrar}
       ancho={540}
+      className="dialogo--vidrio"
     >
       {alerta && detalle && (
         <div className="alerta-modal">

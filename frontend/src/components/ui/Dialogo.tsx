@@ -8,10 +8,11 @@ interface Props {
   onCerrar: () => void
   children: ReactNode
   ancho?: number
+  className?: string
 }
 
 /** Modal accesible sobre <dialog> nativo: atrapa foco, cierra con Escape y al pulsar fuera. */
-export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520 }: Props) {
+export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520, className }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const tituloId = useId()
 
@@ -25,7 +26,7 @@ export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520 }: Pr
   return (
     <dialog
       ref={ref}
-      className="dialogo"
+      className={className ? `dialogo ${className}` : 'dialogo'}
       style={{ maxWidth: ancho }}
       aria-labelledby={tituloId}
       onClose={onCerrar}

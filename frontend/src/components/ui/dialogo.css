@@ -20,6 +20,20 @@
   background: rgb(20 33 61 / 45%);
 }
 
+.dialogo--vidrio {
+  background: linear-gradient(155deg, rgb(224 235 245 / 78%), rgb(241 246 251 / 74%));
+  border: 1px solid rgb(255 255 255 / 70%);
+  box-shadow: 0 24px 56px rgb(15 23 42 / 24%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.dialogo--vidrio::backdrop {
+  background: rgb(15 23 42 / 36%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
 .dialogo__caja {
   display: flex;
   flex-direction: column;
