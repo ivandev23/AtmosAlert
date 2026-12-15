@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Domain.Entities;
+using AtmosAlert.Domain.Services;
 using AtmosAlert.Domain.ValueObjects;
 
 namespace AtmosAlert.Infrastructure.Weather;
@@ -46,12 +47,20 @@ public sealed class NwsAlertProvider(HttpClient http) : IAlertProvider
             var expira = Fecha(p, "ends") ?? Fecha(p, "expires")
                          ?? respaldoExpira ?? DateTimeOffset.UtcNow.AddDays(1); // sin fecha de fin: se conserva la alerta
 
+            var info = TraductorAlertasNws.Traducir(Texto(p, "event"));
+            var severidad = TraductorAlertasNws.TraducirSeveridad(Texto(p, "severity"));
+            var titular = TraductorAlertasNws.FormatearTitular(info.EventoEs, inicio, expira, Texto(p, "headline"));
+
             alertas.Add(new AlertaClima(
-                Texto(p, "event") ?? "Alerta meteorológica",
-                Texto(p, "severity") ?? "Unknown",
-                Texto(p, "headline") ?? Texto(p, "event") ?? "",
+                info.EventoEs,
+                severidad,
+                titular,
                 Texto(p, "areaDesc") ?? "",
-                inicio, expira));
+                inicio,
+                expira,
+                info.Categoria,
+                info.Significado,
+                info.ComoEvitarPeligro));
         }
         return ResultadoAlertas.Ok(alertas);
     }

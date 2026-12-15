@@ -18,6 +18,8 @@ public static class MejorDiaMapper
                 recomendacion = RespuestaMapper.Codigo(d.Recomendacion),
                 etiqueta = RespuestaMapper.Etiqueta(d.Recomendacion),
                 hayAlerta = d.HayAlerta,
+                alertaEvento = d.AlertaEvento,
+                alertaCategoria = d.AlertaCategoria,
                 motivo = d.Motivo,
                 codigoClima = d.CodigoClima,
                 probabilidadLluvia = d.ProbabilidadLluviaPct,

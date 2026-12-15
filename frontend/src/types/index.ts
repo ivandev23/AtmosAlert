@@ -127,6 +127,19 @@ export interface RespuestaLluvia {
 
 export type EstadoAlertas = 'ok' | 'sin_cobertura' | 'no_disponible'
 
+export type CategoriaAlerta =
+  | 'inundacion'
+  | 'tornado'
+  | 'tormenta'
+  | 'invierno'
+  | 'viento'
+  | 'calor'
+  | 'niebla'
+  | 'incendio'
+  | 'costa'
+  | 'aire'
+  | 'general'
+
 export interface Alerta {
   evento: string
   severidad: string
@@ -135,6 +148,9 @@ export interface Alerta {
   inicio: string | null
   expira: string
   fuente: string
+  categoria?: CategoriaAlerta | string
+  descripcion?: string | null
+  recomendacion?: string | null
 }
 
 export interface RespuestaAlertas {
@@ -150,6 +166,8 @@ export interface DiaEvaluado {
   recomendacion: Recomendacion
   etiqueta: string
   hayAlerta: boolean
+  alertaEvento?: string | null
+  alertaCategoria?: string | null
   motivo: string
   codigoClima: number
   probabilidadLluvia: number
