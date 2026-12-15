@@ -43,7 +43,11 @@ export default function Home() {
         )}
         <div className="home__scrim" />
       </div>
-      <Navbar />
+      <Navbar
+        ubicacion={ubicacion}
+        onSelectUbicacion={setUbicacion}
+        alertas={alertas.estado}
+      />
       <main className="page">
         <Hero
           ubicacion={ubicacion}
@@ -63,7 +67,9 @@ export default function Home() {
               exit={reducido ? undefined : { opacity: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
+              <div id="alertas">
+                <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
+              </div>
               <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
               <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} onRetry={lluvia.reintentar} />
               <TemperatureChart pronostico={pronostico.estado} onRetry={pronostico.reintentar} />

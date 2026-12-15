@@ -37,9 +37,20 @@ function descripcionLugar(region?: string, pais?: string): string {
 interface Props {
   ubicacion: Ubicacion
   onSelect: (u: Ubicacion) => void
+  variante?: 'hero' | 'header'
+  placeholder?: string
+  inputRef?: React.RefObject<HTMLInputElement | null>
+  mostrarRecientes?: boolean
 }
 
-export function BuscadorLugares({ ubicacion, onSelect }: Props) {
+export function BuscadorLugares({
+  ubicacion,
+  onSelect,
+  variante = 'hero',
+  placeholder,
+  inputRef,
+  mostrarRecientes = variante !== 'header',
+}: Props) {
   const [texto, setTexto] = useState('')
   const [abierto, setAbierto] = useState(false)
   const [indiceActivo, setIndiceActivo] = useState(-1)
@@ -50,7 +61,13 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
   const inputId = useId()
   const listboxId = useId()
   const contenedorRef = useRef<HTMLDivElement>(null)
+  const inputInternoRef = useRef<HTMLInputElement>(null)
   const opcionesRef = useRef<(HTMLButtonElement | null)[]>([])
+
+  const asignarInputRef = (el: HTMLInputElement | null) => {
+    inputInternoRef.current = el
+    if (inputRef) inputRef.current = el
+  }
 
   useEffect(() => {
     const alClickFuera = (e: PointerEvent) => {
@@ -146,15 +163,34 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
     }
   }
 
+  const placeholderTexto = placeholder ?? (
+    variante === 'header'
+      ? 'Busca una ciudad, un lugar o una actividad'
+      : 'Buscar ciudad, barrio o lugar…'
+  )
+
+  const alEnviar = () => {
+    if (resultados.length > 0) {
+      const elegido = resultados[indiceActivo >= 0 ? indiceActivo : 0]
+      if (elegido) {
+        seleccionarLugar(aUbicacion(elegido))
+        return
+      }
+    }
+    if (consulta.length > 0) setAbierto(true)
+    inputInternoRef.current?.focus()
+  }
+
   return (
-    <div className="buscador">
+    <div className={`buscador${variante === 'header' ? ' buscador--header' : ''}`}>
       <div className="buscador__caja" ref={contenedorRef}>
         <label htmlFor={inputId} className="sr-only">
-          Buscar ciudad, barrio o lugar
+          {placeholderTexto}
         </label>
-        <div className="search">
-          <Search size={18} aria-hidden="true" />
+        <div className={`search${variante === 'header' ? ' search--header' : ''}`}>
+          <Search size={18} className="search__icon" aria-hidden="true" />
           <input
+            ref={asignarInputRef}
             id={inputId}
             type="text"
             role="combobox"
@@ -166,7 +202,7 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
                 ? `${listboxId}-opt-${indiceActivo}`
                 : undefined
             }
-            placeholder="Buscar ciudad, barrio o lugar…"
+            placeholder={placeholderTexto}
             value={texto}
             maxLength={MAX_BUSQUEDA}
             onFocus={() => {
@@ -192,6 +228,16 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
               }}
             >
               <X size={16} aria-hidden="true" />
+            </button>
+          )}
+          {variante === 'header' && (
+            <button
+              type="button"
+              className="search__submit"
+              aria-label="Buscar"
+              onClick={alEnviar}
+            >
+              <Search size={18} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -264,7 +310,7 @@ export function BuscadorLugares({ ubicacion, onSelect }: Props) {
         )}
       </div>
 
-      {recientes.length > 0 && (
+      {mostrarRecientes && recientes.length > 0 && (
         <div className="buscador__bloque">
           <p className="buscador__etiqueta">
             <History size={14} aria-hidden="true" /> Últimos lugares
