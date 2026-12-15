@@ -71,7 +71,7 @@ export default function Home() {
                 <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />
               </div>
               <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
-              <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} onRetry={lluvia.reintentar} />
+              <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} pronostico={pronostico.estado} onRetry={lluvia.reintentar} />
               <TemperatureChart pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
               <BestDay
                 ubicacion={ubicacion}

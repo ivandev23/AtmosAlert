@@ -835,45 +835,148 @@ button { cursor: pointer; }
 .lluvia__swatch--barra { height: 10px; border-radius: 3px; background: var(--brand); }
 .lluvia__swatch--prob { height: 0; border-top: 2px dashed var(--text); }
 
-.lluvia__dias { display: flex; flex-direction: column; gap: 8px; }
+/*
+ * Los 7 días son tarjetas verticales en una fila. Si sobra ancho, crecen hasta un tope y quedan
+ * centradas; si falta, la fila se desliza y encaja en cada tarjeta.
+ */
+.lluvia__dias {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  /* Aire arriba para que la tarjeta elevada no se recorte: la fila recorta lo que sobresale. */
+  padding: 8px 2px 8px;
+  margin: -6px -2px 0;
+}
+
+/* Con el dedo la fila se desliza sin barra; con ratón la barra fina es la forma visible de moverla. */
+@media (pointer: coarse) {
+  .lluvia__dias { scrollbar-width: none; }
+  .lluvia__dias::-webkit-scrollbar { display: none; }
+}
 
 .lluvia__dia {
-  display: grid;
-  grid-template-columns: 72px minmax(60px, 1fr) auto;
-  align-items: center;
-  gap: var(--s2);
-  padding: 10px 12px;
-  border-radius: 12px;
+  flex: 1 1 0;
+  min-width: 108px;
+  max-width: 150px;
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 18px;
   background: var(--bg);
+  scroll-snap-align: start;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* backwards y no both: al terminar la entrada no debe fijar el transform, o anularía la elevación. */
+  animation: lluvia-dia-entra 0.4s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
 }
 
-.lluvia__dia-nombre { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--text); }
+@media (hover: hover) {
+  .lluvia__dia:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgb(20 33 61 / 12%);
+  }
+}
+
+/* Toda la tarjeta es el botón que abre el detalle del día. */
+.lluvia__dia-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* El contorno va por dentro: la fila recorta lo que sobresale porque se desliza. */
+.lluvia__dia-btn:focus-visible { outline-offset: -3px; }
+
+.lluvia__dia.lluvia__dia--activo {
+  transform: translateY(-3px);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand), 0 6px 16px rgb(20 33 61 / 12%);
+}
+
+/* Márgenes automáticos en vez de justify-content: center, que dejaría el primer día fuera de alcance al deslizar. */
+.lluvia__dia:first-child { margin-left: auto; }
+.lluvia__dia:last-child { margin-right: auto; }
+
+/* Fuera de pantalla todo queda en pausa: las tarjetas aún no entran y las gotas no gastan batería. */
+.lluvia__dias--pausado .lluvia__dia,
+.lluvia__dias--pausado .nube-lluvia * { animation-play-state: paused; }
+
+@keyframes lluvia-dia-entra {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lluvia__dia-nombre { display: flex; align-items: baseline; gap: 4px; font-size: 14px; color: var(--text); }
 .lluvia__dia-nombre span { font-size: 13px; color: var(--text-2); }
 
-.lluvia__dia-barra {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--border);
-  overflow: hidden;
+.lluvia__dia-temp {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-title);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
-.lluvia__dia-barra span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--brand);
-}
+.lluvia__dia-temp strong { font-size: 22px; font-weight: 700; color: var(--text); }
+.lluvia__dia-min { font-size: 15px; color: var(--text-2); }
 
 .lluvia__dia-datos {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  font-size: 13px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
 
-.lluvia__dia-datos strong { font-size: 15px; color: var(--text); }
+.lluvia__dia-datos strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 2px;
+  font-size: 13px;
+  color: var(--brand);
+}
+
+.lluvia__dia-sep { display: none; }
+.lluvia__dia-estado { display: block; }
+
+/* En móvil la fila llega hasta el borde de la tarjeta y la siguiente asoma para que se note que hay más. */
+@media (max-width: 640px) {
+  .lluvia.card { padding: var(--s2); }
+
+  .lluvia__dias {
+    gap: 10px;
+    scroll-padding-inline: var(--s2);
+    padding: 8px var(--s2) 8px;
+    margin: -6px calc(-1 * var(--s2)) 0;
+  }
+
+  .lluvia__dia {
+    flex: 0 0 calc((100% - 2 * var(--s2) - 30px) / 3.3);
+    min-width: 92px;
+    max-width: none;
+    border-radius: 16px;
+  }
+
+  .lluvia__dia-btn { padding: 12px 6px 10px; }
+
+  /* Con .lluvia delante para ganar a las reglas base del pie, que están más abajo en el archivo. */
+  .lluvia .lluvia__pie { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .lluvia .lluvia__pie span { display: block; }
+  .lluvia .lluvia__pie svg { margin-right: 4px; vertical-align: -2px; }
+}
 
 .lluvia__pie {
   display: flex;
@@ -2594,10 +2697,6 @@ button { cursor: pointer; }
   border-color: rgb(255 255 255 / 40%);
 }
 
-.pronostico-app .lluvia__dia-barra {
-  background: rgb(255 255 255 / 40%);
-}
-
 .pronostico-app .banner--alert {
   border-color: rgb(163 29 29 / 65%);
 }
@@ -3119,7 +3218,11 @@ button { cursor: pointer; }
   .btn:hover, .card--hover:hover { transform: none; }
   .auth__cloud .cloud-body,
   .auth__cloud .cloud-rain rect,
+  .lluvia__dia,
   .ciclon-hero__pulso { animation: none; }
+  .lluvia__dia,
+  .lluvia__dia:hover,
+  .lluvia__dia.lluvia__dia--activo { transform: none; }
 }
 
 .avatar {
