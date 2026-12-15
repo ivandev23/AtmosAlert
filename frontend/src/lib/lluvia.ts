@@ -36,6 +36,78 @@ export function clasificarIntensidadLluvia(mmPorHora: number): InfoIntensidadLlu
   return { nivel: 'sin_lluvia', etiqueta: 'Sin lluvia', colorBarra: '#9eb1c4' }
 }
 
+export type NivelLluviaDia = 'seco' | 'ligera' | 'moderada' | 'fuerte'
+
+/**
+ * Umbrales de lluvia acumulada en el día (mm), separados de los horarios porque un día suma 24 h.
+ * "Seco" termina en el mismo valor que la intensidad "Ligera" por hora, para que la nubecita
+ * nunca contradiga el texto "Seco / Con lluvia" de la fila.
+ * - < 0.1 mm: Seco
+ * - 0.1 a < 1 mm: Ligera
+ * - 1 a 5 mm: Moderada
+ * - > 5 mm: Fuerte
+ */
+export const UMBRALES_LLUVIA_DIA = {
+  ligeraDesdeMm: UMBRALES_LLUVIA.ligeraDesdeMm,
+  moderadaDesdeMm: 1,
+  fuerteMasDeMm: 5,
+} as const
+
+/**
+ * El pronóstico diario no trae nubosidad: una probabilidad máxima de lluvia baja es la mejor
+ * señal disponible de cielo poco cubierto, así que por debajo de este % el día seco lleva sol.
+ */
+export const PROBABILIDAD_MAX_CON_SOL = 20
+
+export interface InfoLluviaDia {
+  nivel: NivelLluviaDia
+  conSol: boolean
+  etiqueta: string
+}
+
+const ETIQUETAS_DIA: Record<NivelLluviaDia, string> = {
+  seco: 'Día seco',
+  ligera: 'Lluvia ligera',
+  moderada: 'Lluvia moderada',
+  fuerte: 'Lluvia fuerte',
+}
+
+export function clasificarDiaLluvia(mm: number, probabilidadMax: number): InfoLluviaDia {
+  const nivel: NivelLluviaDia =
+    mm > UMBRALES_LLUVIA_DIA.fuerteMasDeMm ? 'fuerte'
+      : mm >= UMBRALES_LLUVIA_DIA.moderadaDesdeMm ? 'moderada'
+        : mm >= UMBRALES_LLUVIA_DIA.ligeraDesdeMm ? 'ligera'
+          : 'seco'
+  return {
+    nivel,
+    conSol: nivel === 'seco' && probabilidadMax < PROBABILIDAD_MAX_CON_SOL,
+    etiqueta: ETIQUETAS_DIA[nivel],
+  }
+}
+
+export type CieloDia = 'despejado' | 'cubierto' | Exclude<NivelLluviaDia, 'seco'>
+
+/** Color de cielo que acompaña a la nube: el día seco se distingue por si lleva sol o no. */
+export function cieloDia(nivel: NivelLluviaDia, conSol: boolean): CieloDia {
+  return nivel === 'seco' ? (conSol ? 'despejado' : 'cubierto') : nivel
+}
+
+/** Explica qué rango de mm corresponde a cada nivel, para entender por qué sale esa nube. Sale de los umbrales. */
+export function rangoNivelDia(nivel: NivelLluviaDia): string {
+  const { ligeraDesdeMm, moderadaDesdeMm, fuerteMasDeMm } = UMBRALES_LLUVIA_DIA
+  switch (nivel) {
+    case 'seco': return `Menos de ${ligeraDesdeMm} mm en el día`
+    case 'ligera': return `De ${ligeraDesdeMm} a ${moderadaDesdeMm} mm en el día`
+    case 'moderada': return `De ${moderadaDesdeMm} a ${fuerteMasDeMm} mm en el día`
+    case 'fuerte': return `Más de ${fuerteMasDeMm} mm en el día`
+  }
+}
+
+/** Horas del pronóstico (48 h) que caen en la fecha dada; vacío para los días más lejanos. */
+export function horasDelDia(horas: HoraLluvia[], fecha: string): HoraLluvia[] {
+  return horas.filter((h) => h.hora.slice(0, 10) === fecha)
+}
+
 export function proximaHoraConLluvia(horas: HoraLluvia[]): { indice: number; hora: HoraLluvia } | null {
   for (let i = 0; i < horas.length; i++) {
     if (horas[i].precipitacionMm >= UMBRALES_LLUVIA.ligeraDesdeMm) {

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import {
   CloudDrizzle, CloudOff, CloudRain, CloudRainWind, Clock, Droplets, Info, Umbrella,
 } from 'lucide-react'
-import type { RespuestaLluvia, Ubicacion } from '../../types'
+import type { Pronostico, RespuestaLluvia, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
-import { diaCortoDe, diaLargoDe, horaLocal, numeroDia } from '../../lib/format'
+import { horaLocal } from '../../lib/format'
 import {
   UMBRALES_LLUVIA, clasificarIntensidadLluvia, formatearHoraLluviaLocal, formatearMm,
   proximaHoraConLluvia, type NivelIntensidadLluvia,
@@ -12,6 +12,7 @@ import {
 import { Skeleton } from '../ui/Skeleton'
 import { ErrorCard } from '../ui/ErrorCard'
 import { Reveal } from '../ui/Reveal'
+import { ResumenDiasLluvia } from './ResumenDiasLluvia'
 
 const ICONOS_INTENSIDAD: Record<NivelIntensidadLluvia, typeof CloudRain> = {
   sin_lluvia: CloudOff,
@@ -33,6 +34,8 @@ function BadgeIntensidad({ nivel, texto }: { nivel: NivelIntensidadLluvia; texto
 interface Props {
   ubicacion: Ubicacion
   lluvia: Estado<RespuestaLluvia>
+  /** Solo aporta la máxima y mínima de cada día; si no está listo, las tarjetas salen sin temperatura. */
+  pronostico?: Estado<Pronostico>
   onRetry: () => void
 }
 
@@ -40,9 +43,12 @@ const W = 680
 const H = 220
 const PAD = { top: 24, right: 34, bottom: 38, left: 36 }
 
-export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
+export function RainForecast({ ubicacion, lluvia, pronostico, onRetry }: Props) {
   const [ventanaHoras, setVentanaHoras] = useState<24 | 48>(24)
   const [indiceSeleccionado, setIndiceSeleccionado] = useState<number | null>(null)
+  const temperaturas = new Map(
+    pronostico?.status === 'ready' ? pronostico.data.dias.map((d) => [d.fecha, d] as const) : [],
+  )
 
   return (
     <section className="card lluvia" aria-labelledby="lluvia-title" id="lluvia">
@@ -104,8 +110,6 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
             : (proxima && proxima.indice < horasVisibles.length ? proxima.indice : 0)
         const horaInspect = horasVisibles[idxInspect]
         const intensidadInspect = horaInspect ? clasificarIntensidadLluvia(horaInspect.precipitacionMm) : null
-
-        const maxDiaMm = Math.max(1, ...d.dias.map((dia) => dia.precipitacionMm))
 
         return (
           <Reveal className="lluvia__cuerpo">
@@ -294,28 +298,7 @@ export function RainForecast({ ubicacion, lluvia, onRetry }: Props) {
             {/* Resumen de 7 días */}
             <div className="lluvia__bloque">
               <h3 className="lluvia__subtitulo">Pronóstico de lluvia · 7 días</h3>
-              <ul className="lluvia__dias" aria-label="Resumen de lluvia de 7 días">
-                {d.dias.map((dia, i) => {
-                  const pctAncho = Math.min(100, Math.round((dia.precipitacionMm / maxDiaMm) * 100))
-                  const conLluvia = dia.precipitacionMm >= UMBRALES_LLUVIA.ligeraDesdeMm
-                  return (
-                    <li key={dia.fecha} className="lluvia__dia">
-                      <div className="lluvia__dia-nombre">
-                        <strong>{i === 0 ? 'Hoy' : diaCortoDe(dia.fecha)}</strong>
-                        <span>{numeroDia(dia.fecha)}</span>
-                        <span className="sr-only">{diaLargoDe(dia.fecha)}</span>
-                      </div>
-                      <div className="lluvia__dia-barra" aria-hidden="true">
-                        <span style={{ width: `${conLluvia ? Math.max(6, pctAncho) : 0}%` }} />
-                      </div>
-                      <div className="lluvia__dia-datos">
-                        <strong>{formatearMm(dia.precipitacionMm)} mm</strong>
-                        <span>{Math.round(dia.probabilidadMaxLluvia)}% máx. · {conLluvia ? 'Con lluvia' : 'Seco'}</span>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+              <ResumenDiasLluvia dias={d.dias} temperaturas={temperaturas} horas={d.horas} ubicacion={ubicacion} />
             </div>
 
             <footer className="lluvia__pie">
