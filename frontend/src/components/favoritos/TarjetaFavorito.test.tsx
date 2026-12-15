@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as api from '../../services/api'
 import { TarjetaFavorito } from './TarjetaFavorito'
 
@@ -18,6 +18,7 @@ describe('TarjetaFavorito', () => {
   })
 
   it('si falla el clima de una tarjeta, la otra sigue mostrando el suyo', async () => {
+    const onVerPronostico = vi.fn()
     vi.spyOn(api, 'getPronostico').mockImplementation(async (u) => {
       if (u.nombre === 'Falla') throw new Error('Sin servicio')
       return {
@@ -32,12 +33,14 @@ describe('TarjetaFavorito', () => {
         <TarjetaFavorito
           favorito={{ ...BASE_FAV, id: 'f1', nombre: 'Falla' }}
           onVerMejorDia={vi.fn()}
+          onVerPronostico={onVerPronostico}
           onEditar={vi.fn()}
           onBorrar={vi.fn()}
         />
         <TarjetaFavorito
           favorito={{ ...BASE_FAV, id: 'f2', nombre: 'Parque Ok' }}
           onVerMejorDia={vi.fn()}
+          onVerPronostico={onVerPronostico}
           onEditar={vi.fn()}
           onBorrar={vi.fn()}
         />
@@ -51,5 +54,10 @@ describe('TarjetaFavorito', () => {
     const img = document.querySelector('.favorito__foto') as HTMLImageElement | null
     expect(img).not.toBeNull()
     expect(img?.getAttribute('src')).toContain('actividad-correr')
+
+    const btnsPronostico = screen.getAllByRole('button', { name: /pronóstico/i })
+    expect(btnsPronostico).toHaveLength(2)
+    fireEvent.click(btnsPronostico[1])
+    expect(onVerPronostico).toHaveBeenCalledWith(expect.objectContaining({ id: 'f2', nombre: 'Parque Ok' }))
   })
 })

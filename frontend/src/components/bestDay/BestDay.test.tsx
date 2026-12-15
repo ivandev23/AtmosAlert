@@ -178,4 +178,34 @@ describe('BestDay y selector de favoritos', () => {
     expect(select.value).toBe('')
     expect(listarSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
+
+  it('al cambiar Lugar a evaluar por un favorito lluvioso, cambia el fondo del cielo', async () => {
+    stubPublicApi()
+    vi.spyOn(favoritosService, 'listarFavoritos').mockResolvedValue({ maximo: 10, favoritos: [FAV_SOLO_PICNIC] })
+    const reqSpy = vi.spyOn(http, 'request').mockResolvedValue({
+      ...MEJOR_RESPUESTA,
+      actividad: 'picnic',
+      dias: [{ ...MEJOR_RESPUESTA.dias[0], codigoClima: 63, probabilidadLluvia: 85 }],
+    })
+
+    render(
+      <AuthContext value={AUTH_MOCK}>
+        <AppShell />
+      </AuthContext>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mejor día' }))
+
+    await waitFor(() => expect(document.querySelector('.sky__sun')).not.toBeNull())
+
+    const select = await screen.findByLabelText(/lugar a evaluar/i)
+    await screen.findByRole('option', { name: 'Mirador Sur' })
+    fireEvent.change(select, { target: { value: 'fav-picnic' } })
+
+    await waitFor(() => {
+      expect(reqSpy).toHaveBeenCalled()
+      expect(document.querySelector('.drop')).not.toBeNull()
+      expect(document.querySelector('.sky__sun')).toBeNull()
+    })
+  })
 })

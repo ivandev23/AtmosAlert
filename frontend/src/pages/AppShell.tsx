@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, Star, UserRound,
 } from 'lucide-react'
-import type { ActividadId, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
+import type { ActividadId, CategoriaCielo, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { ApiError } from '../services/api'
@@ -50,15 +50,18 @@ export default function AppShell() {
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const [favoritoMejorDiaId, setFavoritoMejorDiaId] = useState<string | null>(null)
+  const [categoriaMejorDia, setCategoriaMejorDia] = useState<CategoriaCielo | null>(null)
   const [ciclonActivo, setCiclonActivo] = useState<Ciclon | null>(null)
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
   const categoria = ciclonActivo && vista === 'pronostico'
     ? 'tormenta'
-    : pronostico.estado.status === 'ready'
-      ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
-      : 'parcial'
+    : vista === 'mejor-dia' && favoritoMejorDiaId !== null && categoriaMejorDia
+      ? categoriaMejorDia
+      : pronostico.estado.status === 'ready'
+        ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
+        : 'parcial'
 
   return (
     <div className={`app${vista === 'mapa' ? ' app--mapa' : ' app--cielo'}`}>
@@ -169,6 +172,7 @@ export default function AppShell() {
                   ubicacion={ubicacion}
                   favoritoId={favoritoMejorDiaId}
                   onFavoritoId={setFavoritoMejorDiaId}
+                  onCategoriaFondo={setCategoriaMejorDia}
                 />
               )}
               {vista === 'favoritos' && (
@@ -176,6 +180,11 @@ export default function AppShell() {
                   onVerMejorDia={(f: Favorito) => {
                     setFavoritoMejorDiaId(f.id)
                     setVista('mejor-dia')
+                  }}
+                  onVerPronostico={(f: Favorito) => {
+                    setUbicacion({ id: f.id, nombre: f.nombre, lat: f.latitud, lon: f.longitud })
+                    setCiclonActivo(null)
+                    setVista('pronostico')
                   }}
                 />
               )}
@@ -307,10 +316,12 @@ function VistaMejorDia({
   ubicacion,
   favoritoId,
   onFavoritoId,
+  onCategoriaFondo,
 }: {
   ubicacion: Ubicacion
   favoritoId: string | null
   onFavoritoId: (id: string | null) => void
+  onCategoriaFondo: (categoria: CategoriaCielo | null) => void
 }) {
   const [actividad, setActividad] = useState<ActividadId>('correr')
   const [favoritos, setFavoritos] = useState<Favorito[]>([])
@@ -342,6 +353,14 @@ function VistaMejorDia({
     unidad,
     favoritoId: favoritoId ?? undefined,
   })
+
+  const catLugar =
+    favoritoId !== null && estado.status === 'ready' && estado.data.dias[0]
+      ? categoriaCielo(estado.data.dias[0].codigoClima)
+      : null
+  useEffect(() => {
+    onCategoriaFondo(catLugar)
+  }, [catLugar, onCategoriaFondo])
 
   const es404Favorito = estado.status === 'error' && estado.httpStatus === 404 && favoritoId !== null
   useEffect(() => {

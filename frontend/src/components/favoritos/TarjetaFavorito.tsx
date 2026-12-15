@@ -1,4 +1,4 @@
-import { CalendarCheck, Pencil, Trash2 } from 'lucide-react'
+import { CalendarCheck, Droplets, Pencil, Trash2 } from 'lucide-react'
 import type { Favorito, Ubicacion } from '../../types'
 import { usePronostico } from '../../hooks/useDatos'
 import { useUnidad } from '../../hooks/useUnidad'
@@ -11,11 +11,12 @@ import { Skeleton } from '../ui/Skeleton'
 interface Props {
   favorito: Favorito
   onVerMejorDia: (f: Favorito) => void
+  onVerPronostico?: (f: Favorito) => void
   onEditar: (f: Favorito) => void
   onBorrar: (f: Favorito) => void
 }
 
-export function TarjetaFavorito({ favorito: f, onVerMejorDia, onEditar, onBorrar }: Props) {
+export function TarjetaFavorito({ favorito: f, onVerMejorDia, onVerPronostico, onEditar, onBorrar }: Props) {
   const unidad = useUnidad()
   const ubicacion: Ubicacion = { id: f.id, nombre: f.nombre, lat: f.latitud, lon: f.longitud }
   const { estado, reintentar } = usePronostico(ubicacion)
@@ -83,7 +84,7 @@ export function TarjetaFavorito({ favorito: f, onVerMejorDia, onEditar, onBorrar
               </p>
               <p>
                 {etiquetaClima(estado.data.actual.codigoClima)}
-                <span className="muted"> · lluvia hoy {Math.round(estado.data.dias[0]?.probabilidadLluvia ?? 0)} %</span>
+                <span className="muted"> · lluvia hoy {`${Math.round(estado.data.dias[0]?.probabilidadLluvia ?? 0)}\u00A0%`}</span>
               </p>
             </div>
             <img className="favorito__foto" src={fotoCard.foto} alt="" aria-hidden="true" />
@@ -95,7 +96,15 @@ export function TarjetaFavorito({ favorito: f, onVerMejorDia, onEditar, onBorrar
 
       <div className="favorito__acciones">
         <button type="button" className="btn btn--soft" onClick={() => onVerMejorDia(f)}>
-          <CalendarCheck size={18} aria-hidden="true" /> Ver mejor día
+          <CalendarCheck size={17} aria-hidden="true" /> Ver mejor día
+        </button>
+        <button
+          type="button"
+          className="btn btn--soft"
+          onClick={() => onVerPronostico?.(f)}
+          title="Ver pronóstico y usar este lugar en el fondo"
+        >
+          <Droplets size={17} aria-hidden="true" /> Pronóstico
         </button>
       </div>
     </article>
