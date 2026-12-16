@@ -1,4 +1,5 @@
 .dialogo {
+  position: relative;
   width: calc(100% - 32px);
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -18,6 +19,43 @@
 
 .dialogo::backdrop {
   background: rgb(20 33 61 / 45%);
+}
+
+.dialogo--vidrio {
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 62%);
+  box-shadow: 0 24px 56px rgb(15 23 42 / 24%);
+}
+
+.dialogo--vidrio .dialogo__caja {
+  position: relative;
+  z-index: 1;
+  background: rgb(255 255 255 / 14%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.dialogo--vidrio .dialogo__cerrar {
+  color: #1c2d4a;
+  background: rgb(255 255 255 / 26%);
+}
+
+.dialogo--vidrio .dialogo__cerrar:hover {
+  background: rgb(255 255 255 / 55%);
+  color: var(--brand);
+}
+
+.dialogo__fondo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.dialogo--vidrio::backdrop {
+  background: rgb(15 23 42 / 34%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .dialogo__caja {

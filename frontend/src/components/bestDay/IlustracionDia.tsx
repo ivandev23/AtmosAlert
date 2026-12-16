@@ -1,24 +1,11 @@
-import { Check } from 'lucide-react'
+import { Check, CircleX, Snowflake, Sun, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import type { EstadoIlustracion } from '../../lib/estadoDia'
-import calorFoto from '../../assets/calor-extremo.webp'
-import frioFoto from '../../assets/frio-abrigado.webp'
-import lluviaFoto from '../../assets/lluvia-paraguas.webp'
-import soleadoFoto from '../../assets/soleado-gafas.webp'
+import type { ActividadId } from '../../types'
+import { obtenerFotoActividad, type ClimaFoto } from '../../lib/fotosActividad'
 import './ilustraciones.css'
 
-interface FotoConfig {
-  foto: string
-  alt: string
-}
-
-/** Un estado nuevo = una entrada aquí + su foto WebP + su regla en lib/estadoDia.ts. */
-const FOTOS_ESTADO: Record<EstadoIlustracion, FotoConfig> = {
-  lluvia: { foto: lluviaFoto, alt: 'Persona con paraguas: precaución por lluvia' },
-  calor: { foto: calorFoto, alt: 'Persona hidratándose: precaución por calor intenso' },
-  frio: { foto: frioFoto, alt: 'Persona abrigada: hace frío, sal con abrigo' },
-  soleado: { foto: soleadoFoto, alt: 'Persona con gafas de sol: día soleado' },
-}
+export type { ClimaFoto }
+export type NivelFoto = 'normal' | 'precaucion' | 'peligro' | 'frio' | 'uv'
 
 /** Chulo verde minimalista que entra 0.15 s después del badge cuando todas las condiciones son óptimas. */
 export function IndicadorOptimo({ retraso = 0 }: { retraso?: number }) {
@@ -37,12 +24,38 @@ export function IndicadorOptimo({ retraso = 0 }: { retraso?: number }) {
   )
 }
 
-/** Foto editorial optimizada con corte diagonal para mostrar dentro del tooltip. */
-export function FotoEstadoDia({ estado }: { estado: EstadoIlustracion }) {
-  const { foto } = FOTOS_ESTADO[estado]
+const ICONOS_NIVEL = {
+  peligro: CircleX,
+  frio: Snowflake,
+  uv: Sun,
+  precaucion: TriangleAlert,
+} as const
+
+/** Foto editorial acorde al clima real (lluvia, calor, frío, viento o normal) y marco visual de alerta. */
+export function FotoEstadoDia({
+  actividad,
+  clima = 'normal',
+  nivel = 'normal',
+}: {
+  actividad: ActividadId
+  clima?: ClimaFoto
+  nivel?: NivelFoto
+}) {
+  const esAdverso = nivel !== 'normal'
+  const config = obtenerFotoActividad(actividad, clima)
+  const clave = clima === 'normal' ? actividad : `${actividad}-${clima}`
+  const IconoAviso = nivel === 'normal' ? null : ICONOS_NIVEL[nivel]
+
   return (
-    <span className="ilu__diagonal" aria-hidden="true">
-      <img className="ilu__foto" src={foto} alt="" />
+    <span className={`ilu__marco ilu__marco--${nivel}`} aria-hidden="true">
+      <span className="ilu__diagonal">
+        <img className="ilu__foto" src={config.foto} alt="" data-estado={clave} />
+      </span>
+      {esAdverso && IconoAviso && (
+        <span className="ilu__aviso">
+          <IconoAviso size={13} strokeWidth={2.5} />
+        </span>
+      )}
     </span>
   )
 }

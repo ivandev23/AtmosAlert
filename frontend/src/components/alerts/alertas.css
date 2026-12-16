@@ -1,0 +1,123 @@
+.banner--alerta-grid {
+  align-items: center;
+}
+
+.banner__detalle-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid currentColor;
+  background: rgb(255 255 255 / 55%);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.banner__detalle-btn:hover {
+  background: rgb(255 255 255 / 85%);
+  transform: translateY(-1px);
+}
+
+.banner__detalle-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.alerta-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.alerta-modal__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1c2d4a;
+}
+
+.alerta-modal__hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 32%);
+  border: 1px solid rgb(255 255 255 / 58%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.alerta-modal__ilustracion {
+  width: 140px;
+  height: 94px;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 62%);
+  overflow: hidden;
+  display: block;
+}
+
+.alerta-modal__bloque h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #14213d;
+  margin: 0 0 4px;
+}
+
+.alerta-modal__bloque p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #1c2d4a;
+}
+
+.alerta-modal__prevencion {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 32%);
+  border: 1px solid rgb(255 255 255 / 58%);
+  box-shadow: inset 3px 0 0 var(--bad);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.alerta-modal__prevencion--frio {
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+
+.alerta-modal__prevencion h3 {
+  color: #14213d;
+}
+
+.alerta-modal__prevencion p {
+  color: #1c2d4a;
+}
+
+@media (max-width: 560px) {
+  .alerta-modal__hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .alerta-modal__ilustracion {
+    width: 100%;
+    height: 130px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner__detalle-btn {
+    transition: none;
+  }
+}

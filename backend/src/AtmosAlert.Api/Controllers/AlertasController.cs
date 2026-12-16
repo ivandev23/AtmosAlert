@@ -33,6 +33,9 @@ public sealed class AlertasController(ConsultarAlertas alertas, TimeProvider rel
                 inicio = a.Inicio,
                 expira = a.Expira,
                 fuente = "NWS",
+                categoria = a.Categoria,
+                descripcion = a.Descripcion,
+                recomendacion = a.Recomendacion,
             }),
         });
     }

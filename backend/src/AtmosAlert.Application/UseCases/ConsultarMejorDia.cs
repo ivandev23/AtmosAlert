@@ -9,7 +9,14 @@ public sealed record DiaEvaluado(
     DateOnly Fecha, int Puntaje, Recomendacion Recomendacion, bool HayAlerta,
     string Motivo, ResultadoPuntaje Detalle,
     int CodigoClima, double ProbabilidadLluviaPct, double LimiteLluviaPct,
-    double TemperaturaMinC, double TemperaturaMaxC, double LimiteTemperaturaMinC, double LimiteTemperaturaMaxC);
+    double TemperaturaMinC, double TemperaturaMaxC, double LimiteTemperaturaMinC, double LimiteTemperaturaMaxC,
+    string? AlertaEvento = null,
+    string? AlertaCategoria = null,
+    string? AlertaSeveridad = null,
+    string? AlertaDescripcion = null,
+    string? AlertaRecomendacion = null,
+    string? AlertaZona = null,
+    DateTimeOffset? AlertaExpira = null);
 
 public sealed record MejorDiaResultado(
     Actividad Actividad, EstadoAlertas EstadoAlertas, IReadOnlyList<DiaEvaluado> Dias, DateOnly? MejorFecha);
@@ -49,13 +56,26 @@ public sealed class ConsultarMejorDia(ConsultarPronostico pronostico, ConsultarA
             new DatosDia(d.ProbabilidadLluviaPct, d.TemperaturaMinC, d.TemperaturaMaxC, d.VientoKmh, d.Uv), limites, unidad);
         var activa = alertas.FirstOrDefault(a => a.AfectaFecha(d.Fecha, ahora));
         var hayAlerta = activa is not null;
+        var infoAlerta = activa is null ? null : TraductorAlertasNws.Traducir(activa.Evento);
+        var alertaCategoria = activa is null
+            ? null
+            : activa.Categoria != "general" ? activa.Categoria : infoAlerta!.Categoria;
+        var alertaSeveridad = activa is null ? null : TraductorAlertasNws.TraducirSeveridad(activa.Severidad);
+        var alertaDescripcion = activa is null
+            ? null
+            : string.IsNullOrWhiteSpace(activa.Descripcion) ? infoAlerta!.Significado : activa.Descripcion;
+        var alertaRecomendacion = activa is null
+            ? null
+            : string.IsNullOrWhiteSpace(activa.Recomendacion) ? infoAlerta!.ComoEvitarPeligro : activa.Recomendacion;
         var rec = MotorPuntaje.Clasificar(r.Puntaje, hayAlerta, r.CumpleLimites);
         var motivo = hayAlerta
-            ? $"Alerta vigente: {activa!.Evento}. {string.Join(" ", r.Motivos)}"
+            ? $"Alerta vigente: {infoAlerta!.EventoEs}. {string.Join(" ", r.Motivos)}"
             : string.Join(" ", r.Motivos);
         return new DiaEvaluado(
             d.Fecha, r.Puntaje, rec, hayAlerta, motivo, r,
             d.CodigoClima, d.ProbabilidadLluviaPct, limites.LluviaMaximaPct,
-            d.TemperaturaMinC, d.TemperaturaMaxC, limites.TemperaturaMinimaC, limites.TemperaturaMaximaC);
+            d.TemperaturaMinC, d.TemperaturaMaxC, limites.TemperaturaMinimaC, limites.TemperaturaMaximaC,
+            infoAlerta?.EventoEs, alertaCategoria, alertaSeveridad,
+            alertaDescripcion, alertaRecomendacion, activa?.Zona, activa?.Expira);
     }
 }

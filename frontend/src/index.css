@@ -377,6 +377,14 @@ button { cursor: pointer; }
   padding: var(--s3);
 }
 
+.hero__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s1);
+}
+
 .hero__place {
   display: flex;
   flex-wrap: wrap;
@@ -384,7 +392,49 @@ button { cursor: pointer; }
   gap: var(--s1);
   color: var(--brand);
   font-weight: 600;
-  margin-bottom: var(--s1);
+  margin-bottom: 0;
+}
+
+.hero__fav-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(100 116 139 / 45%);
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.hero__fav-btn:hover {
+  color: #d97706;
+  border-color: #d97706;
+  transform: scale(1.06);
+}
+
+.hero__fav-btn--activo {
+  color: #d97706;
+  border-color: #d97706;
+}
+
+.hero__fav-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.hero__fav-msg {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.hero__fav-msg--error {
+  color: var(--bad);
 }
 
 .hero__place span {
@@ -1029,7 +1079,20 @@ button { cursor: pointer; }
 /* Mejor día */
 .best__sub { margin: 4px 0 var(--s2); font-size: 15px; }
 
-.tabs { display: flex; flex-wrap: wrap; gap: var(--s1); margin-bottom: var(--s3); }
+.best__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+
+.best__controles .best__selector {
+  margin-bottom: 0;
+  flex: 0 1 260px;
+}
+
+.tabs { display: flex; flex-wrap: wrap; gap: var(--s1); flex: 1 1 320px; align-items: center; }
 
 .tab {
   min-height: 48px;
@@ -1504,16 +1567,57 @@ button { cursor: pointer; }
   transition: background 0.15s, color 0.15s;
 }
 
-.app__navitem span { display: none; }
+.app__navitem > span:not(.avatar) { display: none; }
 .app__navitem:hover { background: var(--brand-soft); color: var(--brand); }
 .app__navitem[aria-current='page'] { background: var(--brand); color: #fff; }
 .app__navitem--salir:hover { background: var(--bad-soft); color: var(--bad); }
+
+.app__navitem--perfil {
+  padding: 6px;
+}
+
+.app__navitem--perfil .avatar {
+  display: inline-flex;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 14%);
+}
+
+.app__navitem--perfil[aria-current='page'] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
 
 .app__side-foot {
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
+}
+
+.app--cielo .card,
+.app--cielo .favorito,
+.app--cielo .perfil__card,
+.app--cielo .note,
+.app--cielo .error-card {
+  background: rgb(255 255 255 / 44%);
+  border: 1px solid rgb(255 255 255 / 66%);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.app--cielo .tab:not([aria-selected='true']),
+.app--cielo .best__select-wrap {
+  background: rgb(255 255 255 / 44%);
+  border-color: rgb(255 255 255 / 68%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.app--cielo .best__sub,
+.app--cielo .day__reason,
+.app--cielo .day__num,
+.app--cielo .muted {
+  color: #1c2d4a;
 }
 
 .app__main {

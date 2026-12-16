@@ -31,6 +31,44 @@
   border-color: rgb(110 231 168 / 28%);
 }
 
+.day__alerta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(163 29 29 / 28%);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.day__alerta-btn:hover {
+  background: rgb(254 226 226 / 90%);
+  border-color: rgb(163 29 29 / 45%);
+}
+
+.day__alerta-btn--frio {
+  border-color: rgb(2 132 199 / 32%);
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.day__alerta-btn--frio:hover {
+  background: #bae6fd;
+  border-color: rgb(2 132 199 / 50%);
+}
+
+.day__alerta-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 /* Tooltip anclado al borde de toda la tarjeta para que nunca tape el anillo ni el texto. */
 .days > li:has(.tip__burbuja) { position: relative; z-index: 20; }
 
@@ -43,18 +81,78 @@
 .badge--tip:hover { box-shadow: 0 3px 10px rgb(20 33 61 / 14%); }
 .badge--tip svg { pointer-events: none; }
 
-.ilu__diagonal {
+.ilu__marco {
+  position: relative;
   flex: none;
+  display: block;
+}
+
+.ilu__diagonal {
   display: block;
   width: clamp(56px, 5vw, 84px);
   height: clamp(56px, 5vw, 84px);
-  padding: 2px;
+  padding: 2.5px;
   border-radius: 14px;
   background: linear-gradient(135deg, #fff, #9ad3e3);
   box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   transform: rotate(-4deg);
   clip-path: polygon(8% 0%, 100% 0%, 92% 100%, 0% 100%);
   overflow: hidden;
+}
+
+.ilu__marco--precaucion .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  box-shadow: 0 6px 16px rgb(245 158 11 / 42%);
+}
+
+.ilu__marco--peligro .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #fecaca, #ef4444);
+  box-shadow: 0 6px 16px rgb(239 68 68 / 45%);
+}
+
+.ilu__marco--frio .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #bae6fd, #0284c7);
+  box-shadow: 0 6px 16px rgb(2 132 199 / 45%);
+}
+
+.ilu__marco--uv .ilu__diagonal {
+  padding: 3px;
+  background: linear-gradient(135deg, #e9d5ff, #9333ea);
+  box-shadow: 0 6px 16px rgb(147 51 234 / 45%);
+}
+
+.ilu__aviso {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 2px solid #0f2136;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.ilu__marco--precaucion .ilu__aviso {
+  background: #d97706;
+}
+
+.ilu__marco--peligro .ilu__aviso {
+  background: #dc2626;
+}
+
+.ilu__marco--frio .ilu__aviso {
+  background: #0284c7;
+}
+
+.ilu__marco--uv .ilu__aviso {
+  background: #9333ea;
 }
 
 .ilu__foto {

@@ -35,7 +35,12 @@ public class AlertasTests
         var ahora = new DateTimeOffset(2026, 12, 9, 21, 19, 0, TimeSpan.FromHours(-8));
         Assert.Equal(new DateTimeOffset(2026, 12, 9, 9, 57, 0, TimeSpan.FromHours(-8)), alerta.Inicio);
         Assert.True(alerta.EstaVigente(ahora));
-        Assert.Equal("Winter Storm Warning", alerta.Evento);
+        Assert.Equal("Advertencia de tormenta invernal", alerta.Evento);
+        Assert.Equal("Moderada", alerta.Severidad);
+        Assert.Equal("invierno", alerta.Categoria);
+        Assert.False(string.IsNullOrWhiteSpace(alerta.Descripcion));
+        Assert.False(string.IsNullOrWhiteSpace(alerta.Recomendacion));
+        Assert.StartsWith("Advertencia de tormenta invernal", alerta.Titular);
     }
 
     [Fact]
@@ -63,5 +68,44 @@ public class AlertasTests
         var ahora = new DateTimeOffset(2026, 12, 9, 21, 0, 0, TimeSpan.FromHours(-8));
 
         Assert.True(alerta.EstaVigente(ahora));
+        Assert.Equal("Aviso de viento", alerta.Evento);
+        Assert.Equal("viento", alerta.Categoria);
+    }
+
+    [Theory]
+    [InlineData("Flood Watch", "Severe", "Vigilancia de inundaciones", "Severa", "inundacion")]
+    [InlineData("Flood Advisory", "Minor", "Aviso de inundación", "Menor", "inundacion")]
+    [InlineData("Tornado Watch", "Extreme", "Vigilancia de tornado", "Extrema", "tornado")]
+    [InlineData("Winter Weather Advisory", "Moderate", "Aviso de clima invernal", "Moderada", "invierno")]
+    public void Mapear_traduce_eventos_severidades_y_asigna_categoria_y_recomendacion(
+        string eventoNws, string severidadNws, string eventoEsperado, string severidadEsperada, string categoriaEsperada)
+    {
+        var json = $$"""
+        {
+          "features": [
+            {
+              "properties": {
+                "effective": "2026-12-14T06:00:00Z",
+                "expires": "2026-12-15T06:00:00Z",
+                "event": "{{eventoNws}}",
+                "severity": "{{severidadNws}}",
+                "headline": "{{eventoNws}} issued December 14",
+                "areaDesc": "Sumter, FL"
+              }
+            }
+          ]
+        }
+        """;
+
+        using var doc = JsonDocument.Parse(json);
+        var res = NwsAlertProvider.Mapear(doc.RootElement);
+        var alerta = Assert.Single(res.Alertas);
+
+        Assert.Equal(eventoEsperado, alerta.Evento);
+        Assert.Equal(severidadEsperada, alerta.Severidad);
+        Assert.Equal(categoriaEsperada, alerta.Categoria);
+        Assert.DoesNotContain("issued", alerta.Titular, StringComparison.OrdinalIgnoreCase);
+        Assert.False(string.IsNullOrWhiteSpace(alerta.Descripcion));
+        Assert.False(string.IsNullOrWhiteSpace(alerta.Recomendacion));
     }
 }

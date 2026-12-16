@@ -20,6 +20,7 @@ import './favoritos.css'
 
 interface Props {
   onVerMejorDia: (f: Favorito) => void
+  onVerPronostico?: (f: Favorito) => void
 }
 
 interface DatosVista {
@@ -30,7 +31,7 @@ interface DatosVista {
   error: string | null
 }
 
-export function VistaFavoritos({ onVerMejorDia }: Props) {
+export function VistaFavoritos({ onVerMejorDia, onVerPronostico }: Props) {
   const unidad = useUnidad()
   const [revision, setRevision] = useState(0)
   const [datos, setDatos] = useState<DatosVista | null>(null)
@@ -190,6 +191,7 @@ export function VistaFavoritos({ onVerMejorDia }: Props) {
               <TarjetaFavorito
                 favorito={fav}
                 onVerMejorDia={onVerMejorDia}
+                onVerPronostico={onVerPronostico}
                 onEditar={abrirEdicion}
                 onBorrar={setBorrando}
               />
