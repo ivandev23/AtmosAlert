@@ -76,4 +76,20 @@ describe('EditorLimites', () => {
     expect(exigente.lluviaMaximaPct).toBeLessThan(POR_DEFECTO[0].lluviaMaximaPct)
     expect(exigente.vientoMaximoKmh).toBeLessThan(POR_DEFECTO[0].vientoMaximoKmh)
   })
+
+  it('marca el estilo activo con aria-pressed y permite cambiar entre actividades activas sin apilar todo', () => {
+    render(
+      <EditorLimites valor={POR_DEFECTO} porDefecto={POR_DEFECTO} unidad="C" errores={{}} onCambio={vi.fn()} />,
+    )
+
+    // Estándar coincide con POR_DEFECTO[0] (Correr)
+    expect(screen.getByRole('button', { name: /Estándar/i }).getAttribute('aria-pressed')).toBe('true')
+    // Solo muestra un editor de límites a la vez (Correr primero)
+    expect(screen.getAllByLabelText(/lluvia máxima/i)).toHaveLength(1)
+    expect(screen.getByText(/Te avisaremos si llueve más de 30%/i)).toBeTruthy()
+
+    // Cambiar a la pestaña de Picnic muestra los valores de Picnic (15% lluvia)
+    fireEvent.click(screen.getByRole('tab', { name: /Picnic/i }))
+    expect(screen.getByText(/Te avisaremos si llueve más de 15%/i)).toBeTruthy()
+  })
 })

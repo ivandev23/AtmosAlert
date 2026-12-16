@@ -58,10 +58,56 @@ function conEstilo(def: LimiteActividad, estilo: EstiloLimite): LimiteActividad 
   }
 }
 
+function estiloCoincide(a: LimiteActividad, b: LimiteActividad): boolean {
+  return (
+    Math.round(a.lluviaMaximaPct) === Math.round(b.lluviaMaximaPct) &&
+    Math.round(a.vientoMaximoKmh) === Math.round(b.vientoMaximoKmh) &&
+    Math.abs(a.temperaturaMinimaC - b.temperaturaMinimaC) < 0.05 &&
+    Math.abs(a.temperaturaMaximaC - b.temperaturaMaximaC) < 0.05 &&
+    Math.round(a.uvMaximo) === Math.round(b.uvMaximo)
+  )
+}
+
+function estiloActualDe(item: LimiteActividad, def: LimiteActividad): EstiloLimite | null {
+  for (const est of ESTILOS) {
+    if (estiloCoincide(item, conEstilo(def, est.id))) return est.id
+  }
+  return null
+}
+
+function etiquetaCampo(key: CampoLimite, valorC: number): string {
+  switch (key) {
+    case 'lluviaMaximaPct':
+      if (valorC <= 15) return 'Solo días secos'
+      if (valorC <= 35) return 'Llovizna leve'
+      if (valorC <= 65) return 'Lluvia moderada'
+      return 'Acepta bastante lluvia'
+    case 'vientoMaximoKmh':
+      if (valorC <= 15) return 'Calma'
+      if (valorC <= 30) return 'Brisa moderada'
+      if (valorC <= 45) return 'Viento fuerte'
+      return 'Rachas intensas'
+    case 'temperaturaMinimaC':
+      if (valorC <= 5) return 'Acepta frío intenso'
+      if (valorC <= 14) return 'Fresco'
+      return 'Solo clima templado'
+    case 'temperaturaMaximaC':
+      if (valorC <= 22) return 'Suave'
+      if (valorC <= 29) return 'Cálido'
+      return 'Tolera bastante calor'
+    case 'uvMaximo':
+      if (valorC <= 2) return 'Bajo'
+      if (valorC <= 5) return 'Moderado'
+      if (valorC <= 7) return 'Alto'
+      return 'Muy alto'
+  }
+}
+
 export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: Props) {
   const baseId = useId()
   // Guarda solo los textos editados para no recalcular ni alterar temperaturas °C no tocadas en °F.
   const [borradores, setBorradores] = useState<Record<string, string>>({})
+  const [tabElegida, setTabElegida] = useState<ActividadId | null>(null)
   const sufijo = simboloUnidad(unidad)
   const listaError = errores.actividades?.[0]
 
@@ -89,8 +135,11 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
     limpiarBorradoresDe(act)
     if (activo) {
       onCambio([...valor, { ...defectoDe(act) }])
+      setTabElegida(act)
     } else {
-      onCambio(valor.filter((v) => v.actividad !== act))
+      const restantes = valor.filter((v) => v.actividad !== act)
+      onCambio(restantes)
+      if (tabElegida === act) setTabElegida(restantes[0]?.actividad ?? null)
     }
   }
 
@@ -111,6 +160,13 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
     onCambio(valor.map((v) => (v.actividad === act ? { ...v, [campo]: convertido } : v)))
   }
 
+  const moverDeslizador = (act: ActividadId, campo: CampoLimite, numMostrado: number, esTemp: boolean) => {
+    const clave = `${act}:${campo}`
+    setBorradores((prev) => ({ ...prev, [clave]: String(numMostrado) }))
+    const convertido = esTemp ? aCelsius(numMostrado, unidad) : numMostrado
+    onCambio(valor.map((v) => (v.actividad === act ? { ...v, [campo]: convertido } : v)))
+  }
+
   const textoMostrado = (item: LimiteActividad, campo: CampoLimite, esTemp: boolean): string => {
     const clave = `${item.actividad}:${campo}`
     if (clave in borradores) return borradores[clave]
@@ -118,31 +174,54 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
     return String(esTemp ? redondear1(aUnidad(crudo, unidad)) : crudo)
   }
 
-  const campos: { key: CampoLimite; emoji: string; label: string; pista: string; step: number; esTemp: boolean }[] = [
-    { key: 'lluviaMaximaPct', emoji: '🌧️', label: 'Lluvia máxima (%)', pista: '¿Cuánta probabilidad de lluvia aceptas?', step: 5, esTemp: false },
-    { key: 'vientoMaximoKmh', emoji: '💨', label: 'Viento máximo (km/h)', pista: '¿Qué viento máximo toleras sin molestia?', step: 5, esTemp: false },
-    { key: 'temperaturaMinimaC', emoji: '🥶', label: `Temperatura mínima (${sufijo})`, pista: '¿Por debajo de qué temperatura sientes frío?', step: 1, esTemp: true },
-    { key: 'temperaturaMaximaC', emoji: '🥵', label: `Temperatura máxima (${sufijo})`, pista: '¿Por encima de qué temperatura sientes calor?', step: 1, esTemp: true },
-    { key: 'uvMaximo', emoji: '☀️', label: 'Índice UV máximo', pista: '¿Desde qué nivel de sol prefieres cuidarte?', step: 1, esTemp: false },
+  const actividadesActivas = ACTIVIDADES.filter((a) => valor.some((v) => v.actividad === a.id))
+  const tabEfectiva =
+    tabElegida && actividadesActivas.some((a) => a.id === tabElegida)
+      ? tabElegida
+      : (actividadesActivas[0]?.id ?? null)
+  const idx = tabEfectiva ? valor.findIndex((v) => v.actividad === tabEfectiva) : -1
+  const item = idx >= 0 ? valor[idx] : null
+  const infoAct = item ? ACTIVIDADES.find((a) => a.id === item.actividad) : null
+  const estiloActivo = item ? estiloActualDe(item, defectoDe(item.actividad)) : null
+
+  const campos: {
+    key: CampoLimite
+    emoji: string
+    label: string
+    min: number
+    max: number
+    step: number
+    esTemp: boolean
+  }[] = [
+    { key: 'lluviaMaximaPct', emoji: '🌧️', label: 'Lluvia máxima (%)', min: 0, max: 100, step: 5, esTemp: false },
+    { key: 'vientoMaximoKmh', emoji: '💨', label: 'Viento máximo (km/h)', min: 5, max: 80, step: 5, esTemp: false },
+    { key: 'temperaturaMinimaC', emoji: '🥶', label: `Temperatura mínima (${sufijo})`, min: -10, max: 35, step: 1, esTemp: true },
+    { key: 'temperaturaMaximaC', emoji: '🥵', label: `Temperatura máxima (${sufijo})`, min: 5, max: 45, step: 1, esTemp: true },
+    { key: 'uvMaximo', emoji: '☀️', label: 'Índice UV máximo', min: 1, max: 11, step: 1, esTemp: false },
   ]
 
   return (
     <fieldset className="limites">
-      <legend className="field__label">Actividades y límites</legend>
+      <div className="limites__head">
+        <legend className="field__label">2. Tus actividades y límites</legend>
+        <span className="limites__contador">
+          {actividadesActivas.length} {actividadesActivas.length === 1 ? 'seleccionada' : 'seleccionadas'}
+        </span>
+      </div>
       <p className="field__hint">
-        Marca tus actividades favoritas. Elige un estilo rápido o ajusta los topes: cuando el pronóstico los supere, «Mejor día» te avisará.
+        Elige qué haces en este lugar. Si el clima supera tus topes, «Mejor día» te avisará.
       </p>
       {listaError && <span className="field__error">{listaError}</span>}
 
-      {ACTIVIDADES.map((act) => {
-        const idx = valor.findIndex((v) => v.actividad === act.id)
-        const item = idx >= 0 ? valor[idx] : null
-        const activa = item !== null
-        const checkId = `${baseId}-${act.id}-activo`
-
-        return (
-          <div key={act.id} className={`limites__actividad${activa ? ' limites__actividad--activa' : ''}`}>
-            <div className="limites__interruptor">
+      <div className="limites__chips">
+        {ACTIVIDADES.map((act) => {
+          const activa = valor.some((v) => v.actividad === act.id)
+          const checkId = `${baseId}-${act.id}-activo`
+          return (
+            <div
+              key={act.id}
+              className={`limites__chip${activa ? ' limites__chip--activa' : ''}`}
+            >
               <input
                 id={checkId}
                 type="checkbox"
@@ -152,67 +231,121 @@ export function EditorLimites({ valor, porDefecto, unidad, errores, onCambio }: 
               <span aria-hidden="true">{EMOJI_ACTIVIDAD[act.id]}</span>
               <label htmlFor={checkId}>{act.label}</label>
             </div>
+          )
+        })}
+      </div>
 
-            {item && (
-              <>
-                <div className="limites__estilos" role="group" aria-label={`Estilo rápido para ${act.label}`}>
-                  <span className="limites__estilos-label">Estilo rápido:</span>
-                  {ESTILOS.map((est) => (
-                    <button
-                      key={est.id}
-                      type="button"
-                      className="btn btn--soft limites__estilo-btn"
-                      title={est.titulo}
-                      onClick={() => aplicarEstilo(act.id, est.id)}
-                    >
-                      <span aria-hidden="true">{est.emoji}</span> {est.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="limites__campos">
-                  {campos.map(({ key, emoji, label, pista, step, esTemp }) => {
-                    const inputId = `${baseId}-${act.id}-${key}`
-                    const errCampo = errores[`actividades[${idx}].${key}`]?.[0]
-                    return (
-                      <div key={key} className="field">
-                        <label htmlFor={inputId} className="field__label">
-                          <span aria-hidden="true">{emoji} </span>{label}
-                        </label>
-                        <div className="field__control">
-                          <input
-                            id={inputId}
-                            type="number"
-                            step={step}
-                            value={textoMostrado(item, key, esTemp)}
-                            onChange={(e) => actualizarCampo(act.id, key, e.target.value, esTemp)}
-                            aria-invalid={errCampo ? true : undefined}
-                            aria-describedby={errCampo ? `${inputId}-err` : undefined}
-                          />
-                        </div>
-                        <span className="limites__pista">{pista}</span>
-                        {errCampo && <span id={`${inputId}-err`} className="field__error">{errCampo}</span>}
-                      </div>
-                    )
-                  })}
-                </div>
-                <p className="limites__resumen">
-                  <span aria-hidden="true">💡 </span>Te avisaremos si llueve más de {item.lluviaMaximaPct}%, hay viento mayor a {item.vientoMaximoKmh} km/h,
-                  UV mayor a {item.uvMaximo} o la temperatura sale de{' '}
-                  {redondear1(aUnidad(item.temperaturaMinimaC, unidad))} {sufijo} a{' '}
-                  {redondear1(aUnidad(item.temperaturaMaximaC, unidad))} {sufijo}.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn--soft limites__reset"
-                  onClick={() => aplicarEstilo(act.id, 'estandar')}
-                >
-                  <RotateCcw size={16} aria-hidden="true" /> Restablecer valores
-                </button>
-              </>
-            )}
+      {actividadesActivas.length === 0 && (
+        <p className="limites__vacio">
+          <span aria-hidden="true">👆 </span>Marca al menos una actividad arriba para ajustar sus topes de clima.
+        </p>
+      )}
+
+      {actividadesActivas.length > 1 && (
+        <div className="limites__tabs" role="tablist" aria-label="Configurar límites por actividad">
+          {actividadesActivas.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="tab"
+              aria-selected={a.id === tabEfectiva}
+              className={`tab limites__tab${a.id === tabEfectiva ? ' limites__tab--activa' : ''}`}
+              onClick={() => setTabElegida(a.id)}
+            >
+              <span aria-hidden="true">{EMOJI_ACTIVIDAD[a.id]}</span> {a.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {item && infoAct && (
+        <div className="limites__panel">
+          <div className="limites__panel-top">
+            <strong className="limites__panel-titulo">
+              <span aria-hidden="true">{EMOJI_ACTIVIDAD[item.actividad]} </span>
+              {infoAct.label}
+              {estiloActivo === null && <span className="limites__badge-custom">Personalizado</span>}
+            </strong>
+            <button
+              type="button"
+              className="btn btn--soft limites__reset"
+              onClick={() => aplicarEstilo(item.actividad, 'estandar')}
+            >
+              <RotateCcw size={15} aria-hidden="true" /> Restablecer valores
+            </button>
           </div>
-        )
-      })}
+
+          <div className="limites__estilos" role="group" aria-label={`Estilo rápido para ${infoAct.label}`}>
+            <span className="limites__estilos-label">Estilo rápido:</span>
+            {ESTILOS.map((est) => (
+              <button
+                key={est.id}
+                type="button"
+                aria-pressed={estiloActivo === est.id}
+                className={`btn btn--soft limites__estilo-btn${estiloActivo === est.id ? ' limites__estilo-btn--activo' : ''}`}
+                title={est.titulo}
+                onClick={() => aplicarEstilo(item.actividad, est.id)}
+              >
+                <span aria-hidden="true">{est.emoji}</span> {est.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="limites__campos">
+            {campos.map(({ key, emoji, label, min, max, step, esTemp }) => {
+              const inputId = `${baseId}-${item.actividad}-${key}`
+              const errCampo = errores[`actividades[${idx}].${key}`]?.[0]
+              const valorMin = esTemp ? Math.round(aUnidad(min, unidad)) : min
+              const valorMax = esTemp ? Math.round(aUnidad(max, unidad)) : max
+              const crudo = item[key]
+              const valorMostrado = esTemp ? redondear1(aUnidad(crudo, unidad)) : crudo
+
+              return (
+                <div key={key} className="field limites__campo">
+                  <div className="limites__campo-head">
+                    <label htmlFor={inputId} className="field__label">
+                      <span aria-hidden="true">{emoji} </span>{label}
+                    </label>
+                    <span className="limites__nivel">{etiquetaCampo(key, crudo)}</span>
+                  </div>
+                  <div className="limites__controles">
+                    <input
+                      type="range"
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="limites__slider"
+                      min={valorMin}
+                      max={valorMax}
+                      step={step}
+                      value={acotar(valorMostrado, valorMin, valorMax)}
+                      onChange={(e) => moverDeslizador(item.actividad, key, Number(e.target.value), esTemp)}
+                    />
+                    <div className="field__control limites__num">
+                      <input
+                        id={inputId}
+                        type="number"
+                        step={step}
+                        value={textoMostrado(item, key, esTemp)}
+                        onChange={(e) => actualizarCampo(item.actividad, key, e.target.value, esTemp)}
+                        aria-invalid={errCampo ? true : undefined}
+                        aria-describedby={errCampo ? `${inputId}-err` : undefined}
+                      />
+                    </div>
+                  </div>
+                  {errCampo && <span id={`${inputId}-err`} className="field__error">{errCampo}</span>}
+                </div>
+              )
+            })}
+          </div>
+
+          <p className="limites__resumen">
+            <span aria-hidden="true">💡 </span>Te avisaremos si llueve más de {item.lluviaMaximaPct}%, hay viento mayor a{' '}
+            {item.vientoMaximoKmh} km/h, UV mayor a {item.uvMaximo} o la temperatura sale de{' '}
+            {redondear1(aUnidad(item.temperaturaMinimaC, unidad))} {sufijo} a{' '}
+            {redondear1(aUnidad(item.temperaturaMaximaC, unidad))} {sufijo}.
+          </p>
+        </div>
+      )}
     </fieldset>
   )
 }

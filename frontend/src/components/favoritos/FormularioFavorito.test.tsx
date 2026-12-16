@@ -124,4 +124,30 @@ describe('FormularioFavorito', () => {
   it('reutiliza el endpoint de creación y maneja errores por campo', async () => {
     expect(typeof favoritosService.crearFavorito).toBe('function')
   })
+
+  it('oculta latitud y longitud por defecto bajo Coordenadas exactas pero permite editarlas al abrirlo', () => {
+    const inicial: Favorito = {
+      id: 'fav-3',
+      nombre: 'El Recreo',
+      latitud: 10.985,
+      longitud: -74.791,
+      actividades: POR_DEFECTO,
+    }
+    render(
+      <FormularioFavorito
+        abierto
+        inicial={inicial}
+        porDefecto={POR_DEFECTO}
+        unidad="C"
+        onCerrar={vi.fn()}
+        onGuardar={vi.fn()}
+      />,
+    )
+
+    const detalles = document.querySelector('details.favorito-form__coords-box') as HTMLDetailsElement | null
+    expect(detalles).not.toBeNull()
+    expect(detalles?.open).toBe(false)
+    expect(screen.getByLabelText(/latitud/i)).toBeTruthy()
+    expect(screen.getByLabelText(/longitud/i)).toBeTruthy()
+  })
 })

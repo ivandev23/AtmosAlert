@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Pronostico, RespuestaLluvia, Ubicacion } from '../../types'
 import { AuthContext, type AuthContextValue } from '../../context/authContext'
 import { RainForecast } from './RainForecast'
@@ -95,29 +95,25 @@ describe('RainForecast · 7 días', () => {
   })
 
   describe('detalle al pasar el ratón o tocar', () => {
-    // Guardamos los temporizadores reales para que requestAnimationFrame de Motion no quede atrapado en fake timers.
-    const realSetTimeout = globalThis.setTimeout.bind(globalThis)
-    const realClearTimeout = globalThis.clearTimeout.bind(globalThis)
-
-    beforeEach(() => {
-      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
-        realSetTimeout(() => cb(performance.now()), 16) as unknown as number,
-      )
-      vi.stubGlobal('cancelAnimationFrame', (id: number) => realClearTimeout(id))
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => {
+      cleanup()
+      // Vacía cualquier rAF pendiente antes de volver a relojes reales para no trabar el frameloop de Motion.
+      act(() => { vi.advanceTimersByTime(50) })
+      vi.useRealTimers()
     })
-    afterEach(() => vi.useRealTimers())
 
     function abrirConRaton(boton: HTMLElement) {
       fireEvent.pointerEnter(boton, { pointerType: 'mouse' })
       act(() => { vi.advanceTimersByTime(200) })
     }
 
-    // El detalle se queda un instante en pantalla mientras corre su animación de salida (rAF real).
+    // Avanza frame a frame con relojes simulados para completar la salida de Motion sin cortar rAF.
     async function esperarSalida() {
-      vi.useRealTimers()
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 })
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      for (let i = 0; i < 40 && screen.queryByRole('dialog'); i += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+      }
+      expect(screen.queryByRole('dialog')).toBeNull()
     }
 
     it('al pasar el ratón abre el detalle del día sin mover la lista', () => {

@@ -23,7 +23,7 @@ export function FormularioFavorito({ abierto, inicial, porDefecto, unidad, onCer
       abierto={abierto}
       titulo={inicial ? 'Editar lugar favorito' : 'Agregar lugar favorito'}
       onCerrar={onCerrar}
-      ancho={600}
+      ancho={660}
     >
       {abierto && (
         <ContenidoFormulario
@@ -145,19 +145,27 @@ function ContenidoFormulario({
     }
   }
 
+  const hayErrorCoords = Boolean(errores.latitud || errores.longitud)
+  const resumenCoords =
+    latitud.trim() !== '' && longitud.trim() !== '' && !Number.isNaN(Number(latitud)) && !Number.isNaN(Number(longitud))
+      ? `${Number(latitud).toFixed(3)}, ${Number(longitud).toFixed(3)}`
+      : 'sin definir'
+
   return (
-    <form className="form" onSubmit={enviar} noValidate>
+    <form className="form favorito-form" onSubmit={enviar} noValidate>
       <div className="favorito-form__lugar">
-        <span className="field__label">Buscar ciudad o usar tu ubicación</span>
+        <div className="favorito-form__lugar-head">
+          <span className="field__label">1. Elige el lugar</span>
+          <button
+            type="button"
+            className="btn btn--soft favorito-form__ubicacion"
+            onClick={geo.pedir}
+            disabled={geo.buscando}
+          >
+            <LocateFixed size={16} aria-hidden="true" /> {geo.buscando ? 'Ubicando…' : 'Usar mi ubicación'}
+          </button>
+        </div>
         <BuscadorLugares ubicacion={ubicacionBuscador} onSelect={aplicarUbicacion} />
-        <button
-          type="button"
-          className="btn btn--soft favorito-form__ubicacion"
-          onClick={geo.pedir}
-          disabled={geo.buscando}
-        >
-          <LocateFixed size={16} aria-hidden="true" /> {geo.buscando ? 'Ubicando…' : 'Usar mi ubicación'}
-        </button>
         {geo.error && <span className="field__error">{geo.error}</span>}
       </div>
 
@@ -177,39 +185,44 @@ function ContenidoFormulario({
         {errores.nombre && <span id={`${nombreId}-err`} className="field__error">{errores.nombre[0]}</span>}
       </div>
 
-      <div className="favorito-form__coords">
-        <div className="field">
-          <label htmlFor={latId} className="field__label">Latitud</label>
-          <div className="field__control">
-            <input
-              id={latId}
-              type="number"
-              step="any"
-              value={latitud}
-              onChange={(e) => setLatitud(e.target.value)}
-              aria-invalid={errores.latitud ? true : undefined}
-              aria-describedby={errores.latitud ? `${latId}-err` : undefined}
-            />
+      <details className="favorito-form__coords-box" open={hayErrorCoords ? true : undefined}>
+        <summary className="favorito-form__coords-summary">
+          Ajustar coordenadas exactas <span className="muted">({resumenCoords})</span>
+        </summary>
+        <div className="favorito-form__coords">
+          <div className="field">
+            <label htmlFor={latId} className="field__label">Latitud</label>
+            <div className="field__control">
+              <input
+                id={latId}
+                type="number"
+                step="any"
+                value={latitud}
+                onChange={(e) => setLatitud(e.target.value)}
+                aria-invalid={errores.latitud ? true : undefined}
+                aria-describedby={errores.latitud ? `${latId}-err` : undefined}
+              />
+            </div>
+            {errores.latitud && <span id={`${latId}-err`} className="field__error">{errores.latitud[0]}</span>}
           </div>
-          {errores.latitud && <span id={`${latId}-err`} className="field__error">{errores.latitud[0]}</span>}
-        </div>
 
-        <div className="field">
-          <label htmlFor={lonId} className="field__label">Longitud</label>
-          <div className="field__control">
-            <input
-              id={lonId}
-              type="number"
-              step="any"
-              value={longitud}
-              onChange={(e) => setLongitud(e.target.value)}
-              aria-invalid={errores.longitud ? true : undefined}
-              aria-describedby={errores.longitud ? `${lonId}-err` : undefined}
-            />
+          <div className="field">
+            <label htmlFor={lonId} className="field__label">Longitud</label>
+            <div className="field__control">
+              <input
+                id={lonId}
+                type="number"
+                step="any"
+                value={longitud}
+                onChange={(e) => setLongitud(e.target.value)}
+                aria-invalid={errores.longitud ? true : undefined}
+                aria-describedby={errores.longitud ? `${lonId}-err` : undefined}
+              />
+            </div>
+            {errores.longitud && <span id={`${lonId}-err`} className="field__error">{errores.longitud[0]}</span>}
           </div>
-          {errores.longitud && <span id={`${lonId}-err`} className="field__error">{errores.longitud[0]}</span>}
         </div>
-      </div>
+      </details>
 
       <EditorLimites
         valor={actividades}
