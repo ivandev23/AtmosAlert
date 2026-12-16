@@ -25,7 +25,7 @@ describe('EditorLimites', () => {
       <EditorLimites valor={modificado} porDefecto={POR_DEFECTO} unidad="C" errores={{}} onCambio={onCambio} />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /restablecer valores/i }))
+    fireEvent.click(screen.getByRole('button', { name: /volver a los valores por defecto/i }))
     expect(onCambio).toHaveBeenLastCalledWith([POR_DEFECTO[0]])
   })
 
@@ -44,52 +44,67 @@ describe('EditorLimites', () => {
     )
 
     // Modificar lluvia NO toca las temperaturas exactas en °C
-    const lluviaInput = screen.getByLabelText(/lluvia máxima/i)
-    fireEvent.change(lluviaInput, { target: { value: '20' } })
+    const lluviaSlider = screen.getByRole('slider', { name: /¿Cuánta lluvia aceptas\?/i })
+    fireEvent.change(lluviaSlider, { target: { value: '20' } })
     expect(onCambio).toHaveBeenLastCalledWith([
       { ...exacto, lluviaMaximaPct: 20 },
     ])
 
-    // Modificar solo temperatura mínima a 50 °F (= 10 °C) deja temperaturaMaximaC intacta
-    const minInput = screen.getByLabelText(/temperatura mínima/i)
-    fireEvent.change(minInput, { target: { value: '50' } })
+    // Modificar solo frío mínimo a 50 °F (= 10 °C) deja temperaturaMaximaC intacta
+    const minSlider = screen.getByRole('slider', { name: /Frío mínimo/i })
+    fireEvent.change(minSlider, { target: { value: '50' } })
     const ultimo = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
     expect(ultimo.temperaturaMinimaC).toBeCloseTo(10, 5)
     expect(ultimo.temperaturaMaximaC).toBe(24.77)
   })
 
-  it('ofrece estilos rápidos (Exigente / Estándar / Flexible) y resumen claro en español', () => {
+  it('ofrece tarjetas Exigente / Equilibrado / Flexible, frase en vivo y pliega Ajustar a mi gusto si coincide con un estilo', () => {
     const onCambio = vi.fn()
     render(
       <EditorLimites valor={[POR_DEFECTO[0]]} porDefecto={POR_DEFECTO} unidad="C" errores={{}} onCambio={onCambio} />,
     )
 
-    expect(screen.getByText(/Te avisaremos si llueve más de 30%/i)).not.toBeNull()
+    expect(
+      screen.getByText(/Te marcaremos como buen día para correr cuando haga entre 8 °C y 24 °C/i),
+    ).not.toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /Flexible/i }))
+    const ajuste = document.querySelector('details.ajuste') as HTMLDetailsElement | null
+    expect(ajuste).not.toBeNull()
+    expect(ajuste?.open).toBe(false)
+
+    const equilibrado = screen.getByRole('radio', { name: /Equilibrado/i }) as HTMLInputElement
+    expect(equilibrado.checked).toBe(true)
+
+    fireEvent.click(screen.getByRole('radio', { name: /Flexible/i }))
     const flexible = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
     expect(flexible.lluviaMaximaPct).toBeGreaterThan(POR_DEFECTO[0].lluviaMaximaPct)
     expect(flexible.vientoMaximoKmh).toBeGreaterThan(POR_DEFECTO[0].vientoMaximoKmh)
 
-    fireEvent.click(screen.getByRole('button', { name: /Exigente/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /Exigente/i }))
     const exigente = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
     expect(exigente.lluviaMaximaPct).toBeLessThan(POR_DEFECTO[0].lluviaMaximaPct)
     expect(exigente.vientoMaximoKmh).toBeLessThan(POR_DEFECTO[0].vientoMaximoKmh)
   })
 
-  it('marca el estilo activo con aria-pressed y permite cambiar entre actividades activas sin apilar todo', () => {
+  it('abre Ajustar a mi gusto automáticamente cuando los límites son personalizados y acota Frío mínimo < Calor máximo', () => {
+    const personalizado: LimiteActividad = { ...POR_DEFECTO[0], vientoMaximoKmh: 15, temperaturaMinimaC: 22, temperaturaMaximaC: 24 }
+    const onCambio = vi.fn()
     render(
-      <EditorLimites valor={POR_DEFECTO} porDefecto={POR_DEFECTO} unidad="C" errores={{}} onCambio={vi.fn()} />,
+      <EditorLimites valor={[personalizado]} porDefecto={POR_DEFECTO} unidad="C" errores={{}} onCambio={onCambio} />,
     )
 
-    // Estándar coincide con POR_DEFECTO[0] (Correr)
-    expect(screen.getByRole('button', { name: /Estándar/i }).getAttribute('aria-pressed')).toBe('true')
-    // Solo muestra un editor de límites a la vez (Correr primero)
-    expect(screen.getAllByLabelText(/lluvia máxima/i)).toHaveLength(1)
-    expect(screen.getByText(/Te avisaremos si llueve más de 30%/i)).toBeTruthy()
+    const ajuste = document.querySelector('details.ajuste') as HTMLDetailsElement | null
+    expect(ajuste?.open).toBe(true)
+    expect(screen.getByText(/personalizado/i)).toBeTruthy()
 
-    // Cambiar a la pestaña de Picnic muestra los valores de Picnic (15% lluvia)
-    fireEvent.click(screen.getByRole('tab', { name: /Picnic/i }))
-    expect(screen.getByText(/Te avisaremos si llueve más de 15%/i)).toBeTruthy()
+    // Pulsar "+" en Frío mínimo (22) cuando Calor máximo es 24 permite 23, y al estar en 23 lo mantiene debajo de 24
+    fireEvent.click(screen.getByRole('button', { name: /Subir: Frío mínimo/i }))
+    const subido = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
+    expect(subido.temperaturaMinimaC).toBe(23)
+
+    const minSlider = screen.getByRole('slider', { name: /Frío mínimo/i })
+    fireEvent.change(minSlider, { target: { value: '30' } })
+    const acotado = onCambio.mock.calls.at(-1)?.[0]?.[0] as LimiteActividad
+    expect(acotado.temperaturaMinimaC).toBe(23)
   })
 })

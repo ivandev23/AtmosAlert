@@ -150,4 +150,46 @@ describe('FormularioFavorito', () => {
     expect(screen.getByLabelText(/latitud/i)).toBeTruthy()
     expect(screen.getByLabelText(/longitud/i)).toBeTruthy()
   })
+
+  it('al crear guía en 2 pasos, muestra cuántos días buenos tendría la semana y avisa si hay cambios sin guardar', async () => {
+    vi.spyOn(api, 'getPronostico').mockResolvedValue({
+      zonaHoraria: 'America/Bogota',
+      actual: { actualizado: '2026-12-16T10:00', temperatura: 22, sensacionTermica: 22, humedad: 60, vientoKmh: 12, codigoClima: 1 },
+      dias: [
+        { fecha: '2026-12-16', codigoClima: 1, maxima: 22, minima: 14, probabilidadLluvia: 10, vientoMaxKmh: 12, uv: 4 },
+        { fecha: '2026-12-17', codigoClima: 63, maxima: 19, minima: 12, probabilidadLluvia: 80, vientoMaxKmh: 35, uv: 3 },
+      ],
+    })
+    const onCerrar = vi.fn()
+
+    render(
+      <FormularioFavorito
+        abierto
+        inicial={null}
+        porDefecto={POR_DEFECTO}
+        unidad="C"
+        onCerrar={onCerrar}
+        onGuardar={vi.fn()}
+      />,
+    )
+
+    // Paso 1: lugar
+    fireEvent.change(screen.getByLabelText(/nombre personalizado/i), { target: { value: 'Mi parque' } })
+    fireEvent.change(screen.getByLabelText(/latitud/i), { target: { value: '4.65' } })
+    fireEvent.change(screen.getByLabelText(/longitud/i), { target: { value: '-74.06' } })
+    fireEvent.click(screen.getByRole('button', { name: /siguiente/i }))
+
+    // Paso 2: actividades (Correr marcada por defecto) y vista previa semanal
+    await waitFor(() => {
+      const preview = document.querySelector('.panel__preview')
+      expect(preview?.textContent).toMatch(/tendrías 1 día bueno de 2/i)
+    })
+
+    // Intentar cerrar con cambios pide confirmación sin cerrar enseguida
+    fireEvent.click(screen.getByRole('button', { name: /^cerrar$/i }))
+    expect(onCerrar).not.toHaveBeenCalled()
+    expect(screen.getByText(/tienes cambios sin guardar/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /salir sin guardar/i }))
+    expect(onCerrar).toHaveBeenCalledTimes(1)
+  })
 })
