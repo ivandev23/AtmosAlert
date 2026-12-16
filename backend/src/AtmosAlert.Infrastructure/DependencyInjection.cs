@@ -2,6 +2,7 @@ using AtmosAlert.Application.Ports;
 using AtmosAlert.Infrastructure.Images;
 using AtmosAlert.Infrastructure.Persistence;
 using AtmosAlert.Infrastructure.Security;
+using AtmosAlert.Infrastructure.Services;
 using AtmosAlert.Infrastructure.Weather;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -31,6 +32,13 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, JwtTokenService>();
 
         services.AddMemoryCache();
+
+        var endpointTraduccion = config["Traduccion:Endpoint"];
+        services.AddHttpClient("TraductorNws", c => c.Timeout = TimeSpan.FromSeconds(5));
+        services.AddSingleton<ITraductorTexto>(sp => new TraductorNwsTextoProvider(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient("TraductorNws"),
+            endpointTraduccion));
+        services.AddScoped<IServicioTraduccionAlertas, ServicioTraduccionAlertas>();
 
         services.AddHttpClient<NwsAlertProvider>(c =>
         {

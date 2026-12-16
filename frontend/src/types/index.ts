@@ -131,6 +131,7 @@ export type CategoriaAlerta =
   | 'inundacion'
   | 'tornado'
   | 'tormenta'
+  | 'ciclon'
   | 'invierno'
   | 'viento'
   | 'calor'
@@ -140,17 +141,30 @@ export type CategoriaAlerta =
   | 'aire'
   | 'general'
 
+export type TipoAlerta = 'vigilancia' | 'aviso' | 'aviso_informativo' | 'general'
+
 export interface Alerta {
+  id?: string
   evento: string
+  eventoOriginal?: string | null
+  tipo?: TipoAlerta | string
   severidad: string
+  urgencia?: string
+  certeza?: string
   titular: string
+  titularOriginal?: string | null
   zona: string
   inicio: string | null
   expira: string
+  zonaHorariaNws?: string | null
   fuente: string
   categoria?: CategoriaAlerta | string
   descripcion?: string | null
+  descripcionOriginal?: string | null
   recomendacion?: string | null
+  instruccionOriginal?: string | null
+  traduccionAutomatica?: boolean
+  traduccionFallida?: boolean
 }
 
 export interface RespuestaAlertas {
@@ -173,6 +187,17 @@ export interface DiaEvaluado {
   alertaRecomendacion?: string | null
   alertaZona?: string | null
   alertaExpira?: string | null
+  alertaTipo?: string | null
+  alertaUrgencia?: string | null
+  alertaCerteza?: string | null
+  alertaEventoOriginal?: string | null
+  alertaTitularOriginal?: string | null
+  alertaDescripcionOriginal?: string | null
+  alertaInstruccionOriginal?: string | null
+  alertaTraduccionAutomatica?: boolean
+  alertaTraduccionFallida?: boolean
+  alertaZonaHorariaNws?: string | null
+  alertaInicio?: string | null
   motivo: string
   codigoClima: number
   probabilidadLluvia: number
