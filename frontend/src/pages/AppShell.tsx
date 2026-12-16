@@ -26,6 +26,7 @@ import { Sky } from '../components/hero/Sky'
 import { AlertBanner } from '../components/alerts/AlertBanner'
 import { Metrics } from '../components/metrics/Metrics'
 import { Skeleton } from '../components/ui/Skeleton'
+import { Navbar } from '../components/layout/Navbar'
 
 // Leaflet pesa ~150 kB: se carga solo al abrir la vista del mapa.
 const MapaClima = lazy(() => import('../components/map/MapaClima'))
@@ -133,6 +134,17 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
+        <Navbar
+          ubicacion={ubicacion}
+          onSelectUbicacion={(u) => {
+            setCiclonActivo(null)
+            setUbicacion(u)
+          }}
+          alertas={alertas.estado}
+          vistaActual={vista}
+          onCambiarVista={(id) => setVista(id as Vista)}
+        />
+
         <section className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}>
           <AnimatePresence mode="wait">
             <motion.div
@@ -305,7 +317,7 @@ function VistaPronostico({
         <div className="pronostico-app__content">
           {!ciclon && <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />}
           <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
-          <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} onRetry={lluvia.reintentar} />
+          <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} pronostico={pronostico.estado} onRetry={lluvia.reintentar} />
         </div>
       </div>
     </div>
