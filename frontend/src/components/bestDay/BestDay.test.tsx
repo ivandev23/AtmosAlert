@@ -94,6 +94,7 @@ describe('BestDay y selector de favoritos', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     cleanup()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
@@ -180,6 +181,7 @@ describe('BestDay y selector de favoritos', () => {
   })
 
   it('al cambiar Lugar a evaluar por un favorito lluvioso, cambia el fondo del cielo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-11T17:00:00Z') })
     stubPublicApi()
     vi.spyOn(favoritosService, 'listarFavoritos').mockResolvedValue({ maximo: 10, favoritos: [FAV_SOLO_PICNIC] })
     const reqSpy = vi.spyOn(http, 'request').mockResolvedValue({
