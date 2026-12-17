@@ -108,6 +108,9 @@ export function Navbar({
   const manejarSeleccionCiudad = (u: Ubicacion) => {
     onSelectUbicacion?.(u)
     setBuscadorMovilAbierto(false)
+    if (onCambiarVista) {
+      onCambiarVista('pronostico')
+    }
   }
 
   const esModoApp = Boolean(onCambiarVista)

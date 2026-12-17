@@ -150,7 +150,7 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
-        {vista !== 'pronostico' && (
+        {vista !== 'pronostico' && vista !== 'mejor-dia' && vista !== 'favoritos' && vista !== 'perfil' && (
           <Navbar
             ubicacion={ubicacion}
             onSelectUbicacion={(u) => {

@@ -58,6 +58,42 @@
   font-weight: 600;
 }
 
+.app--cielo.app--noche .perfil .field__control {
+  border-color: rgb(180 210 255 / 28%);
+  background: rgb(15 28 52 / 54%);
+  color: var(--text-2);
+}
+
+.app--cielo.app--noche .perfil .field__control input {
+  color: var(--text);
+}
+
+.app--cielo.app--noche .perfil .field__control input::placeholder {
+  color: #9bb1d1;
+}
+
+.app--cielo.app--noche .perfil .perfil__opcion {
+  border-color: rgb(180 210 255 / 28%);
+  background: rgb(15 28 52 / 54%);
+  color: var(--text);
+}
+
+.app--cielo.app--noche .perfil .perfil__opcion input {
+  accent-color: var(--brand);
+}
+
+.app--cielo.app--noche .perfil .perfil__opcion:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.app--cielo.app--noche .perfil .btn--outline {
+  border-color: var(--bad);
+  background: rgb(15 28 52 / 54%);
+  color: var(--bad);
+}
+
 .auth-status--ok {
   background: var(--ok-soft);
   color: var(--ok);
