@@ -29,6 +29,7 @@ import { MotorParticulas, crearCampo, crearRejilla } from '../../lib/particulas'
 import { CapaLluviaSatelite } from '../../lib/lluviaSatelite'
 import { BotonTip } from '../ui/Tooltip'
 import { CapaCiclones } from './CapaCiclones'
+import { CapaMares } from './CapaMares'
 import {
   ALERTA_TEXTO, CICLONES_ATRIBUCION, CICLONES_FUENTE, COLOR_CATEGORIA, ORDEN_CATEGORIAS, nombreCategoria,
 } from '../../lib/ciclones'
@@ -925,6 +926,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
           className="mapa__leaflet"
         >
           <TileLayer url={OSM_URL} attribution={OSM_ATRIBUCION} maxZoom={19} className="mapa__base" />
+          <CapaMares />
           <EventosMapa onArea={actualizarArea} onDrag={limpiarZona} onClick={alClic} />
 
           {lluvia && esRadar && <Atribucion texto={RADAR_ATRIBUCION} />}

@@ -1738,6 +1738,28 @@ button { cursor: pointer; }
 /* Mapa base apagado para que resalten lluvia y viento */
 .mapa__base { filter: saturate(0.45) brightness(1.04) contrast(0.92); }
 
+.mapa-mar {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border: 0;
+  background: transparent;
+  color: rgb(44 99 118 / 72%);
+  text-align: center;
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 95%),
+    1px 0 2px rgb(255 255 255 / 95%),
+    -1px 0 2px rgb(255 255 255 / 95%);
+  font-family: var(--font-title);
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.mapa-mar span { display: block; }
+
 .mapa__particulas { position: absolute; top: 0; left: 0; pointer-events: none; }
 
 /* Pantalla completa */
