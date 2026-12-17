@@ -50,8 +50,8 @@ public class MejorDiaTests
         Assert.Equal(100, hoy.Puntaje);
         Assert.True(hoy.HayAlerta);
         Assert.Equal(Recomendacion.NoConviene, hoy.Recomendacion);
-        Assert.Contains("Advertencia de tornado", hoy.Motivo);
-        Assert.Equal("Advertencia de tornado", hoy.AlertaEvento);
+        Assert.Contains("Aviso de tornado", hoy.Motivo);
+        Assert.Equal("Aviso de tornado", hoy.AlertaEvento);
         Assert.Equal("tornado", hoy.AlertaCategoria);
         Assert.Equal("Extrema", hoy.AlertaSeveridad);
         Assert.Equal("Sedgwick", hoy.AlertaZona);

@@ -16,7 +16,18 @@ public sealed record DiaEvaluado(
     string? AlertaDescripcion = null,
     string? AlertaRecomendacion = null,
     string? AlertaZona = null,
-    DateTimeOffset? AlertaExpira = null);
+    DateTimeOffset? AlertaExpira = null,
+    string? AlertaTipo = null,
+    string? AlertaUrgencia = null,
+    string? AlertaCerteza = null,
+    string? AlertaEventoOriginal = null,
+    string? AlertaTitularOriginal = null,
+    string? AlertaDescripcionOriginal = null,
+    string? AlertaInstruccionOriginal = null,
+    bool AlertaTraduccionAutomatica = false,
+    bool AlertaTraduccionFallida = false,
+    string? AlertaZonaHorariaNws = null,
+    DateTimeOffset? AlertaInicio = null);
 
 public sealed record MejorDiaResultado(
     Actividad Actividad, EstadoAlertas EstadoAlertas, IReadOnlyList<DiaEvaluado> Dias, DateOnly? MejorFecha);
@@ -76,6 +87,10 @@ public sealed class ConsultarMejorDia(ConsultarPronostico pronostico, ConsultarA
             d.CodigoClima, d.ProbabilidadLluviaPct, limites.LluviaMaximaPct,
             d.TemperaturaMinC, d.TemperaturaMaxC, limites.TemperaturaMinimaC, limites.TemperaturaMaximaC,
             infoAlerta?.EventoEs, alertaCategoria, alertaSeveridad,
-            alertaDescripcion, alertaRecomendacion, activa?.Zona, activa?.Expira);
+            alertaDescripcion, alertaRecomendacion, activa?.Zona, activa?.Expira,
+            activa?.Tipo ?? infoAlerta?.Tipo, activa?.Urgencia, activa?.Certeza,
+            activa?.EventoOriginal, activa?.TitularOriginal, activa?.DescripcionOriginal, activa?.InstruccionOriginal,
+            activa?.TraduccionAutomatica ?? false, activa?.TraduccionFallida ?? false,
+            activa?.ZonaHorariaNws, activa?.Inicio);
     }
 }

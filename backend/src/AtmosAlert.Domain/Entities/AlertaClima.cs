@@ -10,7 +10,18 @@ public sealed record AlertaClima(
     DateTimeOffset Expira,
     string Categoria = "general",
     string? Descripcion = null,
-    string? Recomendacion = null)
+    string? Recomendacion = null,
+    string IdAlerta = "",
+    string Tipo = "general",
+    string Urgencia = "Desconocida",
+    string Certeza = "Desconocida",
+    string? EventoOriginal = null,
+    string? TitularOriginal = null,
+    string? DescripcionOriginal = null,
+    string? InstruccionOriginal = null,
+    bool TraduccionAutomatica = false,
+    bool TraduccionFallida = false,
+    string? ZonaHorariaNws = null)
 {
     /// <summary>Vigente en este instante.</summary>
     public bool EstaVigente(DateTimeOffset ahora) => Expira > ahora && (Inicio is null || Inicio <= ahora);

@@ -1,4 +1,43 @@
-import type { CategoriaCielo } from '../types'
+import type { CategoriaCielo, Pronostico } from '../types'
+
+/** Obtiene la hora local (0..23) del lugar usando su zona horaria IANA o la marca ISO recibida. */
+export function horaEnZona(
+  zonaHoraria?: string | null,
+  actualizado?: string | null,
+  ahora: Date = new Date(),
+): number {
+  if (zonaHoraria) {
+    try {
+      const partes = new Intl.DateTimeFormat('en-US', {
+        timeZone: zonaHoraria,
+        hour: 'numeric',
+        hourCycle: 'h23',
+      }).formatToParts(ahora)
+      const valor = Number(partes.find((p) => p.type === 'hour')?.value)
+      if (!Number.isNaN(valor)) return valor % 24
+    } catch {
+      // Zona IANA inválida: se usa respaldo abajo.
+    }
+  }
+
+  if (actualizado && actualizado.length >= 13) {
+    const horaIso = Number(actualizado.slice(11, 13))
+    if (Number.isInteger(horaIso) && horaIso >= 0 && horaIso <= 23) return horaIso
+  }
+
+  return ahora.getHours()
+}
+
+/** Entre 18:00 y 05:59 se considera cielo nocturno. */
+export const esHoraNocturna = (hora: number) => hora >= 18 || hora < 6
+
+export function esDeNochePorPronostico(
+  pronostico?: Pick<Pronostico, 'zonaHoraria' | 'actual'> | null,
+  ahora: Date = new Date(),
+): boolean {
+  if (!pronostico) return esHoraNocturna(ahora.getHours())
+  return esHoraNocturna(horaEnZona(pronostico.zonaHoraria, pronostico.actual.actualizado, ahora))
+}
 
 export function categoriaCielo(codigo: number): CategoriaCielo {
   if (codigo === 0 || codigo === 1) return 'despejado'

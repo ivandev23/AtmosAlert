@@ -1,4 +1,4 @@
-import type { Alerta, CategoriaAlerta } from '../types'
+import type { Alerta, CategoriaAlerta, TipoAlerta } from '../types'
 
 interface GuiaLocal {
   etiqueta: string
@@ -22,9 +22,14 @@ const GUIAS: Record<CategoriaAlerta, GuiaLocal> = {
     descripcion: 'Descargas eléctricas frecuentes, ráfagas fuertes y lluvia intensa o granizo.',
     recomendacion: 'Suspende actividades al aire libre, aléjate de árboles y agua, y espera bajo techo seguro hasta 30 minutos tras el último trueno.',
   },
+  ciclon: {
+    etiqueta: 'ciclón o huracán',
+    descripcion: 'Sistema ciclónico intenso visto desde satélite con vientos destructivos, lluvia fuerte y marejada.',
+    recomendacion: 'Asegura puertas, ventanas y objetos sueltos, prepara suministros básicos y sigue avisos de evacuación o refugios oficiales.',
+  },
   invierno: {
     etiqueta: 'clima invernal',
-    descripcion: 'Temperaturas bajo cero, nieve, escarcha o hielo que vuelven peligrosas las vías y aumentan el riesgo térmico.',
+    descripcion: 'Temperaturas bajo cero, nieve, ventisca o hielo que vuelven peligrosas las vías y aumentan el riesgo térmico.',
     recomendacion: 'Abrígate en capas térmicas con gorro y guantes, evita viajes innecesarios y conduce con distancia extra de frenado.',
   },
   viento: {
@@ -64,32 +69,88 @@ const GUIAS: Record<CategoriaAlerta, GuiaLocal> = {
   },
 }
 
+const REGLAS_CATEGORIA: { categoria: CategoriaAlerta; palabras: string[] }[] = [
+  { categoria: 'tornado', palabras: ['tornado'] },
+  { categoria: 'ciclon', palabras: ['hurricane', 'tropical storm', 'typhoon', 'huracán', 'huracan', 'ciclón', 'ciclon', 'tormenta tropical', 'tifón'] },
+  { categoria: 'inundacion', palabras: ['flood', 'inundaci'] },
+  { categoria: 'invierno', palabras: ['winter', 'blizzard', 'ice storm', 'freeze', 'frost', 'cold', 'wind chill', 'snow', 'invernal', 'ventisca', 'hielo', 'helada', 'escarcha', 'frío', 'frio'] },
+  { categoria: 'tormenta', palabras: ['thunderstorm', 'tormenta', 'severe weather'] },
+  { categoria: 'viento', palabras: ['wind', 'gale', 'viento', 'vendaval'] },
+  { categoria: 'calor', palabras: ['heat', 'calor'] },
+  { categoria: 'niebla', palabras: ['fog', 'niebla'] },
+  { categoria: 'incendio', palabras: ['fire', 'red flag', 'incendio'] },
+  { categoria: 'costa', palabras: ['surf', 'rip', 'marine', 'oleaje', 'resaca', 'costa', 'marino'] },
+  { categoria: 'aire', palabras: ['air quality', 'dust', 'smoke', 'aire', 'polvo'] },
+]
+
 const CATEGORIAS_VALIDAS = new Set<string>(Object.keys(GUIAS))
 
 export function categoriaDeAlerta(a: Pick<Alerta, 'categoria' | 'evento'>): CategoriaAlerta {
   const cat = a.categoria?.toLowerCase()
   if (cat && CATEGORIAS_VALIDAS.has(cat)) return cat as CategoriaAlerta
   const e = a.evento.toLowerCase()
-  if (e.includes('tornado')) return 'tornado'
-  if (e.includes('inundaci') || e.includes('flood')) return 'inundacion'
-  if (e.includes('invernal') || e.includes('frío') || e.includes('frio') || e.includes('helada') || e.includes('winter') || e.includes('freeze')) return 'invierno'
-  if (e.includes('tormenta') || e.includes('thunder')) return 'tormenta'
-  if (e.includes('viento') || e.includes('hurac') || e.includes('wind')) return 'viento'
-  if (e.includes('calor') || e.includes('heat')) return 'calor'
-  if (e.includes('niebla') || e.includes('fog')) return 'niebla'
-  if (e.includes('incendio') || e.includes('fire')) return 'incendio'
-  if (e.includes('oleaje') || e.includes('resaca') || e.includes('costa') || e.includes('surf')) return 'costa'
-  if (e.includes('aire') || e.includes('polvo') || e.includes('air') || e.includes('dust')) return 'aire'
+  for (const regla of REGLAS_CATEGORIA) {
+    if (regla.palabras.some((p) => e.includes(p))) return regla.categoria
+  }
   return 'general'
 }
 
-export function detalleDeAlerta(a: Alerta): { categoria: CategoriaAlerta; etiqueta: string; descripcion: string; recomendacion: string } {
+export interface InfoTipoAlerta {
+  tipo: TipoAlerta
+  titulo: string
+  corto: string
+  explicacion: string
+}
+
+const INFO_TIPOS: Record<Exclude<TipoAlerta, 'general'>, InfoTipoAlerta> = {
+  vigilancia: {
+    tipo: 'vigilancia',
+    titulo: 'Vigilancia (Watch): prepárate',
+    corto: 'Vigilancia',
+    explicacion: 'Las condiciones atmosféricas son favorables para que ocurra el fenómeno, aunque todavía no está confirmado. Prepara tu plan y sigue avisos locales.',
+  },
+  aviso: {
+    tipo: 'aviso',
+    titulo: 'Aviso (Warning): actúa de inmediato',
+    corto: 'Aviso',
+    explicacion: 'El fenómeno está ocurriendo, fue detectado por radar o es inminente en tu zona. Toma medidas de protección sin demora.',
+  },
+  aviso_informativo: {
+    tipo: 'aviso_informativo',
+    titulo: 'Aviso informativo (Advisory): ten precaución',
+    corto: 'Aviso informativo',
+    explicacion: 'Condiciones esperadas que pueden causar molestias, retrasos o riesgo moderado si no se toman precauciones.',
+  },
+}
+
+export function explicacionTipoAlerta(a: Pick<Alerta, 'tipo' | 'evento' | 'eventoOriginal'>): InfoTipoAlerta | null {
+  const raw = a.tipo?.toLowerCase()
+  if (raw === 'vigilancia' || raw === 'aviso' || raw === 'aviso_informativo') {
+    return INFO_TIPOS[raw]
+  }
+  const src = `${a.eventoOriginal ?? ''} ${a.evento}`.toLowerCase()
+  if (src.includes('watch') || src.startsWith('vigilancia')) return INFO_TIPOS.vigilancia
+  if (src.includes('warning') || src.startsWith('advertencia')) return INFO_TIPOS.aviso
+  if (src.includes('advisory') || src.startsWith('aviso')) return INFO_TIPOS.aviso_informativo
+  return null
+}
+
+export function detalleDeAlerta(a: Alerta): {
+  categoria: CategoriaAlerta
+  etiqueta: string
+  significado: string
+  descripcion: string
+  recomendacion: string
+  tipoInfo: InfoTipoAlerta | null
+} {
   const categoria = categoriaDeAlerta(a)
   const base = GUIAS[categoria]
   return {
     categoria,
     etiqueta: base.etiqueta,
+    significado: base.descripcion,
     descripcion: a.descripcion?.trim() || base.descripcion,
     recomendacion: a.recomendacion?.trim() || base.recomendacion,
+    tipoInfo: explicacionTipoAlerta(a),
   }
 }
