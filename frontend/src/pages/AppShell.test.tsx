@@ -13,6 +13,10 @@ vi.mock('../hooks/useUnidad', () => ({
   useUnidad: () => 'C',
 }))
 
+vi.mock('../components/map/MapaClima', () => ({
+  default: () => <div>Mapa</div>,
+}))
+
 vi.mock('../services/favoritosService', () => ({
   listarFavoritos: vi.fn(async () => ({
     maximo: 10,
@@ -116,6 +120,8 @@ describe('AppShell · fondo sincronizado con Lugar a evaluar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mejor día' }))
 
+    expect(document.querySelector('.mp-header-wrap')).toBeNull()
+
     await waitFor(() => {
       expect(container.querySelector('.sky--noche')).not.toBeNull()
     })
@@ -131,5 +137,15 @@ describe('AppShell · fondo sincronizado con Lugar a evaluar', () => {
       expect(container.querySelector('.sky--noche')).toBeNull()
       expect(container.querySelector('.sky__sun')).not.toBeNull()
     })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favoritos' }))
+
+    expect(document.querySelector('.mp-header-wrap')).toBeNull()
+    expect(document.querySelector('.app__sidebar')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Perfil' }))
+
+    expect(document.querySelector('.mp-header-wrap')).toBeNull()
+    expect(document.querySelector('.app__sidebar')).not.toBeNull()
   })
 })

@@ -12,6 +12,7 @@ import { Metrics } from '../components/metrics/Metrics'
 import { RainForecast } from '../components/forecast/RainForecast'
 import { TemperatureChart } from '../components/forecast/TemperatureChart'
 import { BestDay } from '../components/bestDay/BestDay'
+import { irASeccion } from '../lib/router'
 
 export default function Home() {
   const reducido = useReducedMotion()
@@ -45,7 +46,10 @@ export default function Home() {
       </div>
       <Navbar
         ubicacion={ubicacion}
-        onSelectUbicacion={setUbicacion}
+        onSelectUbicacion={(u) => {
+          setUbicacion(u)
+          window.setTimeout(() => irASeccion('#inicio'), 0)
+        }}
         alertas={alertas.estado}
         onReintentarAlertas={alertas.reintentar}
       />
