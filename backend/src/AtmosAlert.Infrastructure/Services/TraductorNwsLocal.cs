@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -6,9 +7,9 @@ using AtmosAlert.Application.Ports;
 namespace AtmosAlert.Infrastructure.Services;
 
 /// <summary>
-/// Adaptador por defecto de <see cref="ITraductorTexto"/>: si se configura un endpoint externo compatible con
-/// LibreTranslate (<c>Traduccion:Endpoint</c>) lo consulta por HTTP; en caso contrario traduce frases y encabezados
-/// meteorológicos del NWS de forma determinista sin costo ni salida a internet.
+/// Adaptador por defecto de <see cref="ITraductorTexto"/>: si se configura <c>Traduccion:Endpoint</c> consulta
+/// LibreTranslate por HTTP; si dispone de <see cref="HttpClient"/> traduce el texto libre en bloques mediante
+/// MyMemory preservando los encabezados del NWS; y sin cliente HTTP aplica las reglas locales deterministas.
 /// </summary>
 public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? endpointExterno = null) : ITraductorTexto
 {
@@ -50,8 +51,24 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
         (new Regex(@"\bthrough\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "durante"),
     ];
 
+    private const int MaxCaracteresMyMemory = 420;
+    private const string EndpointMyMemory = "https://api.mymemory.translated.net/get";
+
+    private static readonly (Regex Patron, string PrefijoEs)[] EncabezadosNws =
+    [
+        (new Regex(@"^\*\s*WHAT\.{2,}\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "• Qué está ocurriendo: "),
+        (new Regex(@"^\*\s*WHERE\.{2,}\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "• Dónde: "),
+        (new Regex(@"^\*\s*WHEN\.{2,}\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "• Cuándo: "),
+        (new Regex(@"^\*\s*IMPACTS?\.{2,}\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "• Impactos: "),
+        (new Regex(@"^\*\s*ADDITIONAL DETAILS\.{2,}\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "• Detalles adicionales: "),
+        (new Regex(@"^(?:\*\s*)?PRECAUTIONARY/PREPAREDNESS ACTIONS\.{2,}\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Medidas de precaución y preparación: "),
+    ];
+
     public async Task<string> TraducirAsync(string textoEn, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(textoEn))
+            return textoEn;
+
         if (http is not null && !string.IsNullOrWhiteSpace(endpointExterno))
         {
             using var resp = await http.PostAsJsonAsync(endpointExterno, new
@@ -67,10 +84,133 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
                 return prop.GetString() ?? textoEn;
         }
 
+        if (http is not null)
+            return await TraducirConMyMemoryAsync(textoEn, ct);
+
         var resultado = textoEn;
         foreach (var (patron, reemplazo) in Reglas)
             resultado = patron.Replace(resultado, reemplazo);
 
         return resultado;
+    }
+
+    private async Task<string> TraducirConMyMemoryAsync(string textoEn, CancellationToken ct)
+    {
+        var bloques = textoEn.Split("\n\n", StringSplitOptions.None);
+        var traducidos = new string[bloques.Length];
+
+        for (var i = 0; i < bloques.Length; i++)
+        {
+            var bloque = bloques[i];
+            if (string.IsNullOrWhiteSpace(bloque))
+            {
+                traducidos[i] = bloque;
+                continue;
+            }
+
+            var (prefijo, cuerpo) = ExtraerEncabezado(bloque.Trim());
+            if (string.IsNullOrWhiteSpace(cuerpo))
+            {
+                traducidos[i] = prefijo.TrimEnd();
+                continue;
+            }
+
+            var segmentos = DividirEnSegmentos(cuerpo, MaxCaracteresMyMemory);
+            var partes = new List<string>(segmentos.Count);
+            foreach (var segmento in segmentos)
+                partes.Add(await ConsultarMyMemoryAsync(segmento, ct));
+
+            var cuerpoEs = string.Join(" ", partes);
+            traducidos[i] = string.IsNullOrEmpty(prefijo)
+                ? cuerpoEs
+                : $"{prefijo}{cuerpoEs}";
+        }
+
+        return string.Join("\n\n", traducidos);
+    }
+
+    private async Task<string> ConsultarMyMemoryAsync(string segmento, CancellationToken ct)
+    {
+        var url = $"{EndpointMyMemory}?q={Uri.EscapeDataString(segmento)}&langpair=en|es";
+        using var resp = await http!.GetAsync(url, ct);
+        resp.EnsureSuccessStatusCode();
+
+        var doc = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        if (doc.TryGetProperty("quotaFinished", out var quota) && quota.ValueKind == JsonValueKind.True)
+            throw new InvalidOperationException("Cuota diaria del proveedor de traducción agotada.");
+
+        if (doc.TryGetProperty("responseStatus", out var status)
+            && status.ValueKind == JsonValueKind.Number
+            && status.TryGetInt32(out var code)
+            && code != 200)
+        {
+            throw new HttpRequestException($"El proveedor de traducción devolvió estado {code}.");
+        }
+
+        if (doc.TryGetProperty("responseData", out var data)
+            && data.TryGetProperty("translatedText", out var prop)
+            && prop.ValueKind == JsonValueKind.String)
+        {
+            var texto = prop.GetString();
+            if (!string.IsNullOrWhiteSpace(texto))
+                return WebUtility.HtmlDecode(texto.Trim());
+        }
+
+        throw new InvalidOperationException("Respuesta inesperada del proveedor de traducción.");
+    }
+
+    private static (string Prefijo, string Cuerpo) ExtraerEncabezado(string bloque)
+    {
+        foreach (var (patron, prefijoEs) in EncabezadosNws)
+        {
+            var match = patron.Match(bloque);
+            if (match.Success)
+                return (prefijoEs, bloque[match.Length..].Trim());
+        }
+
+        if (bloque.StartsWith("• ", StringComparison.Ordinal))
+        {
+            var idx = bloque.IndexOf(':', StringComparison.Ordinal);
+            if (idx > 0 && idx < 40)
+                return (bloque[..(idx + 1)] + " ", bloque[(idx + 1)..].Trim());
+        }
+
+        return ("", bloque);
+    }
+
+    private static List<string> DividirEnSegmentos(string texto, int max)
+    {
+        var limpio = Regex.Replace(texto, @"\s+", " ").Trim();
+        var lista = new List<string>();
+        var inicio = 0;
+
+        while (inicio < limpio.Length)
+        {
+            var restante = limpio.Length - inicio;
+            if (restante <= max)
+            {
+                lista.Add(limpio[inicio..]);
+                break;
+            }
+
+            var corte = limpio.LastIndexOf(". ", inicio + max, max, StringComparison.Ordinal);
+            if (corte > inicio)
+            {
+                corte += 1;
+            }
+            else
+            {
+                corte = limpio.LastIndexOf(' ', inicio + max, max);
+                if (corte <= inicio)
+                    corte = inicio + max;
+            }
+
+            lista.Add(limpio[inicio..corte].Trim());
+            inicio = corte;
+            while (inicio < limpio.Length && limpio[inicio] == ' ')
+                inicio++;
+        }
+
+        return lista;
     }
 }

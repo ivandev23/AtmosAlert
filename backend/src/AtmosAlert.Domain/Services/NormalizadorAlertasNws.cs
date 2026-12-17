@@ -104,10 +104,10 @@ public static partial class NormalizadorAlertasNws
     [GeneratedRegex(@"\b(\d+(?:\.\d+)?)\s*mph\b(?!\s*\()", RegexOptions.IgnoreCase)]
     private static partial Regex RegexMph();
 
-    [GeneratedRegex(@"\b(\d+(?:\.\d+)?)\s*(?:inches|inch|in\.?)\b(?!\s*\()", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(\d+(?:\.\d+)?)\s*(?:pulgadas?|inches|inch|in\.?)\b(?!\s*\()", RegexOptions.IgnoreCase)]
     private static partial Regex RegexPulgadas();
 
-    [GeneratedRegex(@"(-?\d+(?:\.\d+)?)\s*(?:°\s*)?(?:degrees?\s*)?F(?:ahrenheit)?\b(?!\s*\()", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(-?\d+(?:\.\d+)?)\s*(?:°\s*)?(?:(?:grados|degrees?)\s*(?:de\s*)?)?F(?:ahrenheit)?\b(?!\s*\()", RegexOptions.IgnoreCase)]
     private static partial Regex RegexFahrenheit();
 
     [GeneratedRegex(@"\bnws\b", RegexOptions.IgnoreCase)]

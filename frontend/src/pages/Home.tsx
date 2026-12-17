@@ -47,6 +47,7 @@ export default function Home() {
         ubicacion={ubicacion}
         onSelectUbicacion={setUbicacion}
         alertas={alertas.estado}
+        onReintentarAlertas={alertas.reintentar}
       />
       <main className="page">
         <Hero

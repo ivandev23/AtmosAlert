@@ -158,6 +158,7 @@ export default function AppShell() {
               setUbicacion(u)
             }}
             alertas={alertas.estado}
+            onReintentarAlertas={alertas.reintentar}
             vistaActual={vista}
             onCambiarVista={(id) => setVista(id as Vista)}
           />

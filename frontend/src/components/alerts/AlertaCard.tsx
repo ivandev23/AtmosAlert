@@ -1,19 +1,8 @@
 import { AlertOctagon, Clock, Info, Languages, ShieldAlert, TriangleAlert } from 'lucide-react'
 import type { Alerta } from '../../types'
-import { detalleDeAlerta } from '../../lib/alertas'
+import { detalleDeAlerta, nivelSeveridad } from '../../lib/alertas'
 import { diaHoraDe } from '../../lib/format'
 import { AlertaIlustracion } from './AlertaIlustracion'
-
-type NivelSeveridad = 'extrema' | 'severa' | 'moderada' | 'menor' | 'general'
-
-function nivelSeveridad(severidad: string): NivelSeveridad {
-  const s = severidad.trim().toLowerCase()
-  if (s.includes('extrem')) return 'extrema'
-  if (s.includes('sever')) return 'severa'
-  if (s.includes('moder')) return 'moderada'
-  if (s.includes('menor')) return 'menor'
-  return 'general'
-}
 
 export function IconoSeveridad({ severidad, size = 15 }: { severidad: string; size?: number }) {
   const nivel = nivelSeveridad(severidad)

@@ -36,7 +36,7 @@ public static class DependencyInjection
         services.AddMemoryCache();
 
         var endpointTraduccion = config["Traduccion:Endpoint"];
-        services.AddHttpClient("TraductorNws", c => c.Timeout = TimeSpan.FromSeconds(5))
+        services.AddHttpClient("TraductorNws", c => c.Timeout = TimeSpan.FromSeconds(10))
             .ConRedExternaPreferenciaIpv4();
         services.AddSingleton<ITraductorTexto>(sp => new TraductorNwsTextoProvider(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("TraductorNws"),

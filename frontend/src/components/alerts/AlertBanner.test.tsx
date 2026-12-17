@@ -153,4 +153,36 @@ describe('AlertBanner · alertas en español y ventana de detalle', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ver explicación y precauciones/i }))
     expect(screen.getByText(/Damaging winds up to 60 mph/i)).toBeTruthy()
   })
+
+  it('estructura las secciones con viñetas del NWS, aplica clase de severidad en el modal y anima el SVG', () => {
+    const invernal: Alerta = {
+      evento: 'Aviso de clima invernal',
+      tipo: 'aviso_info',
+      severidad: 'Moderada',
+      titular: 'Aviso de clima invernal',
+      zona: 'Antrim; Kalkaska',
+      inicio: '2026-12-17T18:53:00Z',
+      expira: '2026-12-18T18:00:00Z',
+      fuente: 'NWS',
+      categoria: 'invierno',
+      descripcion:
+        '• Qué está ocurriendo: La nieve ligera pasará a nieve de efecto lago.\n\n• Dónde: Condados de Antrim y Kalkaska.',
+      recomendacion: 'Reduzca la velocidad y tenga precaución al viajar.',
+      traduccionAutomatica: true,
+    }
+
+    const { container } = render(
+      <AlertBanner
+        estado={{ status: 'ready', data: { estado: 'ok', alertas: [invernal] } }}
+        onRetry={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver explicación y precauciones/i }))
+
+    expect(container.querySelector('.alerta-modal .alerta-sev--moderada')).not.toBeNull()
+    expect(container.querySelectorAll('.alerta-modal__oficial-item')).toHaveLength(2)
+    expect(screen.getByText(/La nieve ligera pasará a nieve de efecto lago/i)).toBeTruthy()
+    expect(container.querySelector('.alerta-modal__medallon .alerta-svg__copo')).not.toBeNull()
+  })
 })

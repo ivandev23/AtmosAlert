@@ -154,3 +154,14 @@ export function detalleDeAlerta(a: Alerta): {
     tipoInfo: explicacionTipoAlerta(a),
   }
 }
+
+export type NivelSeveridad = 'extrema' | 'severa' | 'moderada' | 'menor' | 'general'
+
+export function nivelSeveridad(severidad: string): NivelSeveridad {
+  const s = severidad.trim().toLowerCase()
+  if (s.includes('extrem')) return 'extrema'
+  if (s.includes('sever')) return 'severa'
+  if (s.includes('moder')) return 'moderada'
+  if (s.includes('menor')) return 'menor'
+  return 'general'
+}
