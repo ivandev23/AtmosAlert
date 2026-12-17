@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, Star, UserRound,
@@ -8,8 +8,8 @@ import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { listarFavoritos } from '../services/favoritosService'
 import { CIUDADES } from '../lib/cities'
-import { categoriaCielo } from '../lib/weather'
-import { navegar } from '../lib/router'
+import { categoriaCielo, esDeNoche } from '../lib/weather'
+import { desplazarAlInicio, navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
 import { useUnidad } from '../hooks/useUnidad'
 import { VistaFavoritos } from '../components/favoritos/VistaFavoritos'
@@ -50,20 +50,47 @@ export default function AppShell() {
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const [favoritoMejorDiaId, setFavoritoMejorDiaId] = useState<string | null>(null)
   const [ciclonActivo, setCiclonActivo] = useState<Ciclon | null>(null)
+  const [irHeroSeq, setIrHeroSeq] = useState(0)
+  const [ahora, setAhora] = useState(() => new Date())
+  const viewRef = useRef<HTMLElement>(null)
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(new Date()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    // Al cambiar de una vista con scroll propio (.app__view--scroll) a otra con overflow: hidden,
+    // el navegador conserva el scrollTop anterior si no se restablece.
+    if (viewRef.current) viewRef.current.scrollTop = 0
+  }, [vista])
+
+  const seleccionarDesdeHeader = (u: Ubicacion) => {
+    setCiclonActivo(null)
+    setUbicacion(u)
+    setVista('pronostico')
+    setIrHeroSeq((n) => n + 1)
+  }
   const categoria = ciclonActivo && vista === 'pronostico'
     ? 'tormenta'
     : pronostico.estado.status === 'ready'
       ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
       : 'parcial'
+  const deNoche = esDeNoche(
+    pronostico.estado.status === 'ready' ? pronostico.estado.data.zonaHoraria : ubicacion.zonaHoraria,
+    pronostico.estado.status === 'ready' ? pronostico.estado.data.actual.actualizado : undefined,
+    ahora,
+  )
+  const nochePronostico = vista === 'pronostico' && deNoche && !ciclonActivo
 
   return (
     <div className={`app${vista === 'mapa' ? ' app--mapa' : ''}`}>
       {vista === 'pronostico' && (
         <div className="app__sky" aria-hidden="true">
-          <Sky categoria={categoria} />
+          <Sky categoria={categoria} deNoche={deNoche && !ciclonActivo} />
           {ciclonActivo && (
             <>
               <video
@@ -129,15 +156,20 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
-        <Navbar
-          ubicacion={ubicacion}
-          onSelectUbicacion={setUbicacion}
-          alertas={alertas.estado}
-          vistaActual={vista}
-          onCambiarVista={(id) => setVista(id as Vista)}
-        />
+        {vista !== 'pronostico' && (
+          <Navbar
+            ubicacion={ubicacion}
+            onSelectUbicacion={seleccionarDesdeHeader}
+            alertas={alertas.estado}
+            vistaActual={vista}
+            onCambiarVista={(id) => setVista(id as Vista)}
+          />
+        )}
 
-        <section className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}>
+        <section
+          ref={viewRef}
+          className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}
+        >
           <AnimatePresence mode="wait">
             <motion.div
               key={vista}
@@ -160,9 +192,11 @@ export default function AppShell() {
                 <VistaPronostico
                   ubicacion={ubicacion}
                   ciclon={ciclonActivo}
+                  noche={nochePronostico}
                   pronostico={pronostico}
                   lluvia={lluvia}
                   alertas={alertas}
+                  irHeroSeq={irHeroSeq}
                   onSelect={(u) => {
                     setCiclonActivo(null)
                     setUbicacion(u)
@@ -209,25 +243,36 @@ function VistaMapa({ onVerPronostico }: { onVerPronostico: (u: Ubicacion, ciclon
 function VistaPronostico({
   ubicacion,
   ciclon,
+  noche,
   pronostico,
   lluvia,
   alertas,
+  irHeroSeq,
   onSelect,
   onVolverMapa,
   onSalirCiclon,
 }: {
   ubicacion: Ubicacion
   ciclon: Ciclon | null
+  noche: boolean
   pronostico: PronosticoHook
   lluvia: LluviaHook
   alertas: AlertasHook
+  irHeroSeq: number
   onSelect: (u: Ubicacion) => void
   onVolverMapa: () => void
   onSalirCiclon: () => void
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (irHeroSeq === 0) return
+    desplazarAlInicio(scrollRef.current, '#inicio')
+  }, [irHeroSeq])
+
   return (
-    <div className={`pronostico-app${ciclon ? ' pronostico-app--ciclon' : ''}`}>
-      <div className="pronostico-app__scroll">
+    <div className={`pronostico-app${ciclon ? ' pronostico-app--ciclon' : ''}${noche ? ' pronostico-app--noche' : ''}`}>
+      <div className="pronostico-app__scroll" ref={scrollRef}>
         {ciclon ? (
           <CiclonDetalle
             ciclon={ciclon}

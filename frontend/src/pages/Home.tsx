@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ActividadId, Ubicacion } from '../types'
 import { CIUDADES } from '../lib/cities'
+import { desplazarAlInicio } from '../lib/router'
 import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { useUnidad } from '../hooks/useUnidad'
 import { Navbar } from '../components/layout/Navbar'
@@ -18,11 +19,22 @@ export default function Home() {
   const unidad = useUnidad()
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const [actividad, setActividad] = useState<ActividadId>('correr')
+  const [irHeroSeq, setIrHeroSeq] = useState(0)
 
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
   const mejorDia = useMejorDia(ubicacion, actividad, { unidad })
+
+  useEffect(() => {
+    if (irHeroSeq === 0) return
+    desplazarAlInicio(undefined, '#inicio')
+  }, [irHeroSeq])
+
+  const seleccionarDesdeHeader = (u: Ubicacion) => {
+    setUbicacion(u)
+    setIrHeroSeq((n) => n + 1)
+  }
 
   return (
     <div className="home">
@@ -45,7 +57,7 @@ export default function Home() {
       </div>
       <Navbar
         ubicacion={ubicacion}
-        onSelectUbicacion={setUbicacion}
+        onSelectUbicacion={seleccionarDesdeHeader}
         alertas={alertas.estado}
       />
       <main className="page">

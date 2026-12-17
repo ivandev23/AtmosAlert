@@ -10,6 +10,30 @@ export function categoriaCielo(codigo: number): CategoriaCielo {
   return 'nublado'
 }
 
+/** Determina si es de noche (18:00 a 05:59) según la zona horaria del lugar o la hora local. */
+export function esDeNoche(zonaHoraria?: string, actualizado?: string, ahora: Date = new Date()): boolean {
+  let hora: number | null = null
+  if (zonaHoraria) {
+    try {
+      const partes = new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        hourCycle: 'h23',
+        timeZone: zonaHoraria,
+      }).formatToParts(ahora)
+      const valor = Number(partes.find((p) => p.type === 'hour')?.value)
+      if (!Number.isNaN(valor)) hora = valor % 24
+    } catch {
+      /* Zona horaria inválida: cae al respaldo con actualizado o reloj local. */
+    }
+  }
+  if (hora === null && actualizado && actualizado.length >= 13) {
+    const valor = Number(actualizado.slice(11, 13))
+    if (!Number.isNaN(valor) && valor >= 0 && valor <= 23) hora = valor
+  }
+  if (hora === null) hora = ahora.getHours()
+  return hora >= 18 || hora < 6
+}
+
 const etiquetas: Record<number, string> = {
   0: 'Despejado',
   1: 'Mayormente despejado',

@@ -63,6 +63,9 @@ export function BuscadorLugares({
   const contenedorRef = useRef<HTMLDivElement>(null)
   const inputInternoRef = useRef<HTMLInputElement>(null)
   const opcionesRef = useRef<(HTMLButtonElement | null)[]>([])
+  const claveEnvioPendienteRef = useRef<string | null>(null)
+  const flujoInmediatoRef = useRef<(() => void) | null>(null)
+  const seleccionarRef = useRef<(u: Ubicacion, limpiarBusqueda?: boolean) => void>(() => {})
 
   const asignarInputRef = (el: HTMLInputElement | null) => {
     inputInternoRef.current = el
@@ -72,6 +75,7 @@ export function BuscadorLugares({
   useEffect(() => {
     const alClickFuera = (e: PointerEvent) => {
       if (contenedorRef.current && !contenedorRef.current.contains(e.target as Node)) {
+        claveEnvioPendienteRef.current = null
         setAbierto(false)
       }
     }
@@ -86,13 +90,21 @@ export function BuscadorLugares({
     if (claveBusqueda === null) return
 
     const ctrl = new AbortController()
-    const timer = window.setTimeout(() => {
+    let iniciada = false
+
+    const iniciar = () => {
+      if (iniciada || ctrl.signal.aborted) return
+      iniciada = true
       buscarLugares(consulta, undefined, ctrl.signal)
         .then((res) => {
           if (ctrl.signal.aborted) return
           if (res.lugares.length === 0) {
+            claveEnvioPendienteRef.current = null
             setRespuesta({ clave: claveBusqueda, estado: { tipo: 'vacio', consulta } })
             setIndiceActivo(-1)
+          } else if (claveEnvioPendienteRef.current === claveBusqueda) {
+            setRespuesta({ clave: claveBusqueda, estado: { tipo: 'resultados', lugares: res.lugares } })
+            seleccionarRef.current(aUbicacion(res.lugares[0]))
           } else {
             setRespuesta({ clave: claveBusqueda, estado: { tipo: 'resultados', lugares: res.lugares } })
             setIndiceActivo(0)
@@ -100,14 +112,23 @@ export function BuscadorLugares({
         })
         .catch((err: unknown) => {
           if (ctrl.signal.aborted) return
+          claveEnvioPendienteRef.current = null
           const mensaje = err instanceof Error ? err.message : 'No se pudo buscar el lugar.'
           setRespuesta({ clave: claveBusqueda, estado: { tipo: 'error', mensaje } })
           setIndiceActivo(-1)
         })
-    }, DEBOUNCE_MS)
+    }
+
+    const retraso = claveEnvioPendienteRef.current === claveBusqueda ? 0 : DEBOUNCE_MS
+    const timer = window.setTimeout(iniciar, retraso)
+    flujoInmediatoRef.current = () => {
+      window.clearTimeout(timer)
+      iniciar()
+    }
 
     return () => {
       window.clearTimeout(timer)
+      flujoInmediatoRef.current = null
       ctrl.abort()
     }
   }, [claveBusqueda, consulta])
@@ -123,27 +144,67 @@ export function BuscadorLugares({
 
   useEffect(() => {
     if (indiceActivo >= 0) {
-      opcionesRef.current[indiceActivo]?.scrollIntoView({ block: 'nearest' })
+      opcionesRef.current[indiceActivo]?.scrollIntoView?.({ block: 'nearest' })
     }
   }, [indiceActivo])
 
   const seleccionarLugar = (u: Ubicacion, limpiarBusqueda = true) => {
+    claveEnvioPendienteRef.current = null
     setRecientes(guardarLugarReciente(u))
     if (limpiarBusqueda) {
       setTexto('')
       setAbierto(false)
       setIndiceActivo(-1)
+      setRespuesta(null)
     }
     onSelect(u)
   }
 
+  useEffect(() => {
+    seleccionarRef.current = seleccionarLugar
+  })
+
   const resultados = estado.tipo === 'resultados' ? estado.lugares : []
   const mostrarPanel = abierto && estado.tipo !== 'inactivo'
 
+  const alEnviar = () => {
+    if (resultados.length > 0) {
+      const elegido = resultados[indiceActivo >= 0 ? indiceActivo : 0]
+      if (elegido) {
+        seleccionarLugar(aUbicacion(elegido))
+        return
+      }
+    }
+    if (claveBusqueda !== null && estado.tipo === 'cargando') {
+      claveEnvioPendienteRef.current = claveBusqueda
+      setAbierto(true)
+      flujoInmediatoRef.current?.()
+      return
+    }
+    if (estado.tipo === 'error' && consulta.length >= MIN_BUSQUEDA) {
+      const siguiente = intento + 1
+      claveEnvioPendienteRef.current = `${consulta}#${siguiente}`
+      setIntento(siguiente)
+      setAbierto(true)
+      return
+    }
+    if (consulta.length > 0) setAbierto(true)
+    inputInternoRef.current?.focus()
+  }
+
   const alTecla = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
+      claveEnvioPendienteRef.current = null
       setAbierto(false)
       setIndiceActivo(-1)
+      return
+    }
+    if (e.key === 'Enter') {
+      if (consulta.length > 0) {
+        // Evita enviar formularios contenedores (p. ej. FormularioFavorito) al confirmar un lugar.
+        e.preventDefault()
+        alEnviar()
+      }
       return
     }
     if (resultados.length === 0) return
@@ -156,10 +217,6 @@ export function BuscadorLugares({
       e.preventDefault()
       setAbierto(true)
       setIndiceActivo((i) => (i <= 0 ? resultados.length - 1 : i - 1))
-    } else if (e.key === 'Enter' && mostrarPanel) {
-      e.preventDefault()
-      const elegido = resultados[indiceActivo >= 0 ? indiceActivo : 0]
-      if (elegido) seleccionarLugar(aUbicacion(elegido))
     }
   }
 
@@ -168,18 +225,6 @@ export function BuscadorLugares({
       ? 'Busca una ciudad, un lugar o una actividad'
       : 'Buscar ciudad, barrio o lugar…'
   )
-
-  const alEnviar = () => {
-    if (resultados.length > 0) {
-      const elegido = resultados[indiceActivo >= 0 ? indiceActivo : 0]
-      if (elegido) {
-        seleccionarLugar(aUbicacion(elegido))
-        return
-      }
-    }
-    if (consulta.length > 0) setAbierto(true)
-    inputInternoRef.current?.focus()
-  }
 
   return (
     <div className={`buscador${variante === 'header' ? ' buscador--header' : ''}`}>
@@ -209,6 +254,7 @@ export function BuscadorLugares({
               if (texto.trim().length > 0) setAbierto(true)
             }}
             onChange={(e) => {
+              claveEnvioPendienteRef.current = null
               setTexto(e.target.value)
               setIndiceActivo(-1)
               setAbierto(true)
@@ -222,9 +268,11 @@ export function BuscadorLugares({
               className="search__clear"
               aria-label="Limpiar búsqueda"
               onClick={() => {
+                claveEnvioPendienteRef.current = null
                 setTexto('')
                 setAbierto(false)
                 setIndiceActivo(-1)
+                setRespuesta(null)
               }}
             >
               <X size={16} aria-hidden="true" />

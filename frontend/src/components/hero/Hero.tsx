@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { CalendarCheck, CircleAlert, Cpu, LocateFixed, MapPin, Radio } from 'lucide-react'
 import type { Pronostico, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
-import { categoriaCielo, etiquetaClima } from '../../lib/weather'
+import { categoriaCielo, esDeNoche, etiquetaClima } from '../../lib/weather'
 import { horaLocal } from '../../lib/format'
 import { aUnidad, simboloUnidad } from '../../lib/temperatura'
 import { useGeolocalizacion } from '../../hooks/useGeolocalizacion'
@@ -27,6 +27,10 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
   const geo = useGeolocalizacion(onSelect)
 
   const categoria = pronostico.status === 'ready' ? categoriaCielo(pronostico.data.actual.codigoClima) : 'parcial'
+  const deNoche = esDeNoche(
+    pronostico.status === 'ready' ? pronostico.data.zonaHoraria : ubicacion.zonaHoraria,
+    pronostico.status === 'ready' ? pronostico.data.actual.actualizado : undefined,
+  )
   const detalleLugar = [ubicacion.region, ubicacion.pais].filter(Boolean).join(', ')
 
   const entrada = (i: number) =>
@@ -50,7 +54,7 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
             exit={reducido ? undefined : { opacity: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <Sky categoria={categoria} />
+            <Sky categoria={categoria} deNoche={deNoche} />
           </motion.div>
         </AnimatePresence>
       )}
