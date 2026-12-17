@@ -292,15 +292,25 @@ function alertaDeDia(d: DiaEvaluado): Alerta | null {
   const evento = extraerNombreAlerta(d) ?? 'Alerta meteorológica'
   return {
     evento,
+    eventoOriginal: d.alertaEventoOriginal ?? null,
+    tipo: d.alertaTipo ?? undefined,
     severidad: d.alertaSeveridad?.trim() || 'Vigente',
+    urgencia: d.alertaUrgencia ?? undefined,
+    certeza: d.alertaCerteza ?? undefined,
     titular: d.motivo,
+    titularOriginal: d.alertaTitularOriginal ?? null,
     zona: d.alertaZona?.trim() || '',
-    inicio: null,
+    inicio: d.alertaInicio ?? null,
     expira: d.alertaExpira?.trim() || '',
+    zonaHorariaNws: d.alertaZonaHorariaNws ?? null,
     fuente: 'NWS',
     categoria: d.alertaCategoria ?? undefined,
     descripcion: d.alertaDescripcion ?? null,
+    descripcionOriginal: d.alertaDescripcionOriginal ?? null,
     recomendacion: d.alertaRecomendacion ?? null,
+    instruccionOriginal: d.alertaInstruccionOriginal ?? null,
+    traduccionAutomatica: d.alertaTraduccionAutomatica,
+    traduccionFallida: d.alertaTraduccionFallida,
   }
 }
 

@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Domain.Entities;
 using AtmosAlert.Domain.ValueObjects;
@@ -121,19 +123,44 @@ public sealed class CachedReverseGeocodingProvider(IReverseGeocodingProvider inn
         $"{Math.Round(p.Latitud, 3).ToString(CultureInfo.InvariantCulture)},{Math.Round(p.Longitud, 3).ToString(CultureInfo.InvariantCulture)}";
 }
 
-/// <summary>Caché en memoria de ciclones (10 min por franja de 10 min). Los fallos no se guardan.</summary>
+/// <summary>Caché en memoria de ciclones (10 min por franja de 10 min) con coalescencia de peticiones. Los fallos no se guardan.</summary>
 public sealed class CachedCycloneProvider(ICycloneProvider inner, IMemoryCache cache) : ICycloneProvider
 {
     public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
 
+    private static readonly ConditionalWeakTable<
+        IMemoryCache,
+        ConcurrentDictionary<string, Task<IReadOnlyList<CiclonTropical>>>> VuelosPorCache = new();
+
     public Task<IReadOnlyList<CiclonTropical>> GetRecientesAsync(DateTimeOffset ahora, CancellationToken ct)
     {
         var franja = ahora.ToUnixTimeSeconds() / (long)Ttl.TotalSeconds;
-        return cache.GetOrCreateAsync($"ciclones:{franja}", entry =>
+        var clave = $"ciclones:{franja}";
+        if (cache.TryGetValue(clave, out IReadOnlyList<CiclonTropical>? enCache) && enCache is not null)
+            return Task.FromResult(enCache);
+
+        var vuelos = VuelosPorCache.GetOrCreateValue(cache);
+        // Unifica peticiones concurrentes para no saturar el ancho de banda limitado de GDACS.
+        var enVuelo = vuelos.GetOrAdd(clave, _ => CargarYGuardarAsync(vuelos, clave, ahora));
+        return enVuelo.WaitAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<CiclonTropical>> CargarYGuardarAsync(
+        ConcurrentDictionary<string, Task<IReadOnlyList<CiclonTropical>>> vuelos,
+        string clave,
+        DateTimeOffset ahora)
+    {
+        try
         {
-            entry.AbsoluteExpirationRelativeToNow = Ttl;
-            return inner.GetRecientesAsync(ahora, ct);
-        })!;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(65));
+            var res = await inner.GetRecientesAsync(ahora, cts.Token);
+            cache.Set(clave, res, Ttl);
+            return res;
+        }
+        finally
+        {
+            vuelos.TryRemove(clave, out _);
+        }
     }
 }
 

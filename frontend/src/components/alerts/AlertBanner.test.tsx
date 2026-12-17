@@ -68,4 +68,89 @@ describe('AlertBanner · alertas en español y ventana de detalle', () => {
     fireEvent.click(screen.getByRole('button', { name: /Reintentar/i }))
     expect(reintentar).toHaveBeenCalledOnce()
   })
+
+  it('muestra urgencia, certeza, diferencia Vigilancia/Aviso, etiqueta automática y alterna español ↔ inglés', () => {
+    const bilingue: Alerta = {
+      id: 'nws-tor-1',
+      evento: 'Vigilancia de tornado',
+      eventoOriginal: 'Tornado Watch',
+      tipo: 'vigilancia',
+      severidad: 'Extrema',
+      urgencia: 'Inmediata',
+      certeza: 'Posible',
+      titular: 'Vigilancia de tornado vigente',
+      titularOriginal: 'Tornado Watch issued',
+      zona: 'Sedgwick, KS',
+      inicio: '2026-12-14T06:32:00Z',
+      expira: '2026-12-16T00:00:00Z',
+      zonaHorariaNws: 'UTC-06:00',
+      fuente: 'NWS',
+      categoria: 'tornado',
+      descripcion: 'Las condiciones permiten la formación de tornados.',
+      descripcionOriginal: 'Conditions are favorable for tornadoes to form.',
+      recomendacion: 'Identifica un refugio sin ventanas y sigue las noticias.',
+      instruccionOriginal: 'Identify a shelter and monitor local news.',
+      traduccionAutomatica: true,
+      traduccionFallida: false,
+    }
+
+    render(
+      <AlertBanner
+        estado={{ status: 'ready', data: { estado: 'ok', alertas: [bilingue] } }}
+        onRetry={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/Traducido automáticamente/i)).toBeTruthy()
+    expect(screen.getByText(/Urgencia Inmediata/i)).toBeTruthy()
+    expect(screen.getByText(/Certeza Posible/i)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver explicación y precauciones de Vigilancia de tornado/i }))
+
+    expect(screen.getByText(/Qué significa/i)).toBeTruthy()
+    expect(screen.getByText(/Qué hacer/i)).toBeTruthy()
+    expect(screen.getByText(/Descripción oficial/i)).toBeTruthy()
+    expect(screen.getByText(/Vigilancia vs\. Aviso/i)).toBeTruthy()
+    expect(screen.getByText(/Las condiciones permiten la formación de tornados/i)).toBeTruthy()
+
+    const btnIdioma = screen.getByRole('button', { name: /Ver original en inglés/i })
+    fireEvent.click(btnIdioma)
+
+    expect(screen.getByText(/Tornado Watch/i)).toBeTruthy()
+    expect(screen.getByText(/Conditions are favorable for tornadoes to form/i)).toBeTruthy()
+    expect(screen.getByText(/Identify a shelter and monitor local news/i)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver en español/i }))
+    expect(screen.getByText(/Las condiciones permiten la formación de tornados/i)).toBeTruthy()
+  })
+
+  it('cuando falla la traducción automática muestra el original con un aviso sin ocultar la alerta', () => {
+    const conFallback: Alerta = {
+      evento: 'Aviso de tormenta severa',
+      eventoOriginal: 'Severe Thunderstorm Warning',
+      tipo: 'aviso',
+      severidad: 'Severa',
+      titular: 'Aviso de tormenta severa vigente',
+      zona: 'Polk, FL',
+      inicio: '2026-12-14T06:32:00Z',
+      expira: '2026-12-16T00:00:00Z',
+      fuente: 'NWS',
+      categoria: 'tormenta',
+      descripcion: 'Damaging winds up to 60 mph (97 km/h) expected.',
+      recomendacion: 'Move indoors away from windows.',
+      traduccionAutomatica: false,
+      traduccionFallida: true,
+    }
+
+    render(
+      <AlertBanner
+        estado={{ status: 'ready', data: { estado: 'ok', alertas: [conFallback] } }}
+        onRetry={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/sin traducir por fallo temporal/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Ver explicación y precauciones/i }))
+    expect(screen.getByText(/Damaging winds up to 60 mph/i)).toBeTruthy()
+  })
 })

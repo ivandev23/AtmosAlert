@@ -26,16 +26,27 @@ public sealed class AlertasController(ConsultarAlertas alertas, TimeProvider rel
             estado = RespuestaMapper.Estado(r.Estado),
             alertas = r.Alertas.Where(a => a.EstaVigente(ahora)).Select(a => new
             {
+                id = a.IdAlerta,
                 evento = a.Evento,
+                eventoOriginal = a.EventoOriginal,
+                tipo = a.Tipo,
                 severidad = a.Severidad,
+                urgencia = a.Urgencia,
+                certeza = a.Certeza,
                 titular = a.Titular,
+                titularOriginal = a.TitularOriginal,
                 zona = a.Zona,
                 inicio = a.Inicio,
                 expira = a.Expira,
+                zonaHorariaNws = a.ZonaHorariaNws,
                 fuente = "NWS",
                 categoria = a.Categoria,
                 descripcion = a.Descripcion,
+                descripcionOriginal = a.DescripcionOriginal,
                 recomendacion = a.Recomendacion,
+                instruccionOriginal = a.InstruccionOriginal,
+                traduccionAutomatica = a.TraduccionAutomatica,
+                traduccionFallida = a.TraduccionFallida,
             }),
         });
     }

@@ -9,7 +9,7 @@ import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useD
 import { ApiError } from '../services/api'
 import { borrarFavorito, crearFavorito, getActividades, listarFavoritos } from '../services/favoritosService'
 import { CIUDADES } from '../lib/cities'
-import { categoriaCielo } from '../lib/weather'
+import { categoriaCielo, esDeNochePorPronostico, esHoraNocturna, horaEnZona } from '../lib/weather'
 import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
 import { useUnidad } from '../hooks/useUnidad'
@@ -51,24 +51,40 @@ export default function AppShell() {
   const [vista, setVista] = useState<Vista>('mapa')
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const [favoritoMejorDiaId, setFavoritoMejorDiaId] = useState<string | null>(null)
-  const [categoriaMejorDia, setCategoriaMejorDia] = useState<CategoriaCielo | null>(null)
+  const [fondoMejorDia, setFondoMejorDia] = useState<{ categoria: CategoriaCielo; noche: boolean } | null>(null)
   const [ciclonActivo, setCiclonActivo] = useState<Ciclon | null>(null)
+  const [ahora, setAhora] = useState(() => new Date())
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(new Date()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const usarFondoEvaluado = vista === 'mejor-dia' && favoritoMejorDiaId !== null && fondoMejorDia !== null
+
   const categoria = ciclonActivo && vista === 'pronostico'
     ? 'tormenta'
-    : vista === 'mejor-dia' && favoritoMejorDiaId !== null && categoriaMejorDia
-      ? categoriaMejorDia
+    : usarFondoEvaluado
+      ? fondoMejorDia.categoria
       : pronostico.estado.status === 'ready'
         ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
         : 'parcial'
 
+  const deNoche = usarFondoEvaluado
+    ? fondoMejorDia.noche
+    : pronostico.estado.status === 'ready'
+      ? esDeNochePorPronostico(pronostico.estado.data, ahora)
+      : esHoraNocturna(horaEnZona(ubicacion.zonaHoraria, null, ahora))
+  const esNoche = deNoche && !(ciclonActivo && vista === 'pronostico')
+
   return (
-    <div className={`app${vista === 'mapa' ? ' app--mapa' : ' app--cielo'}`}>
+    <div className={`app${vista === 'mapa' ? ' app--mapa' : ` app--cielo${esNoche ? ' app--noche' : ''}`}`}>
       {vista !== 'mapa' && (
         <div className="app__sky" aria-hidden="true">
-          <Sky categoria={categoria} />
+          <Sky categoria={categoria} noche={esNoche} />
           {ciclonActivo && vista === 'pronostico' && (
             <>
               <video
@@ -134,16 +150,18 @@ export default function AppShell() {
       </aside>
 
       <main className="app__main">
-        <Navbar
-          ubicacion={ubicacion}
-          onSelectUbicacion={(u) => {
-            setCiclonActivo(null)
-            setUbicacion(u)
-          }}
-          alertas={alertas.estado}
-          vistaActual={vista}
-          onCambiarVista={(id) => setVista(id as Vista)}
-        />
+        {vista !== 'pronostico' && (
+          <Navbar
+            ubicacion={ubicacion}
+            onSelectUbicacion={(u) => {
+              setCiclonActivo(null)
+              setUbicacion(u)
+            }}
+            alertas={alertas.estado}
+            vistaActual={vista}
+            onCambiarVista={(id) => setVista(id as Vista)}
+          />
+        )}
 
         <section className={`app__view${vista === 'perfil' || vista === 'favoritos' ? ' app__view--scroll' : ''}`}>
           <AnimatePresence mode="wait">
@@ -182,9 +200,10 @@ export default function AppShell() {
               {vista === 'mejor-dia' && (
                 <VistaMejorDia
                   ubicacion={ubicacion}
+                  ahora={ahora}
                   favoritoId={favoritoMejorDiaId}
                   onFavoritoId={setFavoritoMejorDiaId}
-                  onCategoriaFondo={setCategoriaMejorDia}
+                  onFondoLugar={setFondoMejorDia}
                 />
               )}
               {vista === 'favoritos' && (
@@ -326,14 +345,16 @@ function VistaPronostico({
 
 function VistaMejorDia({
   ubicacion,
+  ahora,
   favoritoId,
   onFavoritoId,
-  onCategoriaFondo,
+  onFondoLugar,
 }: {
   ubicacion: Ubicacion
+  ahora: Date
   favoritoId: string | null
   onFavoritoId: (id: string | null) => void
-  onCategoriaFondo: (categoria: CategoriaCielo | null) => void
+  onFondoLugar: (fondo: { categoria: CategoriaCielo; noche: boolean } | null) => void
 }) {
   const [actividad, setActividad] = useState<ActividadId>('correr')
   const [favoritos, setFavoritos] = useState<Favorito[]>([])
@@ -361,18 +382,29 @@ function VistaMejorDia({
     ? { id: favoritoActual.id, nombre: favoritoActual.nombre, lat: favoritoActual.latitud, lon: favoritoActual.longitud }
     : ubicacion
 
+  const pronosticoLugar = usePronostico(ubicacionEvaluada)
   const { estado, reintentar } = useMejorDia(ubicacionEvaluada, actividadEfectiva, {
     unidad,
     favoritoId: favoritoId ?? undefined,
   })
 
-  const catLugar =
-    favoritoId !== null && estado.status === 'ready' && estado.data.dias[0]
-      ? categoriaCielo(estado.data.dias[0].codigoClima)
-      : null
+  const catLugar: CategoriaCielo | null =
+    favoritoId === null
+      ? null
+      : estado.status === 'ready' && estado.data.dias[0]
+        ? categoriaCielo(estado.data.dias[0].codigoClima)
+        : pronosticoLugar.estado.status === 'ready'
+          ? categoriaCielo(pronosticoLugar.estado.data.actual.codigoClima)
+          : null
+
+  const nocheLugar =
+    favoritoId !== null && pronosticoLugar.estado.status === 'ready'
+      ? esDeNochePorPronostico(pronosticoLugar.estado.data, ahora)
+      : false
+
   useEffect(() => {
-    onCategoriaFondo(catLugar)
-  }, [catLugar, onCategoriaFondo])
+    onFondoLugar(catLugar ? { categoria: catLugar, noche: nocheLugar } : null)
+  }, [catLugar, nocheLugar, onFondoLugar])
 
   const es404Favorito = estado.status === 'error' && estado.httpStatus === 404 && favoritoId !== null
   useEffect(() => {

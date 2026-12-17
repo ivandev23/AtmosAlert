@@ -333,6 +333,39 @@ button { cursor: pointer; }
   min-width: 120px;
 }
 
+.sky__moon {
+  position: absolute;
+  top: 10%;
+  right: 9%;
+  width: min(28vw, 200px);
+  min-width: 110px;
+  filter: drop-shadow(0 0 28px rgb(248 250 252 / 28%));
+}
+
+.sky__stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sky__star {
+  position: absolute;
+  border-radius: 50%;
+  background: #f8fafc;
+  box-shadow: 0 0 6px rgb(248 250 252 / 70%);
+  opacity: 0.75;
+  animation: sky-twinkle 3.8s ease-in-out infinite;
+}
+
+@keyframes sky-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 0.95; transform: scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky__star { animation: none; opacity: 0.8; }
+}
+
 .sky__cloud { position: absolute; max-width: 60%; filter: drop-shadow(0 4px 8px rgb(20 33 61 / 8%)); }
 .sky__particles { position: absolute; inset: 0; }
 
@@ -1597,18 +1630,25 @@ button { cursor: pointer; }
 .app--cielo .favorito,
 .app--cielo .perfil__card,
 .app--cielo .note,
-.app--cielo .error-card {
-  background: rgb(255 255 255 / 44%);
-  border: 1px solid rgb(255 255 255 / 66%);
+.app--cielo .error-card,
+.app--cielo .hero__panel,
+.app--cielo .hero__search,
+.app--cielo .lluvia__dato,
+.app--cielo .lluvia__dia,
+.app--cielo .lluvia__detalle-hora {
+  background: rgb(255 255 255 / 34%);
+  border: 1px solid rgb(255 255 255 / 58%);
   box-shadow: none;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
 .app--cielo .tab:not([aria-selected='true']),
-.app--cielo .best__select-wrap {
-  background: rgb(255 255 255 / 44%);
-  border-color: rgb(255 255 255 / 68%);
+.app--cielo .best__select-wrap,
+.app--cielo .chip:not([aria-pressed='true']),
+.app--cielo .lluvia__rango-btn:not([aria-pressed='true']) {
+  background: rgb(255 255 255 / 36%);
+  border-color: rgb(255 255 255 / 62%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
@@ -1618,6 +1658,176 @@ button { cursor: pointer; }
 .app--cielo .day__num,
 .app--cielo .muted {
   color: #1c2d4a;
+}
+
+.app--cielo.app--noche .app__main,
+.hero--noche {
+  --text: #f1f6ff;
+  --text-2: #cbd9ef;
+  --brand: #5ad3f0;
+  --brand-soft: rgb(90 211 240 / 22%);
+  --ok: #6ee7b7;
+  --ok-soft: rgb(16 185 129 / 22%);
+  --warn: #fcd34d;
+  --warn-soft: rgb(245 158 11 / 22%);
+  --bad: #fca5a5;
+  --bad-soft: rgb(239 68 68 / 22%);
+  --border: rgb(180 210 255 / 26%);
+  --bg-soft: rgb(15 26 48 / 45%);
+  color: var(--text);
+}
+
+.app--cielo.app--noche .best__sub,
+.app--cielo.app--noche .best__scope-label,
+.app--cielo.app--noche .day__reason,
+.app--cielo.app--noche .day__num,
+.app--cielo.app--noche .muted,
+.app--cielo.app--noche .favoritos__top {
+  color: var(--text-2);
+}
+
+.app--cielo.app--noche .card,
+.app--cielo.app--noche .favorito,
+.app--cielo.app--noche .perfil__card,
+.app--cielo.app--noche .note,
+.app--cielo.app--noche .error-card,
+.app--cielo.app--noche .hero__panel,
+.app--cielo.app--noche .hero__search,
+.app--cielo.app--noche .lluvia__dato,
+.app--cielo.app--noche .lluvia__dia,
+.app--cielo.app--noche .lluvia__detalle-hora,
+.hero--noche .hero__panel,
+.hero--noche .hero__search {
+  background: rgb(13 24 46 / 36%);
+  border-color: rgb(180 210 255 / 24%);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.app--cielo.app--noche .tab:not([aria-selected='true']),
+.app--cielo.app--noche .best__select-wrap,
+.app--cielo.app--noche .chip:not([aria-pressed='true']),
+.app--cielo.app--noche .lluvia__rango-btn:not([aria-pressed='true']),
+.app--cielo.app--noche .btn--soft,
+.hero--noche .chip:not([aria-pressed='true']),
+.hero--noche .btn--soft {
+  background: rgb(15 28 52 / 44%);
+  border-color: rgb(180 210 255 / 26%);
+  color: var(--text);
+}
+
+.app--cielo.app--noche .search,
+.hero--noche .search {
+  background: rgb(13 24 46 / 46%);
+  border-color: rgb(180 210 255 / 28%);
+}
+
+.app--cielo.app--noche .search input,
+.hero--noche .search input,
+.app--cielo.app--noche .best__select {
+  color: var(--text);
+  background: transparent;
+}
+
+.app--cielo.app--noche .best__select option {
+  color: var(--text);
+  background: #0f1c36;
+}
+
+.app--cielo.app--noche .search input::placeholder,
+.hero--noche .search input::placeholder {
+  color: #9bb1d1;
+}
+
+.app--cielo.app--noche .tab[aria-selected='true'],
+.app--cielo.app--noche .chip[aria-pressed='true'],
+.app--cielo.app--noche .lluvia__rango-btn[aria-pressed='true'],
+.app--cielo.app--noche .btn--primary,
+.hero--noche .btn--primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #071024;
+}
+
+.app--cielo.app--noche .hero__fuente,
+.hero--noche .hero__fuente {
+  background: rgb(15 28 52 / 55%);
+  border-color: rgb(180 210 255 / 26%);
+  color: var(--text-2);
+}
+
+.app--cielo.app--noche .hero__fuente--real,
+.hero--noche .hero__fuente--real {
+  background: var(--ok-soft);
+  border-color: rgb(110 231 183 / 35%);
+  color: var(--ok);
+}
+
+.app--cielo.app--noche .hero__fuente--no_disponible,
+.hero--noche .hero__fuente--no_disponible {
+  background: var(--warn-soft);
+  border-color: rgb(252 211 77 / 35%);
+  color: var(--warn);
+}
+
+.app--cielo.app--noche .lluvia-badge--sin_lluvia {
+  background: rgb(148 163 184 / 20%);
+  color: var(--text-2);
+}
+
+.app--cielo.app--noche .mp-header {
+  background: rgb(13 24 46 / 46%);
+  border-bottom-color: rgb(180 210 255 / 22%);
+  color: var(--text);
+}
+
+.app--cielo.app--noche .mp-logo,
+.app--cielo.app--noche .mp-loc-btn {
+  color: var(--text);
+}
+
+.app--cielo.app--noche .mp-loc-btn__eyebrow,
+.app--cielo.app--noche .mp-navlink {
+  color: var(--text-2);
+}
+
+.app--cielo.app--noche .mp-navlink--activo {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
+.app--cielo.app--noche .mp-row2 {
+  border-top-color: rgb(180 210 255 / 18%);
+}
+
+.app--cielo.app--noche .search--header,
+.app--cielo.app--noche .mp-icon-btn {
+  background: rgb(15 28 52 / 55%);
+  border-color: rgb(180 210 255 / 28%);
+  color: var(--text);
+}
+
+.app--cielo.app--noche .search--header input {
+  color: var(--text);
+  background: transparent;
+}
+
+.app--cielo.app--noche .search--header input::placeholder {
+  color: #9bb1d1;
+}
+
+.app--cielo.app--noche .buscador__dropdown,
+.hero--noche .buscador__dropdown {
+  background: rgb(13 24 46 / 92%);
+  border-color: rgb(180 210 255 / 28%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.app--cielo.app--noche .mp-login-btn {
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .app__main {

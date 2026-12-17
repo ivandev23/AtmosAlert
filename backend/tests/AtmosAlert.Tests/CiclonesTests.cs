@@ -79,6 +79,12 @@ public class CiclonesTests
         }
     }
 
+    private sealed class AsyncStubHttpHandler(Func<Uri, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            responder(request.RequestUri!, cancellationToken);
+    }
+
     [Fact]
     public async Task Gdacs_incluye_alertlevel_green_y_conserva_ciclon_si_falla_el_cono()
     {
@@ -501,6 +507,164 @@ public class CiclonesTests
     }
 
     [Fact]
+    public async Task Gdacs_prioriza_rss_tc_7d_antes_de_rss_global()
+    {
+        var handler = new StubHttpHandler(uri =>
+        {
+            if (uri.AbsolutePath == "/xml/rss_tc_7d.xml")
+            {
+                const string rss = """
+                <?xml version="1.0" encoding="utf-8"?>
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org">
+                  <channel><item>
+                    <gdacs:eventtype>TC</gdacs:eventtype>
+                    <gdacs:eventid>1001356</gdacs:eventid>
+                    <gdacs:eventname>YANI-26</gdacs:eventname>
+                    <gdacs:alertlevel>Green</gdacs:alertlevel>
+                    <gdacs:iscurrent>true</gdacs:iscurrent>
+                    <gdacs:todate>Tue, 20 Oct 2026 06:00:00 GMT</gdacs:todate>
+                    <gdacs:resources>
+                      <gdacs:resource id="event_rss" url="https://www.gdacs.org/datareport/resources/TC/1001356/rss_1001356.xml" type="rss" />
+                    </gdacs:resources>
+                  </item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            if (uri.AbsolutePath == "/datareport/resources/TC/1001356/rss_1001356.xml")
+            {
+                const string evRss = """
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org">
+                  <channel><item><gdacs:resources>
+                    <gdacs:resource id="cyclone_timeline" url="https://webcritech.jrc.ec.europa.eu/ModellingOutput/GDACS/cycloneSurgeVM/1001356_RSMC/11/all_inpData.xml" type="xml" />
+                  </gdacs:resources></item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(evRss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            if (uri.AbsolutePath.EndsWith("/all_inpData.xml"))
+            {
+                const string xml = """
+                <rss version="2.0"><channel><item>
+                  <advisory_datetime>20 Oct 2026 06:00</advisory_datetime>
+                  <latitude>-10.5</latitude>
+                  <longitude>-165.7</longitude>
+                  <wind_speed>40.0</wind_speed>
+                  <actual>True</actual>
+                </item></channel></rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(xml, Encoding.UTF8, "application/xml"),
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.GatewayTimeout);
+        });
+
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://www.gdacs.org/") };
+        var proveedor = new GdacsCycloneProvider(http, NullLogger<GdacsCycloneProvider>.Instance);
+
+        var res = await proveedor.GetRecientesAsync(Ahora, default);
+
+        var c = Assert.Single(res);
+        Assert.Equal("Yani", c.Nombre);
+        Assert.Contains(handler.Uris, u => u.AbsolutePath == "/xml/rss_tc_7d.xml");
+        Assert.DoesNotContain(handler.Uris, u => u.AbsolutePath == "/xml/rss.xml");
+    }
+
+    [Fact]
+    public async Task Gdacs_usa_respaldo_geojson_sin_esperar_30s_cuando_timeline_xml_cuelga()
+    {
+        var handler = new AsyncStubHttpHandler(async (uri, ct) =>
+        {
+            if (uri.AbsolutePath == "/xml/rss_tc_7d.xml")
+            {
+                const string rss = """
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org">
+                  <channel><item>
+                    <gdacs:eventtype>TC</gdacs:eventtype>
+                    <gdacs:eventid>1001353</gdacs:eventid>
+                    <gdacs:episodeid>56</gdacs:episodeid>
+                    <gdacs:eventname>BERTRAND-27</gdacs:eventname>
+                    <gdacs:alertlevel>Green</gdacs:alertlevel>
+                    <gdacs:iscurrent>true</gdacs:iscurrent>
+                    <gdacs:todate>Tue, 20 Oct 2026 06:00:00 GMT</gdacs:todate>
+                  </item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            if (uri.AbsolutePath == "/datareport/resources/TC/1001353/rss_1001353.xml")
+            {
+                const string evRss = """
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org">
+                  <channel><item><gdacs:resources>
+                    <gdacs:resource id="cyclone_timeline" url="https://webcritech.jrc.ec.europa.eu/ModellingOutput/GDACS/cycloneSurgeVM/1001353_RSMC/56/all_inpData.xml" type="xml" />
+                    <gdacs:resource id="jsonEvent" url="https://www.gdacs.org/contentdata/resources/TC/1001353/geojson_1001353_56.geojson" type="geojson" />
+                  </gdacs:resources></item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(evRss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            if (uri.AbsolutePath.EndsWith("/all_inpData.xml"))
+            {
+                // Simula descarga lenta que excede el timeout del timeline cuando existe GeoJSON.
+                await Task.Delay(TimeSpan.FromSeconds(10), ct);
+            }
+            const string geo = """
+            {
+              "features": [
+                {
+                  "properties": { "Class": "Point_Centroid", "todate": "20 Oct 2026 06:00:00" }
+                },
+                {
+                  "properties": {
+                    "Class": "Point_0",
+                    "latitude": "-21.0",
+                    "longitude": "67.5",
+                    "windspeed": "110",
+                    "trackdate": "20/10/2026 00:00:00"
+                  }
+                },
+                {
+                  "properties": { "Class": "Poly_Cones" },
+                  "geometry": { "type": "Polygon", "coordinates": [[[67.0,-21.0],[68.0,-22.0],[67.0,-21.0]]] }
+                }
+              ]
+            }
+            """;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(geo, Encoding.UTF8, "application/json"),
+            };
+        });
+
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://www.gdacs.org/") };
+        var proveedor = new GdacsCycloneProvider(
+            http,
+            NullLogger<GdacsCycloneProvider>.Instance,
+            TimeSpan.FromMilliseconds(50));
+
+        var res = await proveedor.GetRecientesAsync(Ahora, default);
+
+        var c = Assert.Single(res);
+        Assert.Equal("Bertrand", c.Nombre);
+        Assert.NotNull(c.Actual);
+    }
+
+    [Fact]
     public void Ciclon_con_pronostico_futuro_sigue_activo_durante_horizonte_oficial()
     {
         var vigenteConPronostico = Ciclon("a", P(-48, 120), P(12, 130, pronostico: true));
@@ -510,5 +674,116 @@ public class CiclonesTests
         Assert.True(vigenteConPronostico.EstaActivo(Ahora, ConsultarCiclones.Ventana));
         Assert.False(pronosticoExpirado.EstaActivo(Ahora, ConsultarCiclones.Ventana));
         Assert.False(muyViejo.EstaActivo(Ahora, ConsultarCiclones.Ventana));
+    }
+
+    private sealed class CountingCycloneProvider(Func<CancellationToken, Task<IReadOnlyList<CiclonTropical>>> fn)
+        : ICycloneProvider
+    {
+        public int Llamadas { get; private set; }
+
+        public Task<IReadOnlyList<CiclonTropical>> GetRecientesAsync(DateTimeOffset ahora, CancellationToken ct)
+        {
+            Llamadas++;
+            return fn(ct);
+        }
+    }
+
+    [Fact]
+    public async Task CachedCycloneProvider_unifica_peticiones_simultaneas_para_no_saturar_gdacs()
+    {
+        var barrera = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var proveedor = new CountingCycloneProvider(async _ =>
+        {
+            await barrera.Task;
+            return [Ciclon("1001353", P(-2, 120))];
+        });
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(
+            new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var cached = new CachedCycloneProvider(proveedor, cache);
+
+        var t1 = cached.GetRecientesAsync(Ahora, CancellationToken.None);
+        var t2 = cached.GetRecientesAsync(Ahora, CancellationToken.None);
+        barrera.SetResult();
+        var resultados = await Task.WhenAll(t1, t2);
+
+        Assert.Equal(1, proveedor.Llamadas);
+        Assert.Single(resultados[0]);
+        Assert.Single(resultados[1]);
+    }
+
+    [Fact]
+    public async Task Gdacs_usa_all_inpData_txt_rapido_si_all_inpData_xml_y_geojson_cuelgan()
+    {
+        var handler = new AsyncStubHttpHandler(async (uri, ct) =>
+        {
+            if (uri.AbsolutePath == "/xml/rss_tc_7d.xml")
+            {
+                const string rss = """
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org" xmlns:georss="http://www.georss.org/georss">
+                  <channel><item>
+                    <gdacs:eventtype>TC</gdacs:eventtype>
+                    <gdacs:eventid>1001356</gdacs:eventid>
+                    <gdacs:episodeid>11</gdacs:episodeid>
+                    <gdacs:eventname>YANI-26</gdacs:eventname>
+                    <gdacs:alertlevel>Green</gdacs:alertlevel>
+                    <gdacs:iscurrent>true</gdacs:iscurrent>
+                    <gdacs:todate>Tue, 20 Oct 2026 06:00:00 GMT</gdacs:todate>
+                    <georss:point>-10.5 -165.7</georss:point>
+                  </item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            if (uri.AbsolutePath == "/datareport/resources/TC/1001356/rss_1001356.xml")
+            {
+                const string evRss = """
+                <rss version="2.0" xmlns:gdacs="http://www.gdacs.org" xmlns:georss="http://www.georss.org/georss">
+                  <channel><item>
+                    <gdacs:fromdate>Thu, 15 Oct 2026 06:00:00 GMT</gdacs:fromdate>
+                    <gdacs:todate>Tue, 20 Oct 2026 06:00:00 GMT</gdacs:todate>
+                    <georss:point>-10.5 -165.7</georss:point>
+                    <gdacs:resources>
+                      <gdacs:resource id="cyclone_timeline" url="https://webcritech.jrc.ec.europa.eu/ModellingOutput/GDACS/cycloneSurgeVM/1001356_JTWC/11/all_inpData.xml" type="xml" />
+                      <gdacs:resource id="cyclone_timeline_track" url="https://webcritech.jrc.ec.europa.eu/ModellingOutput/GDACS/cycloneSurgeVM/1001356_JTWC/11/all_inpData.txt" type="txt" />
+                      <gdacs:resource id="jsonEvent" url="https://www.gdacs.org/contentdata/resources/TC/1001356/geojson_1001356_11.geojson" type="geojson" />
+                    </gdacs:resources>
+                  </item></channel>
+                </rss>
+                """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(evRss, Encoding.UTF8, "application/xml"),
+                };
+            }
+            if (uri.AbsolutePath.EndsWith("/all_inpData.xml") || uri.AbsolutePath.EndsWith(".geojson"))
+                await Task.Delay(TimeSpan.FromSeconds(10), ct);
+
+            const string txt = "time\tlat\tlong\tvmax\tnotes\n"
+                + "108\t-11.4\t-165.2\t28.0\t0\n"
+                + "120\t-10.5\t-165.7\t40.0\t0\n"
+                + "132\t-10.3\t-165.9\t20.0\t0\n";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(txt, Encoding.UTF8, "text/plain"),
+            };
+        });
+
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://www.gdacs.org/") };
+        var proveedor = new GdacsCycloneProvider(
+            http,
+            NullLogger<GdacsCycloneProvider>.Instance,
+            TimeSpan.FromMilliseconds(50));
+
+        var res = await proveedor.GetRecientesAsync(Ahora, default);
+
+        var c = Assert.Single(res);
+        Assert.Equal("Yani", c.Nombre);
+        Assert.Equal("JTWC", c.Agencia);
+        Assert.Equal(144.0, c.Actual!.VientoKmh);
+        Assert.Single(c.Pronosticados);
+        Assert.Empty(c.Cono);
     }
 }
