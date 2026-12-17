@@ -74,11 +74,13 @@ export default function AppShell() {
     setVista('pronostico')
     setIrHeroSeq((n) => n + 1)
   }
-  const categoria = ciclonActivo && vista === 'pronostico'
+  const categoria = (ciclonActivo && vista === 'pronostico')
     ? 'tormenta'
-    : pronostico.estado.status === 'ready'
-      ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
-      : 'parcial'
+    : vista === 'mejor-dia' && favoritoMejorDiaId !== null && categoriaMejorDia
+      ? categoriaMejorDia
+      : pronostico.estado.status === 'ready'
+        ? categoriaCielo(pronostico.estado.data.actual.codigoClima)
+        : 'parcial'
   const deNoche = esDeNoche(
     pronostico.estado.status === 'ready' ? pronostico.estado.data.zonaHoraria : ubicacion.zonaHoraria,
     pronostico.estado.status === 'ready' ? pronostico.estado.data.actual.actualizado : undefined,
@@ -270,6 +272,52 @@ function VistaPronostico({
     desplazarAlInicio(scrollRef.current, '#inicio')
   }, [irHeroSeq])
 
+  const [favoritos, setFavoritos] = useState<Favorito[]>([])
+  const [guardandoFav, setGuardandoFav] = useState(false)
+  const [avisoFav, setAvisoFav] = useState<{ texto: string; error: boolean } | null>(null)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    listarFavoritos(ctrl.signal)
+      .then((res) => setFavoritos(res.favoritos))
+      .catch(() => {
+        /* sin sesión o sin favoritos aún */
+      })
+    return () => ctrl.abort()
+  }, [ubicacion.id])
+
+  const favoritoMatch = favoritos.find(
+    (f) => Math.abs(f.latitud - ubicacion.lat) < 0.01 && Math.abs(f.longitud - ubicacion.lon) < 0.01,
+  )
+
+  const alternarFavorito = async () => {
+    if (guardandoFav) return
+    setGuardandoFav(true)
+    setAvisoFav(null)
+    try {
+      if (favoritoMatch) {
+        await borrarFavorito(favoritoMatch.id)
+        setFavoritos((prev) => prev.filter((f) => f.id !== favoritoMatch.id))
+        setAvisoFav({ texto: 'Quitado de favoritos.', error: false })
+      } else {
+        const actividades = await getActividades()
+        const creado = await crearFavorito({
+          nombre: ubicacion.nombre,
+          latitud: ubicacion.lat,
+          longitud: ubicacion.lon,
+          actividades,
+        })
+        setFavoritos((prev) => [...prev, creado])
+        setAvisoFav({ texto: 'Guardado en tus favoritos.', error: false })
+      }
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : 'No se pudo actualizar favoritos.'
+      setAvisoFav({ texto: msg, error: true })
+    } finally {
+      setGuardandoFav(false)
+    }
+  }
+
   return (
     <div className={`pronostico-app${ciclon ? ' pronostico-app--ciclon' : ''}${noche ? ' pronostico-app--noche' : ''}`}>
       <div className="pronostico-app__scroll" ref={scrollRef}>
@@ -287,12 +335,21 @@ function VistaPronostico({
             pronostico={pronostico.estado}
             onSelect={onSelect}
             onRetry={pronostico.reintentar}
+            favorito={{
+              esFavorito: Boolean(favoritoMatch),
+              guardando: guardandoFav,
+              mensaje: avisoFav?.texto ?? null,
+              error: avisoFav?.error,
+              onAlternar: alternarFavorito,
+            }}
           />
         )}
         <div className="pronostico-app__content">
           {!ciclon && <AlertBanner estado={alertas.estado} onRetry={alertas.reintentar} />}
           <Metrics pronostico={pronostico.estado} onRetry={pronostico.reintentar} />
           <RainForecast ubicacion={ubicacion} lluvia={lluvia.estado} pronostico={pronostico.estado} onRetry={lluvia.reintentar} />
+
+
         </div>
       </div>
     </div>
