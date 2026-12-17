@@ -1,6 +1,9 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Domain.Services;
+using AtmosAlert.Domain.ValueObjects;
 using AtmosAlert.Infrastructure.Services;
 using AtmosAlert.Infrastructure.Weather;
 using Microsoft.Extensions.Caching.Memory;
@@ -236,5 +239,37 @@ public class AlertasTests
         Assert.Contains("Damaging winds up to 65 mph", alerta.Descripcion);
         Assert.Contains("105 km/h", alerta.Descripcion);
         Assert.Contains("Stay inside away from windows", alerta.Recomendacion);
+    }
+
+    private sealed class StubNwsHandler(Func<int, HttpResponseMessage> fn) : HttpMessageHandler
+    {
+        public int Intentos { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Intentos++;
+            return Task.FromResult(fn(Intentos));
+        }
+    }
+
+    [Fact]
+    public async Task GetActiveAsync_reintenta_una_vez_ante_fallo_transitorio()
+    {
+        var handler = new StubNwsHandler(intento =>
+        {
+            if (intento == 1)
+                throw new TaskCanceledException("Timeout transitorio");
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"features":[]}""", Encoding.UTF8, "application/json"),
+            };
+        });
+
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.weather.gov/") };
+        var proveedor = new NwsAlertProvider(http);
+
+        var res = await proveedor.GetActiveAsync(new GeoPoint(28.67, -82.08), CancellationToken.None);
+
+        Assert.Equal(2, handler.Intentos);
+        Assert.Equal(AtmosAlert.Domain.Entities.EstadoAlertas.Ok, res.Estado);
     }
 }

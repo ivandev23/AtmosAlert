@@ -17,9 +17,7 @@ public sealed class NwsAlertProvider(
         var lat = point.Latitud.ToString("0.####", CultureInfo.InvariantCulture);
         var lon = point.Longitud.ToString("0.####", CultureInfo.InvariantCulture);
 
-        using var req = new HttpRequestMessage(HttpMethod.Get, $"alerts/active?point={lat},{lon}");
-        req.Headers.Accept.ParseAdd("application/geo+json");
-        using var resp = await http.SendAsync(req, ct);
+        using var resp = await EnviarConReintentoAsync($"alerts/active?point={lat},{lon}", ct);
 
         // El NWS responde 400/404 "out of bounds" para puntos fuera de su cobertura (EE. UU.).
         if (resp.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound)
@@ -30,6 +28,30 @@ public sealed class NwsAlertProvider(
         await using var stream = await resp.Content.ReadAsStreamAsync(ct);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
         return await MapearAsync(doc.RootElement, traductor, ct: ct);
+    }
+
+    private async Task<HttpResponseMessage> EnviarConReintentoAsync(string url, CancellationToken ct)
+    {
+        for (var intento = 0; ; intento++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Accept.ParseAdd("application/geo+json");
+            try
+            {
+                var resp = await http.SendAsync(req, ct);
+                if (intento == 0 && (int)resp.StatusCode >= 500)
+                {
+                    resp.Dispose();
+                    await Task.Delay(120, ct);
+                    continue;
+                }
+                return resp;
+            }
+            catch (Exception ex) when (intento == 0 && (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested)))
+            {
+                await Task.Delay(120, ct);
+            }
+        }
     }
 
     public static ResultadoAlertas Mapear(JsonElement root, DateTimeOffset? respaldoExpira = null) =>

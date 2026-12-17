@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Infrastructure.Images;
 using AtmosAlert.Infrastructure.Persistence;
@@ -34,7 +36,8 @@ public static class DependencyInjection
         services.AddMemoryCache();
 
         var endpointTraduccion = config["Traduccion:Endpoint"];
-        services.AddHttpClient("TraductorNws", c => c.Timeout = TimeSpan.FromSeconds(5));
+        services.AddHttpClient("TraductorNws", c => c.Timeout = TimeSpan.FromSeconds(5))
+            .ConRedExternaPreferenciaIpv4();
         services.AddSingleton<ITraductorTexto>(sp => new TraductorNwsTextoProvider(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("TraductorNws"),
             endpointTraduccion));
@@ -43,53 +46,52 @@ public static class DependencyInjection
         services.AddHttpClient<NwsAlertProvider>(c =>
         {
             c.BaseAddress = new Uri("https://api.weather.gov/");
-            c.Timeout = TimeSpan.FromSeconds(8);
+            c.Timeout = TimeSpan.FromSeconds(12);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
-        });
+        }).ConRedExternaPreferenciaIpv4();
+
         services.AddHttpClient<OpenMeteoProvider>(c =>
         {
             c.BaseAddress = new Uri("https://api.open-meteo.com/");
             c.Timeout = TimeSpan.FromSeconds(8);
-        });
+        }).ConRedExternaPreferenciaIpv4();
 
         services.AddHttpClient<OpenMeteoWindProvider>(c =>
         {
             c.BaseAddress = new Uri("https://api.open-meteo.com/");
             c.Timeout = TimeSpan.FromSeconds(8);
-        });
+        }).ConRedExternaPreferenciaIpv4();
 
         services.AddHttpClient<OpenMeteoGeocodingProvider>(c =>
         {
             c.BaseAddress = new Uri("https://geocoding-api.open-meteo.com/");
             c.Timeout = TimeSpan.FromSeconds(8);
-        });
+        }).ConRedExternaPreferenciaIpv4();
 
         services.AddHttpClient<OpenMeteoRainMapProvider>(c =>
         {
             c.BaseAddress = new Uri("https://api.open-meteo.com/");
             c.Timeout = TimeSpan.FromSeconds(8);
-        });
+        }).ConRedExternaPreferenciaIpv4();
 
         services.AddHttpClient<GdacsCycloneProvider>(c =>
         {
             c.BaseAddress = new Uri("https://www.gdacs.org/");
-            c.Timeout = TimeSpan.FromSeconds(25);
+            c.Timeout = TimeSpan.FromSeconds(60);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
-        })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
-        });
+        }).ConRedExternaPreferenciaIpv4();
 
         services.AddHttpClient<AviationWeatherMetarProvider>(c =>
         {
             c.BaseAddress = new Uri("https://aviationweather.gov/");
             c.Timeout = TimeSpan.FromSeconds(4);
             c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
-        });
+        }).ConRedExternaPreferenciaIpv4();
 
-        services.AddHttpClient<NominatimReverseGeocodingProvider>(c => ConfigurarNominatim(c, config));
-        services.AddHttpClient<NominatimGeocodingProvider>(c => ConfigurarNominatim(c, config));
+        services.AddHttpClient<NominatimReverseGeocodingProvider>(c => ConfigurarNominatim(c, config))
+            .ConRedExternaPreferenciaIpv4();
+        services.AddHttpClient<NominatimGeocodingProvider>(c => ConfigurarNominatim(c, config))
+            .ConRedExternaPreferenciaIpv4();
 
         services.AddScoped<IAlertProvider>(sp => new CachedAlertProvider(
             sp.GetRequiredService<NwsAlertProvider>(), sp.GetRequiredService<IMemoryCache>()));
@@ -120,4 +122,43 @@ public static class DependencyInjection
         c.Timeout = TimeSpan.FromSeconds(5);
         c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
     }
+
+    private static IHttpClientBuilder ConRedExternaPreferenciaIpv4(this IHttpClientBuilder builder) =>
+        builder.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            // En redes donde IPv6 queda sin ruta, DNS AAAA bloquea el TLS handshake; priorizamos IPv4 si existe.
+            ConnectCallback = async (context, ct) =>
+            {
+                IPAddress[] direcciones = [];
+                try
+                {
+                    direcciones = await Dns.GetHostAddressesAsync(
+                        context.DnsEndPoint.Host, AddressFamily.InterNetwork, ct);
+                }
+                catch (SocketException)
+                {
+                    // Se intenta resolución estándar abajo si no hay respuesta IPv4.
+                }
+
+                var socket = direcciones.Length > 0
+                    ? new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true }
+                    : new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    if (direcciones.Length > 0)
+                        await socket.ConnectAsync(direcciones, context.DnsEndPoint.Port, ct);
+                    else
+                        await socket.ConnectAsync(context.DnsEndPoint, ct);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
+        });
 }
