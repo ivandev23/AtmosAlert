@@ -25,10 +25,10 @@ public sealed class AlertasController(ConsultarAlertas alertas, TimeProvider rel
 
     [HttpGet("destacadas")]
     public async Task<IActionResult> GetDestacadas(
-        [FromQuery] int limite = 7,
+        [FromQuery] int limite = 12,
         CancellationToken ct = default)
     {
-        var r = await alertas.EjecutarDestacadasAsync(Math.Clamp(limite, 1, 15), ct);
+        var r = await alertas.EjecutarDestacadasAsync(Math.Clamp(limite, 1, 25), ct);
         return Ok(MapearRespuesta(r, reloj.GetUtcNow()));
     }
 

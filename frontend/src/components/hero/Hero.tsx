@@ -28,9 +28,18 @@ interface Props {
   onRetry: () => void
   conFondo?: boolean
   favorito?: FavoritoHero
+  onVerMejorDia?: () => void
 }
 
-export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true, favorito }: Props) {
+export function Hero({
+  ubicacion,
+  pronostico,
+  onSelect,
+  onRetry,
+  conFondo = true,
+  favorito,
+  onVerMejorDia,
+}: Props) {
   const reducido = useReducedMotion()
   const unidad = useUnidad()
   const geo = useGeolocalizacion(onSelect)
@@ -176,9 +185,15 @@ export function Hero({ ubicacion, pronostico, onSelect, onRetry, conFondo = true
             <button type="button" className="btn btn--soft" onClick={geo.pedir} disabled={geo.buscando}>
               <LocateFixed size={18} aria-hidden="true" /> {geo.buscando ? 'Buscando…' : 'Usar mi ubicación'}
             </button>
-            <a className="btn btn--primary" href="#mejor-dia">
-              <CalendarCheck size={18} aria-hidden="true" /> Ver mejor día
-            </a>
+            {onVerMejorDia ? (
+              <button type="button" className="btn btn--primary" onClick={onVerMejorDia}>
+                <CalendarCheck size={18} aria-hidden="true" /> Ver mejor día
+              </button>
+            ) : (
+              <a className="btn btn--primary" href="#mejor-dia">
+                <CalendarCheck size={18} aria-hidden="true" /> Ver mejor día
+              </a>
+            )}
           </div>
           {geo.error && (
             <p className="hero__geo-error" role="alert">

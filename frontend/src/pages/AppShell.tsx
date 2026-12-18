@@ -8,7 +8,7 @@ import type { Estado } from '../hooks/useFetch'
 import { useAlertas, useAlertasDestacadas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { ApiError } from '../services/api'
 import { borrarFavorito, crearFavorito, getActividades, listarFavoritos } from '../services/favoritosService'
-import { CIUDADES } from '../lib/cities'
+import { CIUDADES, leerUbicacionPendiente, limpiarUbicacionPendiente } from '../lib/cities'
 import { categoriaCielo, esDeNochePorPronostico, esHoraNocturna, horaEnZona } from '../lib/weather'
 import { navegar } from '../lib/router'
 import { useAuth } from '../hooks/useAuth'
@@ -48,8 +48,8 @@ type AlertasHook = ReturnType<typeof useAlertas>
 export default function AppShell() {
   const reducido = useReducedMotion()
   const { usuario, cerrarSesion } = useAuth()
-  const [vista, setVista] = useState<Vista>('mapa')
-  const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
+  const [vista, setVista] = useState<Vista>(() => (leerUbicacionPendiente() ? 'pronostico' : 'mapa'))
+  const [ubicacion, setUbicacion] = useState<Ubicacion>(() => leerUbicacionPendiente() ?? CIUDADES[0])
   const [favoritoMejorDiaId, setFavoritoMejorDiaId] = useState<string | null>(null)
   const [fondoMejorDia, setFondoMejorDia] = useState<{ categoria: CategoriaCielo; noche: boolean } | null>(null)
   const [ciclonActivo, setCiclonActivo] = useState<Ciclon | null>(null)
@@ -57,7 +57,11 @@ export default function AppShell() {
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
-  const alertasGlobales = useAlertasDestacadas(7)
+  const alertasGlobales = useAlertasDestacadas(12)
+
+  useEffect(() => {
+    limpiarUbicacionPendiente()
+  }, [])
 
   useEffect(() => {
     const id = window.setInterval(() => setAhora(new Date()), 60_000)
@@ -199,6 +203,10 @@ export default function AppShell() {
                   }}
                   onVolverMapa={() => setVista('mapa')}
                   onSalirCiclon={() => setCiclonActivo(null)}
+                  onVerMejorDia={() => {
+                    setFavoritoMejorDiaId(null)
+                    setVista('mejor-dia')
+                  }}
                 />
               )}
               {vista === 'mejor-dia' && (
@@ -252,6 +260,7 @@ function VistaPronostico({
   onSelect,
   onVolverMapa,
   onSalirCiclon,
+  onVerMejorDia,
 }: {
   ubicacion: Ubicacion
   ciclon: Ciclon | null
@@ -261,6 +270,7 @@ function VistaPronostico({
   onSelect: (u: Ubicacion) => void
   onVolverMapa: () => void
   onSalirCiclon: () => void
+  onVerMejorDia: () => void
 }) {
   const [favoritos, setFavoritos] = useState<Favorito[]>([])
   const [guardandoFav, setGuardandoFav] = useState(false)
@@ -328,6 +338,7 @@ function VistaPronostico({
               onSelect(u)
             }}
             onRetry={pronostico.reintentar}
+            onVerMejorDia={onVerMejorDia}
             favorito={{
               esFavorito: Boolean(favoritoMatch),
               guardando: guardandoFav,

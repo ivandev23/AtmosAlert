@@ -71,6 +71,15 @@ function stubPublicApi() {
   })
   vi.spyOn(api, 'getAlertas').mockResolvedValue({ estado: 'sin_cobertura', alertas: [] })
   vi.spyOn(api, 'getAlertasDestacadas').mockResolvedValue({ estado: 'ok', alertas: [] })
+  vi.spyOn(api, 'getNoticias').mockResolvedValue({
+    estado: 'ok',
+    noticias: [],
+    total: 0,
+    pagina: 1,
+    limite: 12,
+    fuentesDisponibles: [],
+    temasDisponibles: [],
+  })
   vi.spyOn(api, 'getMejorDia').mockResolvedValue(MEJOR_RESPUESTA)
 }
 

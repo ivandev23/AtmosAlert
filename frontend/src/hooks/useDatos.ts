@@ -9,10 +9,13 @@ export const usePronostico = (u: Ubicacion) => useFetch(`p:${clave(u)}`, (s) => 
 
 export const useLluvia = (u: Ubicacion) => useFetch(`l:${clave(u)}`, (s) => getLluvia(u, s))
 
-export const useAlertas = (u: Ubicacion) => useFetch(`a:${clave(u)}`, (s) => getAlertas(u, s))
+const INTERVALO_ALERTAS_MS = 120_000
 
-export const useAlertasDestacadas = (limite = 7) =>
-  useFetch(`ad:v2:${limite}`, (s) => getAlertasDestacadas(limite, s))
+export const useAlertas = (u: Ubicacion) =>
+  useFetch(`a:${clave(u)}`, (s) => getAlertas(u, s), { intervaloMs: INTERVALO_ALERTAS_MS })
+
+export const useAlertasDestacadas = (limite = 12) =>
+  useFetch(`ad:v2:${limite}`, (s) => getAlertasDestacadas(limite, s), { intervaloMs: INTERVALO_ALERTAS_MS })
 
 export interface OpcionesMejorDia {
   unidad?: Unidad

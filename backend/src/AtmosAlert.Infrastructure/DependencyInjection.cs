@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Infrastructure.Images;
+using AtmosAlert.Infrastructure.News;
 using AtmosAlert.Infrastructure.Persistence;
 using AtmosAlert.Infrastructure.Security;
 using AtmosAlert.Infrastructure.Services;
@@ -10,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace AtmosAlert.Infrastructure;
 
@@ -112,6 +114,18 @@ public static class DependencyInjection
             sp.GetRequiredService<GdacsCycloneProvider>(), sp.GetRequiredService<IMemoryCache>()));
         services.AddScoped<IObservationProvider>(sp => new CachedObservationProvider(
             sp.GetRequiredService<AviationWeatherMetarProvider>(), sp.GetRequiredService<IMemoryCache>()));
+
+        services.AddHttpClient("NoticiasRss", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(8);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
+        }).ConRedExternaPreferenciaIpv4();
+        services.AddSingleton<INoticiasProvider>(sp =>
+        {
+            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("NoticiasRss");
+            var log = sp.GetRequiredService<ILogger<RssNoticiasProvider>>();
+            return new CachedNoticiasProvider(new RssNoticiasProvider(http, RssNoticiasProvider.FuentesPorDefecto, log));
+        });
 
         return services;
     }

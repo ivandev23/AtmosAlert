@@ -417,8 +417,9 @@ public class AlertasTests
         Assert.Equal(3, res.Alertas.Count);
         Assert.Equal("Aviso de tornado", res.Alertas[0].Evento);
         Assert.Equal("Extrema", res.Alertas[0].Severidad);
-        Assert.Contains(res.Alertas, a => a.Evento == "Vigilancia de tormenta invernal");
-        Assert.Contains(res.Alertas, a => a.Evento == "Aviso de viento");
+        Assert.Equal("Severa", res.Alertas[1].Severidad);
+        Assert.Equal("Severa", res.Alertas[2].Severidad);
+        Assert.DoesNotContain(res.Alertas, a => a.Severidad == "Moderada");
     }
 
     [Fact]

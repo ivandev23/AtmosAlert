@@ -40,7 +40,7 @@ public sealed class NwsAlertProvider(
 
     public async Task<ResultadoAlertas> GetDestacadasAsync(int maximo, CancellationToken ct)
     {
-        var limite = Math.Clamp(maximo, 1, 15);
+        var limite = Math.Clamp(maximo, 1, 25);
         using var resp = await EnviarConReintentoAsync(
             "alerts/active?status=actual&message_type=alert&region_type=land&severity=Extreme,Severe,Moderate",
             ct,
@@ -193,23 +193,29 @@ public sealed class NwsAlertProvider(
         static string ClaveItem((JsonElement Props, string? IdRespaldo, JsonElement? Contenedor) item) =>
             Texto(item.Props, "id") ?? item.IdRespaldo ?? $"{Texto(item.Props, "event")}|{Texto(item.Props, "areaDesc")}";
 
-        // Pasada 1: prioriza variedad de fenómenos (máximo 1 por nombre de evento).
-        foreach (var item in ordenados)
+        // Respeta el orden estricto de severidad (Extrema -> Severa -> Moderada); dentro de cada
+        // nivel prioriza variedad de fenómenos antes de repetir el mismo evento.
+        foreach (var grupo in ordenados.GroupBy(i => PrioridadSeveridad(Texto(i.Props, "severity"))))
         {
             if (elegidos.Count >= limite) break;
-            var clave = ClaveItem(item);
-            var evento = Texto(item.Props, "event") ?? "";
-            if (eventosVistos.Add(evento) && idsVistos.Add(clave))
-                elegidos.Add(item);
-        }
+            var eventosEnNivel = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Pasada 2: completa hasta el límite con las siguientes alertas de mayor severidad.
-        foreach (var item in ordenados)
-        {
-            if (elegidos.Count >= limite) break;
-            var clave = ClaveItem(item);
-            if (idsVistos.Add(clave))
-                elegidos.Add(item);
+            foreach (var item in grupo)
+            {
+                if (elegidos.Count >= limite) break;
+                var clave = ClaveItem(item);
+                var evento = Texto(item.Props, "event") ?? "";
+                if (eventosEnNivel.Add(evento) && idsVistos.Add(clave))
+                    elegidos.Add(item);
+            }
+
+            foreach (var item in grupo)
+            {
+                if (elegidos.Count >= limite) break;
+                var clave = ClaveItem(item);
+                if (idsVistos.Add(clave))
+                    elegidos.Add(item);
+            }
         }
 
         return elegidos;

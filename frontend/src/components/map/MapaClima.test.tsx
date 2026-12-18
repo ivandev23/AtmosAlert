@@ -62,9 +62,9 @@ vi.mock('../../hooks/useFetch', () => ({
                   presionHpa: 995,
                   categoria: 'TS',
                 },
-                recorrido: [],
+                trayectoria: [],
+                pronostico: [],
                 cono: [],
-                puntosCono: [],
               },
             ],
           },
@@ -109,6 +109,9 @@ describe('MapaClima · botón Sin capas', () => {
     expect(screen.queryByText(/Ciclón activo:/i)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Lluvia' }))
+    expect(screen.getByText(/Ciclón activo:/i)).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ciclones' }))
     expect(screen.getByText(/Ciclón activo:/i)).not.toBeNull()
   })
 })

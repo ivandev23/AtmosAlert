@@ -53,3 +53,58 @@ export const ACTIVIDADES: { id: ActividadId; label: string }[] = [
   { id: 'playa', label: 'Playa' },
   { id: 'senderismo', label: 'Senderismo' },
 ]
+
+const CLAVE_UBICACION_PENDIENTE = 'atmos.ubicacionPendiente'
+
+/** Guarda temporalmente una ubicación elegida en otra página (p. ej. /noticias) para abrirla al entrar en Inicio o /app. */
+export function guardarUbicacionPendiente(u: Ubicacion): void {
+  try {
+    sessionStorage.setItem(CLAVE_UBICACION_PENDIENTE, JSON.stringify(u))
+  } catch {
+    /* sessionStorage puede estar bloqueado en modo privado estricto. */
+  }
+}
+
+/** Lee la ubicación pendiente sin eliminarla aún (permite inicializar varios estados en el mismo montaje). */
+export function leerUbicacionPendiente(): Ubicacion | null {
+  try {
+    const crudo = sessionStorage.getItem(CLAVE_UBICACION_PENDIENTE)
+    if (!crudo) return null
+    const dato = JSON.parse(crudo) as Partial<Ubicacion>
+    if (
+      typeof dato?.nombre !== 'string' ||
+      typeof dato.lat !== 'number' ||
+      typeof dato.lon !== 'number'
+    ) {
+      return null
+    }
+    return {
+      id: typeof dato.id === 'string' ? dato.id : `${dato.lat},${dato.lon}`,
+      nombre: dato.nombre,
+      region: typeof dato.region === 'string' ? dato.region : undefined,
+      pais: typeof dato.pais === 'string' ? dato.pais : 'Estados Unidos',
+      codigoPais: typeof dato.codigoPais === 'string' ? dato.codigoPais : undefined,
+      lat: dato.lat,
+      lon: dato.lon,
+      zonaHoraria: typeof dato.zonaHoraria === 'string' ? dato.zonaHoraria : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Limpia la ubicación pendiente ya aplicada tras el montaje. */
+export function limpiarUbicacionPendiente(): void {
+  try {
+    sessionStorage.removeItem(CLAVE_UBICACION_PENDIENTE)
+  } catch {
+    /* sin acceso a sessionStorage */
+  }
+}
+
+/** Lee y limpia en un paso la ubicación pendiente de navegación. */
+export function consumirUbicacionPendiente(): Ubicacion | null {
+  const ubicacion = leerUbicacionPendiente()
+  limpiarUbicacionPendiente()
+  return ubicacion
+}

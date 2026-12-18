@@ -9,6 +9,27 @@ vi.mock('../../services/api', async (orig) => {
   return {
     ...actual,
     buscarLugares: vi.fn(async () => ({ fuente: 'mock', lugares: [] })),
+    getNoticias: vi.fn(async () => ({
+      estado: 'ok',
+      noticias: [
+        {
+          id: 'rel-1',
+          titulo: 'Nieve y hielo complican rutas regionales',
+          descripcion: 'Autoridades recomiendan precaución en autopistas.',
+          enlace: 'https://fuente.ej/rel-1',
+          fuente: 'EFEverde',
+          fuenteId: 'efeverde',
+          publicadaEn: '2026-12-17T16:00:00Z',
+          tema: 'invierno',
+          imagenUrl: 'https://img.ej/rel-1.jpg',
+        },
+      ],
+      total: 1,
+      pagina: 1,
+      limite: 4,
+      fuentesDisponibles: ['EFEverde'],
+      temasDisponibles: ['invierno'],
+    })),
   }
 })
 
@@ -77,6 +98,8 @@ const alertasEjemplo: Alerta[] = [
 ]
 
 beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState({}, '', '/app')
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
   })
@@ -85,7 +108,10 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 describe('Navbar · selección desde el buscador', () => {
   it('abre la vista de pronóstico en modo aplicación', () => {
@@ -108,7 +134,7 @@ describe('Navbar · selección desde el buscador', () => {
 })
 
 describe('Navbar · panel rápido de alertas en la campana', () => {
-  it('muestra el conteo, abre las alertas actuales desde la campana y permite abrir su detalle sin cambiar de vista', () => {
+  it('muestra el conteo de no leídas, abre el panel con detalle y noticias relacionadas y descuenta al marcar leída', async () => {
     const onCambiarVista = vi.fn()
     render(
       <Navbar
@@ -133,6 +159,51 @@ describe('Navbar · panel rápido de alertas en la campana', () => {
 
     expect(screen.getByText(/Nieve ligera durante la tarde/i)).not.toBeNull()
     expect(screen.getByText(/Reduce la velocidad al conducir/i)).not.toBeNull()
+    expect(await screen.findByText(/Nieve y hielo complican rutas regionales/i)).not.toBeNull()
+
+    const noticiaEnlace = screen.getByRole('link', { name: /Nieve y hielo complican rutas regionales/i })
+    expect(noticiaEnlace.getAttribute('href')).toBe('https://fuente.ej/rel-1')
+    expect(noticiaEnlace.getAttribute('target')).toBe('_blank')
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: /Alertas, 1 activa/i }).textContent).toContain('1')
+  })
+
+  it('muestra "No hay alertas activas" cuando no hay ninguna alerta y navega a /noticias desde el panel', async () => {
+    render(
+      <Navbar
+        ubicacion={{ id: 'echo', nombre: 'Echo Township', codigoPais: 'US', lat: 45.0, lon: -85.1 }}
+        alertas={{ status: 'ready', data: { estado: 'ok', alertas: [] } }}
+        alertasGlobales={{ status: 'ready', data: { estado: 'ok', alertas: [] } }}
+        vistaActual="mapa"
+        onCambiarVista={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Alertas, sin alertas activas/i }))
+    expect(screen.getByText(/No hay alertas activas/i)).not.toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: /Alertas actuales/i })).toBeNull()
+  })
+
+  it('al pulsar "Ver todas las noticias" en el panel navega a /noticias con el tema del evento aplicado', async () => {
+    render(
+      <Navbar
+        ubicacion={{ id: 'echo', nombre: 'Echo Township', codigoPais: 'US', lat: 45.0, lon: -85.1 }}
+        alertas={{ status: 'ready', data: { estado: 'ok', alertas: [alertasEjemplo[0]] } }}
+        vistaActual="mapa"
+        onCambiarVista={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Alertas, 1 activa/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalle de Aviso de clima invernal/i }))
+
+    const btnTodas = await screen.findByRole('button', { name: /Ver todas las noticias/i })
+    fireEvent.click(btnTodas)
+
+    expect(window.location.pathname).toBe('/noticias')
+    expect(window.location.search).toBe('?tema=invierno')
   })
 
   it('informa cuando falla la consulta de alertas con botón Reintentar en vez de decir sin alertas', () => {
@@ -206,7 +277,7 @@ describe('Navbar · panel rápido de alertas en la campana', () => {
     expect(onReintentarGlobales).toHaveBeenCalledOnce()
   })
 
-  it('al pulsar una alerta global con coordenadas navega al pronóstico de esa ubicación', () => {
+  it('al pulsar una alerta global con coordenadas abre su panel y permite ir al pronóstico de esa ubicación', async () => {
     const onSelectUbicacion = vi.fn()
     const onCambiarVista = vi.fn()
     const alertaConCoords: Alerta = {
@@ -236,23 +307,73 @@ describe('Navbar · panel rápido de alertas en la campana', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /Alertas, 1 activa/i }))
-    fireEvent.click(
-      screen.getByRole('button', { name: /Ir al pronóstico de Vigilancia de tormenta invernal/i }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalle de Vigilancia de tormenta invernal/i }))
 
-    expect(onSelectUbicacion).toHaveBeenCalledWith(
-      expect.objectContaining({
-        lat: 45.7,
-        lon: -121.6,
-        codigoPais: 'US',
-        nombre: 'West Columbia River Gorge of Oregon',
-      }),
-    )
-    expect(onCambiarVista).toHaveBeenCalledWith('pronostico')
-    expect(screen.queryByRole('dialog', { name: /Alertas actuales/i })).toBeNull()
+    const btnPronostico = await screen.findByRole('button', { name: /Ir a la ubicación/i })
+    fireEvent.click(btnPronostico)
+
+    await waitFor(() => {
+      expect(onSelectUbicacion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lat: 45.7,
+          lon: -121.6,
+          codigoPais: 'US',
+          nombre: 'West Columbia River Gorge of Oregon',
+        }),
+      )
+      expect(onCambiarVista).toHaveBeenCalledWith('pronostico')
+    })
   })
 
-  it('si la alerta global no trae coordenadas resuelve la zona con buscarLugares y navega al pronóstico', async () => {
+  it('al pulsar el botón directo "Ir a la ubicación" en la campana navega directo al pronóstico, cierra el menú y la marca leída', async () => {
+    const onSelectUbicacion = vi.fn()
+    const onCambiarVista = vi.fn()
+    const alertaConCoords: Alerta = {
+      id: 'nws-or-directo',
+      evento: 'Vigilancia de tormenta invernal',
+      tipo: 'vigilancia',
+      severidad: 'Severa',
+      titular: 'Vigilancia vigente',
+      zona: 'West Columbia River Gorge of Oregon; Hood River',
+      inicio: '2026-12-17T18:53:00Z',
+      expira: '2026-12-19T12:00:00Z',
+      fuente: 'NWS',
+      categoria: 'invierno',
+      latitud: 45.7,
+      longitud: -121.6,
+    }
+
+    render(
+      <Navbar
+        ubicacion={{ id: 'bogota', nombre: 'Bogotá', codigoPais: 'CO', lat: 4.61, lon: -74.08 }}
+        onSelectUbicacion={onSelectUbicacion}
+        alertas={{ status: 'ready', data: { estado: 'sin_cobertura', alertas: [] } }}
+        alertasGlobales={{ status: 'ready', data: { estado: 'ok', alertas: [alertaConCoords] } }}
+        vistaActual="mapa"
+        onCambiarVista={onCambiarVista}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Alertas, 1 activa/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Ir a la ubicación de Vigilancia de tormenta invernal/i }))
+
+    await waitFor(() => {
+      expect(onSelectUbicacion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lat: 45.7,
+          lon: -121.6,
+          codigoPais: 'US',
+          nombre: 'West Columbia River Gorge of Oregon',
+        }),
+      )
+      expect(onCambiarVista).toHaveBeenCalledWith('pronostico')
+    })
+
+    expect(screen.queryByRole('dialog', { name: /Alertas actuales/i })).toBeNull()
+    expect(screen.getByRole('button', { name: /Alertas, todas leídas/i })).not.toBeNull()
+  })
+
+  it('si la alerta global no trae coordenadas resuelve la zona con buscarLugares desde el panel y navega al pronóstico', async () => {
     const onSelectUbicacion = vi.fn()
     const onCambiarVista = vi.fn()
     vi.mocked(api.buscarLugares).mockResolvedValueOnce({
@@ -283,6 +404,7 @@ describe('Navbar · panel rápido de alertas en la campana', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Alertas, 1 activa/i }))
     fireEvent.click(screen.getByRole('button', { name: /Ver detalle de Aviso de clima invernal/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Ir a la ubicación/i }))
 
     await waitFor(() => {
       expect(api.buscarLugares).toHaveBeenCalledWith('Antrim', 'US')

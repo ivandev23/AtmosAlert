@@ -38,6 +38,7 @@ public sealed class ApiFixture : IAsyncLifetime
             {
                 s.AddSingleton<IWeatherProvider>(Clima);
                 s.AddSingleton<IAlertProvider, SinAlertas>();
+                s.AddSingleton<INoticiasProvider, SinNoticias>();
                 s.AddSingleton<IObservationProvider, SinEstaciones>();
             });
         });
@@ -100,4 +101,10 @@ public sealed class SinEstaciones : IObservationProvider
 {
     public Task<ResultadoObservacion> GetNearestAsync(GeoPoint point, CancellationToken ct) =>
         Task.FromResult(ResultadoObservacion.SinCobertura());
+}
+
+public sealed class SinNoticias : INoticiasProvider
+{
+    public Task<CatalogoNoticias> ObtenerCatalogoAsync(CancellationToken ct) =>
+        Task.FromResult(new CatalogoNoticias(EstadoNoticias.Ok, []));
 }

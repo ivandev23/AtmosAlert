@@ -74,6 +74,15 @@ vi.mock('../services/api', async (orig) => {
     })),
     getAlertas: vi.fn(async () => ({ estado: 'sin_cobertura', alertas: [] })),
     getAlertasDestacadas: vi.fn(async () => ({ estado: 'ok', alertas: [] })),
+    getNoticias: vi.fn(async () => ({
+      estado: 'ok',
+      noticias: [],
+      total: 0,
+      pagina: 1,
+      limite: 12,
+      fuentesDisponibles: [],
+      temasDisponibles: [],
+    })),
     getMejorDia: vi.fn(async () => ({
       fuente: 'Open-Meteo',
       actividad: 'correr',
@@ -176,8 +185,9 @@ describe('AppShell · fondo sincronizado con Lugar a evaluar', () => {
     const campana = await screen.findByRole('button', { name: /Alertas, 1 activa/i })
     fireEvent.click(campana)
     fireEvent.click(
-      screen.getByRole('button', { name: /Ir al pronóstico de Vigilancia de tormenta invernal/i }),
+      screen.getByRole('button', { name: /Ver detalle de Vigilancia de tormenta invernal/i }),
     )
+    fireEvent.click(await screen.findByRole('button', { name: /Ir a la ubicación/i }))
 
     await waitFor(
       () => {
@@ -195,5 +205,15 @@ describe('AppShell · fondo sincronizado con Lugar a evaluar', () => {
       expect.objectContaining({ lat: 45.581, lon: -122.0104 }),
       expect.anything(),
     )
+  })
+
+  it('al pulsar "Ver mejor día" en el Hero de Pronóstico navega a la vista Mejor día', async () => {
+    render(<AppShell />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pronóstico' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Ver mejor día/i }))
+
+    expect(await screen.findByRole('heading', { name: /Mejor día para ir/i })).not.toBeNull()
+    expect(await screen.findByLabelText(/Lugar a evaluar/i)).not.toBeNull()
   })
 })

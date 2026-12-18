@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ConsultarAlertas>();
+builder.Services.AddScoped<ConsultarNoticias>();
 builder.Services.AddScoped<ConsultarPronostico>();
 builder.Services.AddScoped<ConsultarLluvia>();
 builder.Services.AddScoped<ConsultarMejorDia>();

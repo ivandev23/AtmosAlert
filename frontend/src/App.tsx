@@ -3,15 +3,17 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import AppShell from './pages/AppShell'
+import Noticias from './pages/Noticias'
 import { useRuta } from './hooks/useRuta'
 import { useAuth } from './hooks/useAuth'
 import { navegar, type Ruta } from './lib/router'
 
-const titulos = {
+const titulos: Record<Ruta, string> = {
   '/': 'AtmosAlert',
   '/login': 'Iniciar sesión · AtmosAlert',
   '/registro': 'Crear cuenta · AtmosAlert',
   '/app': 'Panel · AtmosAlert',
+  '/noticias': 'Noticias del clima · AtmosAlert',
 }
 
 /** Cambia de ruta sin dejar la anterior en el historial (el botón Atrás no vuelve a la ruta bloqueada). */
@@ -27,6 +29,7 @@ export default function App() {
     document.title = titulos[ruta]
   }, [ruta])
 
+  if (ruta === '/noticias') return <Noticias />
   // Ruta protegida: sin sesión no se entra al panel.
   if (ruta === '/app') return autenticada ? <AppShell /> : <Redirigir a="/login" />
   // Con sesión no tiene sentido ver login ni registro.
