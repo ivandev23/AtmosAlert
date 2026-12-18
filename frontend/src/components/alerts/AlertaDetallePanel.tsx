@@ -103,6 +103,10 @@ export function AlertaDetallePanel({ alerta, onCerrar, onVerPronosticoZona }: Pr
       : { status: 'loading' }
 
   useEffect(() => {
+    setClaveOriginal(null)
+  }, [claveAlerta])
+
+  useEffect(() => {
     if (!alerta) return
     const previo = document.activeElement as HTMLElement | null
     const overflow = document.body.style.overflow
@@ -281,7 +285,7 @@ export function AlertaDetallePanel({ alerta, onCerrar, onVerPronosticoZona }: Pr
               {alerta.traduccionFallida && (
                 <p className="alerta-aviso-traduccion" role="status">
                   <Info size={15} aria-hidden="true" />
-                  <span>No se pudo traducir automáticamente; se muestra el texto original en inglés.</span>
+                  <span>Falló la traducción automática; puede quedar texto en inglés.</span>
                 </p>
               )}
 

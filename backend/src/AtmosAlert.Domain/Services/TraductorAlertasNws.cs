@@ -264,12 +264,13 @@ public static class TraductorAlertasNws
         string eventoEs,
         DateTimeOffset? inicio,
         DateTimeOffset expira,
-        string? titularOriginal)
+        string? titularOriginal,
+        string? eventoOriginal)
     {
         if (inicio is { } ini)
             return $"{eventoEs} vigente desde el {FechaCorta(ini)} hasta el {FechaCorta(expira)}.";
 
-        return !string.IsNullOrWhiteSpace(titularOriginal) && !ContieneInglesNws(titularOriginal)
+        return !string.IsNullOrWhiteSpace(titularOriginal) && !ContieneInglesNws(titularOriginal, eventoOriginal)
             ? titularOriginal.Trim()
             : $"{eventoEs} vigente hasta el {FechaCorta(expira)}.";
     }
@@ -283,10 +284,12 @@ public static class TraductorAlertasNws
     private static string FechaCorta(DateTimeOffset f) =>
         $"{f.Day} {Meses[f.Month - 1]}, {f:HH:mm}";
 
-    private static bool ContieneInglesNws(string t) =>
+    private static bool ContieneInglesNws(string t, string? eventoOriginal) =>
         t.Contains("issued", StringComparison.OrdinalIgnoreCase)
         || t.Contains("until", StringComparison.OrdinalIgnoreCase)
-        || t.Contains("by NWS", StringComparison.OrdinalIgnoreCase);
+        || t.Contains("by NWS", StringComparison.OrdinalIgnoreCase)
+        || (!string.IsNullOrWhiteSpace(eventoOriginal)
+            && t.Contains(eventoOriginal.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private static string InferirCategoria(string evento)
     {

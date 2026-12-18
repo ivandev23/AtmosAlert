@@ -1,9 +1,10 @@
 namespace AtmosAlert.Application.Ports;
 
-/// <summary>Puerto de traducción automática de texto meteorológico libre (inglés → español).</summary>
+/// <summary>Puerto de traducción de texto meteorológico (inglés → español) con respaldo local.</summary>
 public interface ITraductorTexto
 {
     Task<string> TraducirAsync(string textoEn, CancellationToken ct);
+    string TraducirLocal(string textoEn);
 }
 
 public sealed record TextoTraducido(string Texto, bool EsAutomatica, bool Fallo);

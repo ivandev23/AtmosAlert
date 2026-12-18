@@ -125,6 +125,20 @@ afterEach(() => {
 })
 
 describe('AppShell · fondo sincronizado con Lugar a evaluar', () => {
+  it('permite volver a la página de inicio desde la barra lateral', () => {
+    const rutaInicial = window.location.pathname
+    window.history.replaceState({}, '', '/app')
+    const desplazarse = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+
+    render(<AppShell />)
+    fireEvent.click(screen.getByRole('button', { name: 'Inicio' }))
+
+    expect(window.location.pathname).toBe('/')
+
+    desplazarse.mockRestore()
+    window.history.replaceState({}, '', rutaInicial)
+  })
+
   it('cambia el cielo de noche a día despejado cuando Lugar a evaluar selecciona un favorito de otra zona horaria', async () => {
     const { container } = render(<AppShell />)
 

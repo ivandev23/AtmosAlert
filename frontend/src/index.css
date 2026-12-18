@@ -822,7 +822,10 @@ button { cursor: pointer; }
   --chart-today: rgb(11 110 133 / 7%);
 }
 
-.home .chart { width: calc(100% + 2 * var(--s2)); margin-inline: calc(-1 * var(--s2)); }
+.home .chart {
+  width: calc(100% + 2 * var(--s2));
+  margin-inline: calc(-1 * var(--s2));
+}
 .chart__unit { color: var(--text-2); font-size: 0.78em; font-weight: 500; }
 .chart__reveal { min-width: 0; }
 .chart__summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1); margin: 0 0 var(--s2); }
@@ -839,17 +842,30 @@ button { cursor: pointer; }
 
 .chart__summary-item span { color: var(--text-2); font-size: 12px; }
 .chart__summary-item strong { color: var(--text); font-family: var(--font-title); font-size: 16px; }
-.chart__plot { width: 100%; min-width: 0; padding: 4px 2px 8px; }
+.chart__plot {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px 8px;
+}
+
+.chart__plot:focus-visible { outline: 3px solid rgb(11 110 133 / 40%); outline-offset: 2px; }
 .chart__svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-title); }
 .chart__grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 6; }
 .chart__axis-label { fill: var(--text-2); font-size: 11px; font-weight: 500; }
 .chart__today-band { fill: var(--chart-today); }
 .chart__range-band { fill: var(--chart-band); }
-.chart__line { stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart__line {
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
 .chart__line--max { stroke: var(--chart-max); }
 .chart__line--min { stroke: var(--chart-min); stroke-dasharray: 3 6; }
-.chart__dot--max { fill: var(--chart-max); stroke: var(--card); stroke-width: 2; }
-.chart__dot--min { fill: var(--chart-min); stroke: var(--card); stroke-width: 2; }
+.chart__dot--max,
+.chart__dot--min { stroke: var(--card); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.chart__dot--max { fill: var(--chart-max); }
+.chart__dot--min { fill: var(--chart-min); }
 .chart__dot { cursor: help; }
 .chart__dot:focus-visible { outline: none; stroke: var(--text); stroke-width: 3; }
 .chart__tooltip { pointer-events: all; transform-box: fill-box; transform-origin: center; }
@@ -860,8 +876,8 @@ button { cursor: pointer; }
   filter: drop-shadow(0 3px 8px rgb(20 33 61 / 18%));
 }
 
-.chart__tooltip-title { fill: var(--text-2); font-family: var(--font-text); font-size: 10px; font-weight: 600; }
-.chart__tooltip-value { fill: var(--text); font-family: var(--font-title); font-size: 13px; font-weight: 700; }
+.chart__tooltip-title { fill: var(--text-2); font-family: var(--font-text); font-size: 12px; font-weight: 600; }
+.chart__tooltip-value { fill: var(--text); font-family: var(--font-title); font-size: 16px; font-weight: 700; }
 .chart__val { fill: var(--text); font-size: 13px; font-weight: 700; }
 .chart__val--max { fill: var(--chart-max); }
 .chart__val--min { fill: var(--chart-min); }
@@ -893,8 +909,8 @@ button { cursor: pointer; }
 
 @media (max-width: 600px) {
   .chart__summary { grid-template-columns: 1fr; }
-  .chart__axis-label { font-size: 16px; }
-  .chart__val { font-size: 19px; }
+  .chart__axis-label { font-size: 17px; }
+  .chart__val { font-size: 20px; }
   .chart__day { font-size: 18px; }
 }
 
@@ -1613,7 +1629,7 @@ button { cursor: pointer; }
   flex-direction: column;
   gap: var(--s2);
   padding: var(--s2) 10px;
-  background: rgb(255 255 255 / 88%);
+  background: rgb(255 255 255 / 32%);
   border: 1px solid var(--border);
   border-radius: 26px;
   box-shadow: var(--shadow-hover);
@@ -1742,6 +1758,14 @@ button { cursor: pointer; }
   --border: rgb(180 210 255 / 26%);
   --bg-soft: rgb(15 26 48 / 45%);
   color: var(--text);
+}
+
+.app--cielo.app--noche .app__sidebar .app__navitem svg { color: #fff; }
+
+.app--cielo.app--noche .app__sidebar .app__navitem:hover {
+  background: rgb(34 197 94 / 28%);
+  border-color: rgb(74 222 128 / 45%);
+  color: #fff;
 }
 
 .app--cielo.app--noche .best__sub,
@@ -1941,6 +1965,16 @@ button { cursor: pointer; }
   color: var(--text);
 }
 
+.app--cielo.app--noche .mp-alertbar {
+  background: #0f1c36;
+  border-bottom-color: rgb(180 210 255 / 22%);
+  color: #fde68a;
+}
+
+.app--cielo.app--noche .mp-alertbar__link {
+  color: #67e8f9;
+}
+
 .app--cielo.app--noche .mp-logo,
 .app--cielo.app--noche .mp-loc-btn {
   color: var(--text);
@@ -2073,11 +2107,18 @@ button { cursor: pointer; }
 .app__view--scroll .app__view-inner { height: auto; min-height: 100%; }
 
 /* Vista estadísticas: reutiliza la misma gráfica del home */
-.estadisticas { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.app__view:has(.estadisticas) { padding: var(--s1); }
+
+.estadisticas { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .estadisticas .chart { height: 100%; display: flex; flex-direction: column; }
 .estadisticas .chart > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.estadisticas .chart__plot { flex: 1; min-height: 0; }
-.estadisticas .chart__svg { height: 100%; min-height: 0; }
+.estadisticas .chart__plot {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.estadisticas .chart__svg { width: 100%; min-width: 0; height: 100%; min-height: 0; }
 
 /* Vista mapa: sin barra superior, el mapa ocupa todo el alto junto a la barra lateral */
 .app--mapa .app__view { padding: 0; }

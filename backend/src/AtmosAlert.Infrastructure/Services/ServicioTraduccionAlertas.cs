@@ -9,7 +9,7 @@ namespace AtmosAlert.Infrastructure.Services;
 
 /// <summary>
 /// Normaliza texto oficial del NWS, traduce usando <see cref="ITraductorTexto"/> cacheado por id de alerta,
-/// añade equivalencias de unidades y hace fallback al texto original en inglés si la traducción falla.
+/// añade equivalencias de unidades y aplica el respaldo local si fallan los proveedores externos.
 /// </summary>
 public sealed class ServicioTraduccionAlertas(
     ITraductorTexto traductor,
@@ -43,9 +43,11 @@ public sealed class ServicioTraduccionAlertas(
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            log.LogWarning(ex, "No se pudo traducir {Campo} de alerta {AlertaId}; se muestra texto original", campo, idBase);
-            var originalLegible = NormalizadorAlertasNws.ConvertirUnidades(normalizado);
-            return new TextoTraducido(originalLegible, EsAutomatica: false, Fallo: true);
+            log.LogWarning(ex, "No se pudo traducir {Campo} de alerta {AlertaId}; se aplica el respaldo local", campo, idBase);
+            var local = traductor.TraducirLocal(normalizado);
+            var textoFallback = string.IsNullOrWhiteSpace(local) ? normalizado : local.Trim();
+            var legible = NormalizadorAlertasNws.ConvertirUnidades(textoFallback);
+            return new TextoTraducido(legible, EsAutomatica: false, Fallo: true);
         }
     }
 

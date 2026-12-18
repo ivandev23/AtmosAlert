@@ -122,6 +122,15 @@ describe('AlertBanner · alertas en español y ventana de detalle', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Ver en español/i }))
     expect(screen.getByText(/Las condiciones permiten la formación de tornados/i)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver original en inglés/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar/i }))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Ver explicación y precauciones de Vigilancia de tornado/i }),
+    )
+
+    expect(screen.getByText(/Las condiciones permiten la formación de tornados/i)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Ver original en inglés/i })).toBeTruthy()
   })
 
   it('cuando falla la traducción automática muestra el original con un aviso sin ocultar la alerta', () => {
@@ -149,7 +158,7 @@ describe('AlertBanner · alertas en español y ventana de detalle', () => {
       />,
     )
 
-    expect(screen.getByText(/sin traducir por fallo temporal/i)).toBeTruthy()
+    expect(screen.getByText(/Falló la traducción automática/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Ver explicación y precauciones/i }))
     expect(screen.getByText(/Damaging winds up to 60 mph/i)).toBeTruthy()
   })

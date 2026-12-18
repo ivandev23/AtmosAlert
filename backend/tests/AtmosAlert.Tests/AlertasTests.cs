@@ -15,7 +15,7 @@ namespace AtmosAlert.Tests;
 
 public class AlertasTests
 {
-    private sealed class FakeTraductor(Func<string, string> fn) : ITraductorTexto
+    private sealed class FakeTraductor(Func<string, string> fn, Func<string, string>? fnLocal = null) : ITraductorTexto
     {
         public int Llamadas { get; private set; }
         public Task<string> TraducirAsync(string textoEn, CancellationToken ct)
@@ -23,6 +23,8 @@ public class AlertasTests
             Llamadas++;
             return Task.FromResult(fn(textoEn));
         }
+
+        public string TraducirLocal(string textoEn) => fnLocal?.Invoke(textoEn) ?? textoEn;
     }
 
     [Fact]
@@ -154,6 +156,31 @@ public class AlertasTests
     }
 
     [Fact]
+    public void Mapear_traduce_el_titular_cuando_repite_el_evento_en_ingles()
+    {
+        const string json = """
+        {
+          "features": [
+            {
+              "properties": {
+                "expires": "2026-12-15T06:00:00Z",
+                "event": "Flood Watch",
+                "headline": "Flood Watch",
+                "areaDesc": "Sumter, FL"
+              }
+            }
+          ]
+        }
+        """;
+
+        using var doc = JsonDocument.Parse(json);
+        var alerta = Assert.Single(NwsAlertProvider.Mapear(doc.RootElement).Alertas);
+
+        Assert.Equal("Vigilancia de inundaciones", alerta.Evento);
+        Assert.StartsWith("Vigilancia de inundaciones vigente hasta el", alerta.Titular);
+    }
+
+    [Fact]
     public void Normalizador_quita_mayusculas_sostenidas_separa_parrafos_y_convierte_unidades()
     {
         const string crudo = "STRONG WINDS UP TO 50 MPH AND HEAVY RAINFALL OF 2 INCHES.\nTEMP AROUND 95 F.\n\nSEEK SHELTER INDOORS.";
@@ -243,6 +270,23 @@ public class AlertasTests
         Assert.Contains("Stay inside away from windows", alerta.Recomendacion);
     }
 
+    [Fact]
+    public async Task ServicioTraduccion_aplica_respaldo_local_y_mantiene_aviso_si_falla_proveedor()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var fake = new FakeTraductor(
+            _ => throw new HttpRequestException("Proveedor caído"),
+            texto => texto.Replace("Stay indoors", "Permanece bajo techo", StringComparison.OrdinalIgnoreCase));
+        var servicio = new ServicioTraduccionAlertas(fake, cache, NullLogger<ServicioTraduccionAlertas>.Instance);
+
+        var resultado = await servicio.TraducirCampoAsync(
+            "nws-1", "instruction", "Stay indoors.", CancellationToken.None);
+
+        Assert.Equal("Permanece bajo techo.", resultado.Texto);
+        Assert.False(resultado.EsAutomatica);
+        Assert.True(resultado.Fallo);
+    }
+
     private sealed class StubNwsHandler(Func<int, HttpResponseMessage> fn) : HttpMessageHandler
     {
         public int Intentos { get; private set; }
@@ -311,6 +355,44 @@ public class AlertasTests
         Assert.Equal(1, handler.Intentos);
         Assert.StartsWith("• Qué está ocurriendo:", conUnidades);
         Assert.Contains("102 mm", conUnidades);
+    }
+
+    [Fact]
+    public async Task TraductorNwsTextoProvider_usa_MyMemory_si_falla_endpoint_configurado()
+    {
+        var metodos = new List<HttpMethod>();
+        var handler = new RoutingNwsHandler(request =>
+        {
+            metodos.Add(request.Method);
+            return request.Method == HttpMethod.Post
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """{"responseData":{"translatedText":"Permanece bajo techo."},"responseStatus":200}""",
+                        Encoding.UTF8,
+                        "application/json"),
+                };
+        });
+        var traductor = new TraductorNwsTextoProvider(
+            new HttpClient(handler),
+            "https://libretranslate.test/translate");
+
+        var resultado = await traductor.TraducirAsync("Stay indoors.", CancellationToken.None);
+
+        Assert.Equal("Permanece bajo techo.", resultado);
+        Assert.Equal(new[] { HttpMethod.Post, HttpMethod.Get }, metodos);
+    }
+
+    [Fact]
+    public void TraductorNwsTextoProvider_aplica_reglas_locales_como_respaldo_parcial()
+    {
+        var traductor = new TraductorNwsTextoProvider();
+
+        var resultado = traductor.TraducirLocal("* WHAT...Move to higher ground immediately.");
+
+        Assert.Equal("• Qué está ocurriendo: Trasládate a una zona alta de inmediato.", resultado);
+        Assert.Equal("Inundaciones repentinas", traductor.TraducirLocal("Flash flooding"));
     }
 
     [Fact]

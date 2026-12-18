@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Clock, FileText, Info, Languages, MapPin, ShieldCheck } from 'lucide-react'
 import type { Alerta, CategoriaAlerta, CategoriaCielo } from '../../types'
 import { detalleDeAlerta, nivelSeveridad } from '../../lib/alertas'
@@ -34,6 +34,10 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
   const [claveOriginal, setClaveOriginal] = useState<string | null>(null)
   const claveAlerta = alerta ? `${alerta.id ?? alerta.evento}-${alerta.expira}` : null
   const mostrandoOriginal = claveAlerta !== null && claveOriginal === claveAlerta
+
+  useEffect(() => {
+    setClaveOriginal(null)
+  }, [claveAlerta])
 
   const detalle = alerta ? detalleDeAlerta(alerta) : null
   const nivel = alerta ? nivelSeveridad(alerta.severidad) : 'general'
@@ -121,7 +125,7 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
           {alerta.traduccionFallida && (
             <p className="alerta-aviso-traduccion" role="status">
               <Info size={15} aria-hidden="true" />
-              <span>No se pudo traducir automáticamente; se muestra el texto original en inglés.</span>
+              <span>Falló la traducción automática; puede quedar texto en inglés.</span>
             </p>
           )}
 

@@ -24,6 +24,14 @@ export function Dialogo({ abierto, titulo, onCerrar, children, ancho = 520, clas
     if (!abierto && d.open && typeof d.close === 'function') d.close()
   }, [abierto])
 
+  useEffect(() => {
+    if (!abierto) return
+    const overflowPrevio = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    return () => { document.body.style.overflow = overflowPrevio }
+  }, [abierto])
+
   return (
     <dialog
       ref={ref}

@@ -63,7 +63,7 @@ export function AlertaCard({ alerta, onVerDetalle }: Props) {
         {alerta.traduccionFallida && (
           <p className="alerta-aviso-traduccion" role="status">
             <Info size={14} aria-hidden="true" />
-            <span>Texto en inglés sin traducir por fallo temporal del traductor.</span>
+            <span>Falló la traducción automática; puede quedar texto en inglés.</span>
           </p>
         )}
 

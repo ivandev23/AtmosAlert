@@ -7,9 +7,8 @@ using AtmosAlert.Application.Ports;
 namespace AtmosAlert.Infrastructure.Services;
 
 /// <summary>
-/// Adaptador por defecto de <see cref="ITraductorTexto"/>: si se configura <c>Traduccion:Endpoint</c> consulta
-/// LibreTranslate por HTTP; si dispone de <see cref="HttpClient"/> traduce el texto libre en bloques mediante
-/// MyMemory preservando los encabezados del NWS; y sin cliente HTTP aplica las reglas locales deterministas.
+/// Adaptador por defecto de <see cref="ITraductorTexto"/>: prueba el endpoint LibreTranslate configurado y luego
+/// MyMemory, preservando los encabezados del NWS; expone reglas locales para cuando ambos proveedores fallen.
 /// </summary>
 public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? endpointExterno = null) : ITraductorTexto
 {
@@ -31,11 +30,11 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
         (new Regex(@"\bStay indoors\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Permanece bajo techo"),
         (new Regex(@"\bAvoid unnecessary travel\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Evita viajes innecesarios"),
         (new Regex(@"\bSlow down and use caution while driving\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Reduce la velocidad y conduce con extrema precaución"),
-        (new Regex(@"\bExpect(?:\s+periods\s+of)?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Se esperan"),
+        (new Regex(@"\bExpect(?:\s+periods\s+of)?\b\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Se esperan "),
         (new Regex(@"\bHeavy rain\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Lluvias intensas"),
-        (new Regex(@"\bFlooding\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Inundaciones"),
         (new Regex(@"\bFlash flooding\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Inundaciones repentinas"),
-        (new Regex(@"\bWind gusts(?:\s+as\s+high\s+as|\s+up\s+to)?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Ráfagas de viento de hasta"),
+        (new Regex(@"\bFlooding\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Inundaciones"),
+        (new Regex(@"\bWind gusts(?:\s+as\s+high\s+as|\s+up\s+to)?\b\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Ráfagas de viento de hasta "),
         (new Regex(@"\bSustained winds?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Vientos sostenidos"),
         (new Regex(@"\bDense fog\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Niebla densa"),
         (new Regex(@"\bLow visibility\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Baja visibilidad"),
@@ -71,21 +70,36 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
 
         if (http is not null && !string.IsNullOrWhiteSpace(endpointExterno))
         {
-            using var resp = await http.PostAsJsonAsync(endpointExterno, new
+            try
             {
-                q = textoEn,
-                source = "en",
-                target = "es",
-                format = "text",
-            }, ct);
-            resp.EnsureSuccessStatusCode();
-            var doc = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-            if (doc.TryGetProperty("translatedText", out var prop) && prop.ValueKind == JsonValueKind.String)
-                return prop.GetString() ?? textoEn;
+                return await TraducirConEndpointExternoAsync(textoEn, ct);
+            }
+            catch (Exception ex) when (EsFalloProveedor(ex, ct))
+            {
+                try
+                {
+                    return await TraducirConMyMemoryAsync(textoEn, ct);
+                }
+                catch (Exception falloAlterno) when (EsFalloProveedor(falloAlterno, ct))
+                {
+                    throw new AggregateException(
+                        "Fallaron el endpoint de traducción configurado y MyMemory.",
+                        ex,
+                        falloAlterno);
+                }
+            }
         }
 
         if (http is not null)
             return await TraducirConMyMemoryAsync(textoEn, ct);
+
+        return TraducirLocal(textoEn);
+    }
+
+    public string TraducirLocal(string textoEn)
+    {
+        if (string.IsNullOrWhiteSpace(textoEn))
+            return textoEn;
 
         var resultado = textoEn;
         foreach (var (patron, reemplazo) in Reglas)
@@ -93,6 +107,35 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
 
         return resultado;
     }
+
+    private async Task<string> TraducirConEndpointExternoAsync(string textoEn, CancellationToken ct)
+    {
+        using var resp = await http!.PostAsJsonAsync(endpointExterno, new
+        {
+            q = textoEn,
+            source = "en",
+            target = "es",
+            format = "text",
+        }, ct);
+        resp.EnsureSuccessStatusCode();
+        var doc = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        if (doc.TryGetProperty("translatedText", out var prop)
+            && prop.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(prop.GetString()))
+        {
+            return prop.GetString()!;
+        }
+
+        throw new InvalidOperationException("Respuesta inesperada del endpoint de traducción configurado.");
+    }
+
+    private static bool EsFalloProveedor(Exception ex, CancellationToken ct) =>
+        !ct.IsCancellationRequested
+        && ex is (HttpRequestException
+            or OperationCanceledException
+            or JsonException
+            or InvalidOperationException
+            or UriFormatException);
 
     private async Task<string> TraducirConMyMemoryAsync(string textoEn, CancellationToken ct)
     {

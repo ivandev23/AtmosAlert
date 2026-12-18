@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
-  CalendarCheck, ChartColumn, Cloud, Droplets, LogOut, Map, Star, UserRound,
+  CalendarCheck, ChartColumn, Cloud, Droplets, House, LogOut, Map, Star, UserRound,
 } from 'lucide-react'
 import type { ActividadId, CategoriaCielo, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
@@ -113,6 +113,15 @@ export default function AppShell() {
         </a>
 
         <nav className="app__nav" aria-label="Secciones">
+          <button
+            type="button"
+            className="app__navitem"
+            aria-label="Inicio"
+            title="Volver a la página de inicio"
+            onClick={() => navegar('/')}
+          >
+            <House size={22} aria-hidden="true" />
+          </button>
           {secciones.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

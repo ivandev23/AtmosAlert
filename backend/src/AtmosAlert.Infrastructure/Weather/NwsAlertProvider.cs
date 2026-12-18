@@ -423,7 +423,7 @@ public sealed class NwsAlertProvider(
         var falloTraduccion = false;
         var esAuto = false;
 
-        var titular = TraductorAlertasNws.FormatearTitular(info.EventoEs, inicio, expira, titularOriginal);
+        var titular = TraductorAlertasNws.FormatearTitular(info.EventoEs, inicio, expira, titularOriginal, eventoOriginal);
         var descripcion = info.Significado;
         var recomendacion = info.ComoEvitarPeligro;
 
