@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Ban,
   Bell,
   CalendarCheck,
   ChartLine,
   ChevronDown,
+  ChevronRight,
+  CircleCheck,
   Cloud,
   House,
   Map as MapIcon,
@@ -11,14 +14,20 @@ import {
   Search,
   TriangleAlert,
   UserRound,
+  WifiOff,
   X,
 } from 'lucide-react'
-import type { RespuestaAlertas, Ubicacion } from '../../types'
+import type { Alerta, RespuestaAlertas, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { useAuth } from '../../hooks/useAuth'
+import { detalleDeAlerta, nivelSeveridad } from '../../lib/alertas'
 import { CIUDADES } from '../../lib/cities'
-import { horaDe } from '../../lib/format'
+import { diaHoraDe, horaDe } from '../../lib/format'
 import { irASeccion, navegar } from '../../lib/router'
+import { IconoSeveridad } from '../alerts/AlertaCard'
+import { AlertaIlustracion } from '../alerts/AlertaIlustracion'
+import { AlertaModal } from '../alerts/AlertaModal'
+import '../alerts/alertas.css'
 import { BuscadorLugares } from '../hero/BuscadorLugares'
 import { Avatar } from '../ui/Avatar'
 import { AccountDrawer } from './AccountDrawer'
@@ -28,6 +37,7 @@ interface Props {
   onSelectUbicacion?: (u: Ubicacion) => void
   alertas?: Estado<RespuestaAlertas>
   onIrAlerta?: () => void
+  onReintentarAlertas?: () => void
   /** En /app permite sincronizar los enlaces del header con la vista activa del panel. */
   vistaActual?: string
   onCambiarVista?: (vista: string) => void
@@ -55,6 +65,7 @@ export function Navbar({
   onSelectUbicacion,
   alertas,
   onIrAlerta,
+  onReintentarAlertas,
   vistaActual,
   onCambiarVista,
 }: Props) {
@@ -62,12 +73,36 @@ export function Navbar({
 
   const [cuentaAbierta, setCuentaAbierta] = useState(false)
   const [buscadorMovilAbierto, setBuscadorMovilAbierto] = useState(false)
+  const [panelAlertasAbierto, setPanelAlertasAbierto] = useState(false)
+  const [alertaModal, setAlertaModal] = useState<Alerta | null>(null)
   const [contraido, setContraido] = useState(false)
   const [seccionActiva, setSeccionActiva] = useState<string>('inicio')
 
   const buscadorInputRef = useRef<HTMLInputElement>(null)
+  const campanaRef = useRef<HTMLDivElement>(null)
 
   const cerrarCuenta = useCallback(() => setCuentaAbierta(false), [])
+
+  useEffect(() => {
+    if (!panelAlertasAbierto) return
+    const alClicFuera = (e: MouseEvent) => {
+      if (alertaModal) return
+      if (campanaRef.current && !campanaRef.current.contains(e.target as Node)) {
+        setPanelAlertasAbierto(false)
+      }
+    }
+    const alEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !alertaModal) {
+        setPanelAlertasAbierto(false)
+      }
+    }
+    document.addEventListener('mousedown', alClicFuera)
+    document.addEventListener('keydown', alEscape)
+    return () => {
+      document.removeEventListener('mousedown', alClicFuera)
+      document.removeEventListener('keydown', alEscape)
+    }
+  }, [panelAlertasAbierto, alertaModal])
 
   // Histéresis amplia en scroll; el header es fixed en Home para no alterar el flujo al contraerse.
   useEffect(() => {
@@ -83,9 +118,13 @@ export function Navbar({
   const alertasActivas = alertas?.status === 'ready' ? alertas.data.alertas : []
   const cantidadAlertas = alertasActivas.length
   const primeraAlerta = alertasActivas[0]
+  const alertasNoDisponibles =
+    alertas?.status === 'error' || (alertas?.status === 'ready' && alertas.data.estado === 'no_disponible')
+  const alertasSinCobertura = alertas?.status === 'ready' && alertas.data.estado === 'sin_cobertura'
 
   const irAAlertas = (e?: React.MouseEvent) => {
     e?.preventDefault()
+    setPanelAlertasAbierto(false)
     if (onIrAlerta) {
       onIrAlerta()
       return
@@ -95,6 +134,11 @@ export function Navbar({
       return
     }
     irASeccion('#alertas')
+  }
+
+  const abrirDetalleAlerta = (a: Alerta) => {
+    setPanelAlertasAbierto(false)
+    setAlertaModal(a)
   }
 
   const enfocarBuscador = () => {
@@ -151,7 +195,14 @@ export function Navbar({
                   Alerta activa en <strong>{ubicacion.nombre}</strong>: {acortarTituloAlerta(primeraAlerta.evento)} hasta las{' '}
                   {horaDe(primeraAlerta.expira)}
                 </p>
-                <a href="#alertas" className="mp-alertbar__link" onClick={irAAlertas}>
+                <a
+                  href="#alertas"
+                  className="mp-alertbar__link"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    abrirDetalleAlerta(primeraAlerta)
+                  }}
+                >
                   Ver detalle
                 </a>
               </div>
@@ -208,24 +259,155 @@ export function Navbar({
                 <Search size={18} aria-hidden="true" />
               </button>
 
-              <button
-                type="button"
-                className="mp-icon-btn mp-bell-btn"
-                aria-label={
-                  cantidadAlertas > 0
-                    ? `Alertas, ${cantidadAlertas} ${cantidadAlertas === 1 ? 'activa' : 'activas'}`
-                    : 'Alertas, sin alertas activas'
-                }
-                onClick={() => irAAlertas()}
-              >
-                <Bell size={18} aria-hidden="true" />
-                {cantidadAlertas > 0 && (
-                  <>
-                    <span className="mp-bell-dot" aria-hidden="true" />
-                    <span className="sr-only">{cantidadAlertas} alertas activas</span>
-                  </>
+              <div className="mp-bell-wrap" ref={campanaRef}>
+                <button
+                  type="button"
+                  className="mp-icon-btn mp-bell-btn"
+                  aria-label={
+                    cantidadAlertas > 0
+                      ? `Alertas, ${cantidadAlertas} ${cantidadAlertas === 1 ? 'activa' : 'activas'}`
+                      : 'Alertas, sin alertas activas'
+                  }
+                  aria-haspopup="dialog"
+                  aria-expanded={panelAlertasAbierto}
+                  onClick={() => setPanelAlertasAbierto((v) => !v)}
+                >
+                  <Bell size={18} aria-hidden="true" />
+                  {cantidadAlertas > 0 && (
+                    <>
+                      <span className="mp-bell-count" aria-hidden="true">
+                        {cantidadAlertas > 9 ? '9+' : cantidadAlertas}
+                      </span>
+                      <span className="sr-only">{cantidadAlertas} alertas activas</span>
+                    </>
+                  )}
+                </button>
+
+                {panelAlertasAbierto && (
+                  <div
+                    className="mp-alertas-popover"
+                    role="dialog"
+                    aria-label={`Alertas actuales en ${ubicacion.nombre}`}
+                  >
+                    <div className="mp-alertas-popover__head">
+                      <div className="mp-alertas-popover__titulo">
+                        <strong>Alertas actuales</strong>
+                        <span>{etiquetaUbicacion}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="mp-alertas-popover__cerrar"
+                        aria-label="Cerrar panel de alertas"
+                        onClick={() => setPanelAlertasAbierto(false)}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="mp-alertas-popover__cuerpo">
+                      {(!alertas || alertas.status === 'loading') && (
+                        <p className="mp-alertas-estado">Consultando alertas oficiales…</p>
+                      )}
+
+                      {alertasNoDisponibles && (
+                        <div className="mp-alertas-estado mp-alertas-estado--error" role="alert">
+                          <WifiOff size={18} aria-hidden="true" />
+                          <div>
+                            <strong>No se pudieron consultar las alertas</strong>
+                            <p>No sabemos si hay alertas vigentes en este lugar.</p>
+                            {onReintentarAlertas && (
+                              <button
+                                type="button"
+                                className="btn btn--outline mp-alertas-estado__btn"
+                                onClick={onReintentarAlertas}
+                              >
+                                Reintentar
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {alertasSinCobertura && (
+                        <div className="mp-alertas-estado">
+                          <Ban size={18} aria-hidden="true" />
+                          <p>
+                            Sin cobertura de alertas oficiales para este lugar (el servicio NWS cubre EE. UU.).
+                          </p>
+                        </div>
+                      )}
+
+                      {alertas?.status === 'ready' &&
+                        alertas.data.estado === 'ok' &&
+                        cantidadAlertas === 0 && (
+                          <div className="mp-alertas-estado">
+                            <CircleCheck size={18} aria-hidden="true" />
+                            <p>Sin alertas vigentes en este lugar ahora mismo.</p>
+                          </div>
+                        )}
+
+                      {cantidadAlertas > 0 && (
+                        <ul className="mp-alertas-lista">
+                          {alertasActivas.map((a, idx) => {
+                            const detalle = detalleDeAlerta(a)
+                            const nivel = nivelSeveridad(a.severidad)
+                            return (
+                              <li key={a.id ?? `${a.evento}-${idx}`}>
+                                <button
+                                  type="button"
+                                  className="mp-alerta-item"
+                                  aria-label={`Ver detalle de ${a.evento}`}
+                                  onClick={() => abrirDetalleAlerta(a)}
+                                >
+                                  <AlertaIlustracion
+                                    categoria={detalle.categoria}
+                                    etiqueta={detalle.etiqueta}
+                                    className="mp-alerta-item__svg"
+                                    tamano="card"
+                                    prefijoAlt="Miniatura de alerta"
+                                  />
+                                  <div className="mp-alerta-item__info">
+                                    <span className="mp-alerta-item__evento">{a.evento}</span>
+                                    <div className="mp-alerta-item__chips">
+                                      <span className={`alerta-sev alerta-sev--${nivel}`}>
+                                        <IconoSeveridad severidad={a.severidad} size={12} />
+                                        <span>{a.severidad}</span>
+                                      </span>
+                                      {detalle.tipoInfo && (
+                                        <span className="alerta-pill alerta-pill--tipo">
+                                          {detalle.tipoInfo.corto}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {a.expira && (
+                                      <span className="mp-alerta-item__tiempo">
+                                        Vence {diaHoraDe(a.expira)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <ChevronRight
+                                    size={16}
+                                    className="mp-alerta-item__flecha"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </div>
+
+                    {cantidadAlertas > 0 && (
+                      <div className="mp-alertas-popover__pie">
+                        <button type="button" className="mp-alertas-popover__ver-todas" onClick={irAAlertas}>
+                          {esModoApp ? 'Ver alertas en Pronóstico' : 'Ir a la sección de alertas'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
-              </button>
+              </div>
 
               {usuario ? (
                 <button
@@ -342,6 +524,7 @@ export function Navbar({
       </nav>
 
       <AccountDrawer abierto={cuentaAbierta} onClose={cerrarCuenta} />
+      <AlertaModal alerta={alertaModal} onCerrar={() => setAlertaModal(null)} />
     </>
   )
 }

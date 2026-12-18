@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Clock, Info, Languages } from 'lucide-react'
+import { Clock, FileText, Info, Languages, MapPin, ShieldCheck } from 'lucide-react'
 import type { Alerta, CategoriaAlerta, CategoriaCielo } from '../../types'
-import { detalleDeAlerta } from '../../lib/alertas'
+import { detalleDeAlerta, nivelSeveridad } from '../../lib/alertas'
 import { diaHoraDe } from '../../lib/format'
 import { Sky } from '../hero/Sky'
 import { Dialogo } from '../ui/Dialogo'
@@ -28,6 +28,36 @@ interface Props {
   onCerrar: () => void
 }
 
+function CuerpoOficial({ texto }: { texto: string }) {
+  const bloques = texto
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+
+  if (bloques.length === 0) return null
+
+  return (
+    <div className="alerta-modal__oficial-lista">
+      {bloques.map((bloque, idx) => {
+        const coincidencia = /^•\s*([^:\n]{2,36}):\s*(.+)$/s.exec(bloque)
+        if (coincidencia) {
+          return (
+            <div key={idx} className="alerta-modal__oficial-item">
+              <span className="alerta-modal__oficial-etiqueta">{coincidencia[1]}</span>
+              <p className="alerta-modal__oficial-texto">{coincidencia[2].trim()}</p>
+            </div>
+          )
+        }
+        return (
+          <p key={idx} className="alerta-modal__oficial-texto">
+            {bloque}
+          </p>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Ventana de detalle compartida entre el banner de alertas y «Mejor día». */
 export function AlertaModal({ alerta, onCerrar }: Props) {
   const [claveOriginal, setClaveOriginal] = useState<string | null>(null)
@@ -35,7 +65,11 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
   const mostrandoOriginal = claveAlerta !== null && claveOriginal === claveAlerta
 
   const detalle = alerta ? detalleDeAlerta(alerta) : null
-  const esInvernal = detalle?.categoria === 'invierno'
+  const nivel = alerta ? nivelSeveridad(alerta.severidad) : 'general'
+  const esFria =
+    detalle?.categoria === 'invierno' ||
+    detalle?.categoria === 'inundacion' ||
+    detalle?.categoria === 'costa'
   const cielo = detalle ? CIELO_POR_ALERTA[detalle.categoria] : 'parcial'
 
   const tieneOriginal = Boolean(
@@ -69,7 +103,7 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
       abierto={alerta !== null}
       titulo={tituloMostrado}
       onCerrar={onCerrar}
-      ancho={600}
+      ancho={620}
       className="dialogo--vidrio"
       fondo={<Sky categoria={cielo} />}
     >
@@ -77,7 +111,7 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
         <div className="alerta-modal">
           <div className="alerta-modal__barra">
             <div className="alerta-modal__badges">
-              <span className="alerta-sev alerta-sev--general">
+              <span className={`alerta-sev alerta-sev--${nivel}`}>
                 <IconoSeveridad severidad={alerta.severidad} size={14} />
                 <span>Severidad {alerta.severidad}</span>
               </span>
@@ -121,11 +155,28 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
           )}
 
           <div className="alerta-modal__hero">
-            <AlertaIlustracion categoria={detalle.categoria} etiqueta={detalle.etiqueta} tamano="modal" />
+            <div className="alerta-modal__medallon">
+              <AlertaIlustracion categoria={detalle.categoria} etiqueta={detalle.etiqueta} tamano="modal" />
+            </div>
             <div className="alerta-modal__bloque">
-              <h3>Qué significa</h3>
+              <h3 className="alerta-modal__ceja">
+                <Info size={14} aria-hidden="true" />
+                <span>Qué significa</span>
+              </h3>
               <p>{detalle.significado}</p>
             </div>
+          </div>
+
+          <div
+            className={`alerta-modal__bloque alerta-modal__prevencion${
+              esFria ? ' alerta-modal__prevencion--frio' : ''
+            }`}
+          >
+            <h3 className="alerta-modal__ceja alerta-modal__ceja--accion">
+              <ShieldCheck size={15} aria-hidden="true" />
+              <span>Qué hacer · Cómo evitar el problema</span>
+            </h3>
+            <p>{recomendacionMostrada}</p>
           </div>
 
           {detalle.tipoInfo && (
@@ -136,23 +187,20 @@ export function AlertaModal({ alerta, onCerrar }: Props) {
           )}
 
           <div className="alerta-modal__bloque alerta-modal__oficial">
-            <h3>Descripción oficial · Qué está ocurriendo</h3>
-            <p>{descripcionMostrada}</p>
-          </div>
-
-          <div
-            className={`alerta-modal__bloque alerta-modal__prevencion${
-              esInvernal ? ' alerta-modal__prevencion--frio' : ''
-            }`}
-          >
-            <h3>Qué hacer · Cómo evitar el problema</h3>
-            <p>{recomendacionMostrada}</p>
+            <h3 className="alerta-modal__ceja">
+              <FileText size={14} aria-hidden="true" />
+              <span>Descripción oficial · Qué está ocurriendo</span>
+            </h3>
+            <CuerpoOficial texto={descripcionMostrada} />
           </div>
 
           {alerta.zona && (
-            <div className="alerta-modal__bloque">
-              <h3>Zonas incluidas</h3>
-              <p>{alerta.zona}</p>
+            <div className="alerta-modal__zonas">
+              <MapPin size={14} aria-hidden="true" />
+              <div>
+                <h3>Zonas incluidas</h3>
+                <p>{alerta.zona}</p>
+              </div>
             </div>
           )}
         </div>

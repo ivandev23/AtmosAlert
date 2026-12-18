@@ -51,6 +51,7 @@ export default function Home() {
           window.setTimeout(() => irASeccion('#inicio'), 0)
         }}
         alertas={alertas.estado}
+        onReintentarAlertas={alertas.reintentar}
       />
       <main className="page">
         <Hero

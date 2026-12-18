@@ -272,4 +272,57 @@ public class AlertasTests
         Assert.Equal(2, handler.Intentos);
         Assert.Equal(AtmosAlert.Domain.Entities.EstadoAlertas.Ok, res.Estado);
     }
+
+    [Fact]
+    public async Task TraductorNwsTextoProvider_traduce_texto_libre_y_conserva_encabezados_y_unidades_en_espanol()
+    {
+        var handler = new StubNwsHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"responseData":{"translatedText":"Se espera nieve ligera hasta 4 pulgadas.","match":0.9},"responseStatus":200}""",
+                Encoding.UTF8,
+                "application/json"),
+        });
+        var http = new HttpClient(handler);
+        var traductor = new TraductorNwsTextoProvider(http);
+
+        var res = await traductor.TraducirAsync("* WHAT...Light snow up to 4 inches.", CancellationToken.None);
+        var conUnidades = NormalizadorAlertasNws.ConvertirUnidades(res);
+
+        Assert.Equal(1, handler.Intentos);
+        Assert.StartsWith("• Qué está ocurriendo:", conUnidades);
+        Assert.Contains("102 mm", conUnidades);
+    }
+
+    [Fact]
+    public async Task TraductorNwsTextoProvider_divide_bloques_largos_y_falla_si_cuota_agotada()
+    {
+        var handlerDiv = new StubNwsHandler(intento => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                $$"""{"responseData":{"translatedText":"Segmento {{intento}}."},"responseStatus":200}""",
+                Encoding.UTF8,
+                "application/json"),
+        });
+        var textoLargo = string.Join(" ", Enumerable.Repeat("Hazardous winter travel conditions continue across northern counties.", 8));
+        var traductorDiv = new TraductorNwsTextoProvider(new HttpClient(handlerDiv));
+
+        var traducido = await traductorDiv.TraducirAsync(textoLargo, CancellationToken.None);
+
+        Assert.True(handlerDiv.Intentos >= 2);
+        Assert.Contains("Segmento 1.", traducido);
+        Assert.Contains("Segmento 2.", traducido);
+
+        var handlerCuota = new StubNwsHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"responseData":{"translatedText":"LIMIT"},"responseStatus":429,"quotaFinished":true}""",
+                Encoding.UTF8,
+                "application/json"),
+        });
+        var traductorCuota = new TraductorNwsTextoProvider(new HttpClient(handlerCuota));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => traductorCuota.TraducirAsync("Slow down while traveling.", CancellationToken.None));
+    }
 }

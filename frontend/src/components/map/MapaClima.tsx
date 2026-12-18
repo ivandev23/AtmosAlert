@@ -609,7 +609,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
   // El tamaño del mapa cambia con la ventana, la pantalla completa o el panel lateral.
   useEffect(() => {
     const el = lienzoRef.current
-    if (!el) return
+    if (!el || typeof ResizeObserver === 'undefined') return
     const obs = new ResizeObserver(([e]) => {
       const ancho = Math.round(e.contentRect.width)
       const alto = Math.round(e.contentRect.height)
@@ -1143,7 +1143,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
           </div>
 
           <div className="mapa__avisos" aria-live="polite">
-            {masFuerte && !ciclonesOn && (
+            {!sinCapas && masFuerte && !ciclonesOn && (
               <button type="button" className="mapa-aviso mapa-aviso--ciclon" onClick={verCiclones}>
                 <Tornado size={16} aria-hidden="true" />
                 <span>
