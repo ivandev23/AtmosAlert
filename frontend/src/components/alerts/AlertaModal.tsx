@@ -7,6 +7,7 @@ import { Sky } from '../hero/Sky'
 import { Dialogo } from '../ui/Dialogo'
 import { IconoSeveridad } from './AlertaCard'
 import { AlertaIlustracion } from './AlertaIlustracion'
+import { CuerpoOficial } from './CuerpoOficial'
 
 const CIELO_POR_ALERTA: Record<CategoriaAlerta, CategoriaCielo> = {
   inundacion: 'lluvia',
@@ -26,36 +27,6 @@ const CIELO_POR_ALERTA: Record<CategoriaAlerta, CategoriaCielo> = {
 interface Props {
   alerta: Alerta | null
   onCerrar: () => void
-}
-
-function CuerpoOficial({ texto }: { texto: string }) {
-  const bloques = texto
-    .split(/\n{2,}/)
-    .map((b) => b.trim())
-    .filter(Boolean)
-
-  if (bloques.length === 0) return null
-
-  return (
-    <div className="alerta-modal__oficial-lista">
-      {bloques.map((bloque, idx) => {
-        const coincidencia = /^•\s*([^:\n]{2,36}):\s*(.+)$/s.exec(bloque)
-        if (coincidencia) {
-          return (
-            <div key={idx} className="alerta-modal__oficial-item">
-              <span className="alerta-modal__oficial-etiqueta">{coincidencia[1]}</span>
-              <p className="alerta-modal__oficial-texto">{coincidencia[2].trim()}</p>
-            </div>
-          )
-        }
-        return (
-          <p key={idx} className="alerta-modal__oficial-texto">
-            {bloque}
-          </p>
-        )
-      })}
-    </div>
-  )
 }
 
 /** Ventana de detalle compartida entre el banner de alertas y «Mejor día». */

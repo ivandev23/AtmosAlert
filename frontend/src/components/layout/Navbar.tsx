@@ -11,6 +11,7 @@ import {
   House,
   Map as MapIcon,
   MapPin,
+  Newspaper,
   Search,
   TriangleAlert,
   UserRound,
@@ -21,12 +22,20 @@ import type { Alerta, RespuestaAlertas, Ubicacion } from '../../types'
 import type { Estado } from '../../hooks/useFetch'
 import { useAuth } from '../../hooks/useAuth'
 import { detalleDeAlerta, nivelSeveridad } from '../../lib/alertas'
+import {
+  cargarAlertasLeidas,
+  claveDeAlerta,
+  contarNoLeidas,
+  marcarAlertaLeida,
+  ordenarAlertasPorSeveridad,
+} from '../../lib/alertasLeidas'
 import { CIUDADES } from '../../lib/cities'
-import { diaHoraDe, horaDe } from '../../lib/format'
-import { irASeccion, navegar } from '../../lib/router'
+import { horaDe } from '../../lib/format'
+import { irASeccion, navegar, type Ruta } from '../../lib/router'
+import { buscarLugares } from '../../services/api'
 import { IconoSeveridad } from '../alerts/AlertaCard'
+import { AlertaDetallePanel } from '../alerts/AlertaDetallePanel'
 import { AlertaIlustracion } from '../alerts/AlertaIlustracion'
-import { AlertaModal } from '../alerts/AlertaModal'
 import '../alerts/alertas.css'
 import { BuscadorLugares } from '../hero/BuscadorLugares'
 import { Avatar } from '../ui/Avatar'
@@ -38,6 +47,8 @@ interface Props {
   alertas?: Estado<RespuestaAlertas>
   onIrAlerta?: () => void
   onReintentarAlertas?: () => void
+  alertasGlobales?: Estado<RespuestaAlertas>
+  onReintentarAlertasGlobales?: () => void
   /** En /app permite sincronizar los enlaces del header con la vista activa del panel. */
   vistaActual?: string
   onCambiarVista?: (vista: string) => void
@@ -47,17 +58,131 @@ const enlacesHome = [
   { id: 'inicio', hash: '#inicio', label: 'Inicio', icon: House },
   { id: 'pronostico', hash: '#grafica', label: 'Pronóstico', icon: ChartLine },
   { id: 'mejor-dia', hash: '#mejor-dia', label: 'Mejor día', icon: CalendarCheck },
+  { id: 'noticias', hash: '/noticias', label: 'Noticias', icon: Newspaper },
 ] as const
 
 const enlacesApp = [
   { id: 'inicio', label: 'Inicio', icon: House },
   { id: 'pronostico', label: 'Pronóstico', icon: ChartLine },
   { id: 'mejor-dia', label: 'Mejor día', icon: CalendarCheck },
+  { id: 'noticias', label: 'Noticias', icon: Newspaper },
   { id: 'mapa', label: 'Mapa', icon: MapIcon },
 ] as const
 
 function acortarTituloAlerta(evento: string): string {
   return evento.length > 42 ? `${evento.slice(0, 40).trimEnd()}…` : evento
+}
+
+function primerTramoZona(zona?: string | null): string {
+  return (zona ?? '').split(';')[0].trim()
+}
+
+function ubicacionDeAlerta(a: Alerta): Ubicacion | null {
+  if (typeof a.latitud !== 'number' || typeof a.longitud !== 'number') return null
+  const nombre = primerTramoZona(a.zona) || a.evento
+  return {
+    id: `alerta:${a.id ?? `${a.latitud.toFixed(3)},${a.longitud.toFixed(3)}`}`,
+    nombre,
+    pais: 'Estados Unidos',
+    codigoPais: 'US',
+    lat: a.latitud,
+    lon: a.longitud,
+  }
+}
+
+function ListaAlertas({
+  alertas,
+  mostrarZona = false,
+  leidas,
+  onElegir,
+  onIrUbicacion,
+}: {
+  alertas: Alerta[]
+  mostrarZona?: boolean
+  leidas: Set<string>
+  onElegir: (a: Alerta) => void
+  onIrUbicacion?: (a: Alerta) => void
+}) {
+  return (
+    <ul className="mp-alertas-lista">
+      {alertas.map((a, idx) => {
+        const detalle = detalleDeAlerta(a)
+        const nivel = nivelSeveridad(a.severidad)
+        const leida = leidas.has(claveDeAlerta(a))
+        const etiqueta = `Ver detalle de ${a.evento}`
+        const puedeIrUbicacion =
+          Boolean(mostrarZona && onIrUbicacion) &&
+          (typeof a.latitud === 'number' || Boolean(a.zona))
+        return (
+          <li
+            key={a.id ?? `${a.evento}-${idx}`}
+            className={`mp-alerta-card${leida ? ' mp-alerta-card--leida' : ''}`}
+          >
+            <button
+              type="button"
+              className="mp-alerta-item"
+              aria-label={etiqueta}
+              onClick={() => onElegir(a)}
+            >
+              <AlertaIlustracion
+                categoria={detalle.categoria}
+                etiqueta={detalle.etiqueta}
+                className="mp-alerta-item__svg"
+                tamano="card"
+                prefijoAlt="Miniatura de alerta"
+              />
+              <div className="mp-alerta-item__info">
+                <span className="mp-alerta-item__evento">
+                  {!leida && <span className="mp-alerta-item__punto" aria-hidden="true" />}
+                  <span>{a.evento}</span>
+                </span>
+                {mostrarZona && a.zona && (
+                  <span className="mp-alerta-item__zona" title={a.zona}>
+                    <MapPin size={11} aria-hidden="true" />
+                    <span>{a.zona}</span>
+                  </span>
+                )}
+                <div className="mp-alerta-item__chips">
+                  <span className={`alerta-sev alerta-sev--${nivel}`}>
+                    <IconoSeveridad severidad={a.severidad} size={12} />
+                    <span>{a.severidad}</span>
+                  </span>
+                  {detalle.tipoInfo && (
+                    <span className="alerta-pill alerta-pill--tipo">
+                      {detalle.tipoInfo.corto}
+                    </span>
+                  )}
+                </div>
+                {a.expira && (
+                  <span className="mp-alerta-item__tiempo">
+                    hasta las {horaDe(a.expira)}
+                  </span>
+                )}
+              </div>
+              <ChevronRight
+                size={16}
+                className="mp-alerta-item__flecha"
+                aria-hidden="true"
+              />
+            </button>
+            {puedeIrUbicacion && onIrUbicacion && (
+              <div className="mp-alerta-card__pie">
+                <button
+                  type="button"
+                  className="mp-alerta-item__ubicacion-btn"
+                  aria-label={`Ir a la ubicación de ${a.evento}`}
+                  onClick={() => onIrUbicacion(a)}
+                >
+                  <MapPin size={13} aria-hidden="true" />
+                  <span>Ir a la ubicación</span>
+                </button>
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
 }
 
 export function Navbar({
@@ -66,6 +191,8 @@ export function Navbar({
   alertas,
   onIrAlerta,
   onReintentarAlertas,
+  alertasGlobales,
+  onReintentarAlertasGlobales,
   vistaActual,
   onCambiarVista,
 }: Props) {
@@ -74,7 +201,8 @@ export function Navbar({
   const [cuentaAbierta, setCuentaAbierta] = useState(false)
   const [buscadorMovilAbierto, setBuscadorMovilAbierto] = useState(false)
   const [panelAlertasAbierto, setPanelAlertasAbierto] = useState(false)
-  const [alertaModal, setAlertaModal] = useState<Alerta | null>(null)
+  const [alertaPanel, setAlertaPanel] = useState<Alerta | null>(null)
+  const [leidas, setLeidas] = useState<Set<string>>(() => cargarAlertasLeidas())
   const [contraido, setContraido] = useState(false)
   const [seccionActiva, setSeccionActiva] = useState<string>('inicio')
 
@@ -86,13 +214,13 @@ export function Navbar({
   useEffect(() => {
     if (!panelAlertasAbierto) return
     const alClicFuera = (e: MouseEvent) => {
-      if (alertaModal) return
+      if (alertaPanel) return
       if (campanaRef.current && !campanaRef.current.contains(e.target as Node)) {
         setPanelAlertasAbierto(false)
       }
     }
     const alEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !alertaModal) {
+      if (e.key === 'Escape' && !alertaPanel) {
         setPanelAlertasAbierto(false)
       }
     }
@@ -102,7 +230,7 @@ export function Navbar({
       document.removeEventListener('mousedown', alClicFuera)
       document.removeEventListener('keydown', alEscape)
     }
-  }, [panelAlertasAbierto, alertaModal])
+  }, [panelAlertasAbierto, alertaPanel])
 
   // Histéresis amplia en scroll; el header es fixed en Home para no alterar el flujo al contraerse.
   useEffect(() => {
@@ -115,12 +243,23 @@ export function Navbar({
     return () => window.removeEventListener('scroll', alScroll)
   }, [])
 
-  const alertasActivas = alertas?.status === 'ready' ? alertas.data.alertas : []
+  const alertasActivas = ordenarAlertasPorSeveridad(alertas?.status === 'ready' ? alertas.data.alertas : [])
   const cantidadAlertas = alertasActivas.length
   const primeraAlerta = alertasActivas[0]
   const alertasNoDisponibles =
     alertas?.status === 'error' || (alertas?.status === 'ready' && alertas.data.estado === 'no_disponible')
   const alertasSinCobertura = alertas?.status === 'ready' && alertas.data.estado === 'sin_cobertura'
+
+  const idsLocales = new Set(alertasActivas.map((a) => a.id).filter(Boolean))
+  const alertasGlobalesBrutas = alertasGlobales?.status === 'ready' ? alertasGlobales.data.alertas : []
+  const alertasGlobalesLista = ordenarAlertasPorSeveridad(
+    alertasGlobalesBrutas.filter((a) => !a.id || !idsLocales.has(a.id)),
+  )
+  const globalesNoDisponibles =
+    alertasGlobales?.status === 'error' ||
+    (alertasGlobales?.status === 'ready' && alertasGlobales.data.estado === 'no_disponible')
+  const alertasContables = cantidadAlertas > 0 ? alertasActivas : alertasGlobalesLista
+  const totalCampana = contarNoLeidas(alertasContables, leidas)
 
   const irAAlertas = (e?: React.MouseEvent) => {
     e?.preventDefault()
@@ -137,8 +276,45 @@ export function Navbar({
   }
 
   const abrirDetalleAlerta = (a: Alerta) => {
+    setLeidas(marcarAlertaLeida(claveDeAlerta(a)))
     setPanelAlertasAbierto(false)
-    setAlertaModal(a)
+    setAlertaPanel(a)
+  }
+
+  const alIrPronosticoAlerta = async (a: Alerta) => {
+    setLeidas(marcarAlertaLeida(claveDeAlerta(a)))
+    if (!onSelectUbicacion) return
+    const destino = ubicacionDeAlerta(a)
+    if (destino) {
+      setPanelAlertasAbierto(false)
+      setAlertaPanel(null)
+      manejarSeleccionCiudad(destino)
+      return
+    }
+
+    const consulta = primerTramoZona(a.zona)
+    if (consulta) {
+      try {
+        const res = await buscarLugares(consulta, 'US')
+        const lugar = res.lugares[0]
+        if (lugar) {
+          setPanelAlertasAbierto(false)
+          setAlertaPanel(null)
+          manejarSeleccionCiudad({
+            id: `alerta:${a.id ?? lugar.nombre}`,
+            nombre: lugar.nombre,
+            region: lugar.region || undefined,
+            pais: lugar.pais || 'Estados Unidos',
+            codigoPais: lugar.codigoPais || 'US',
+            lat: lugar.latitud,
+            lon: lugar.longitud,
+          })
+          return
+        }
+      } catch {
+        /* si falla la búsqueda de respaldo, permanece en el detalle */
+      }
+    }
   }
 
   const enfocarBuscador = () => {
@@ -162,9 +338,15 @@ export function Navbar({
 
   const navegarEnlace = (e: React.MouseEvent, id: string, hash?: string) => {
     e.preventDefault()
+    if (hash && hash.startsWith('/')) {
+      navegar(hash as Ruta)
+      return
+    }
     if (esModoApp && onCambiarVista) {
       if (id === 'inicio') {
         navegar('/')
+      } else if (id === 'noticias') {
+        navegar('/noticias')
       } else {
         onCambiarVista(id)
       }
@@ -264,21 +446,23 @@ export function Navbar({
                   type="button"
                   className="mp-icon-btn mp-bell-btn"
                   aria-label={
-                    cantidadAlertas > 0
-                      ? `Alertas, ${cantidadAlertas} ${cantidadAlertas === 1 ? 'activa' : 'activas'}`
-                      : 'Alertas, sin alertas activas'
+                    totalCampana > 0
+                      ? `Alertas, ${totalCampana} ${totalCampana === 1 ? 'activa' : 'activas'}`
+                      : alertasContables.length > 0
+                        ? 'Alertas, todas leídas'
+                        : 'Alertas, sin alertas activas'
                   }
                   aria-haspopup="dialog"
                   aria-expanded={panelAlertasAbierto}
                   onClick={() => setPanelAlertasAbierto((v) => !v)}
                 >
                   <Bell size={18} aria-hidden="true" />
-                  {cantidadAlertas > 0 && (
+                  {totalCampana > 0 && (
                     <>
                       <span className="mp-bell-count" aria-hidden="true">
-                        {cantidadAlertas > 9 ? '9+' : cantidadAlertas}
+                        {totalCampana > 9 ? '9+' : totalCampana}
                       </span>
-                      <span className="sr-only">{cantidadAlertas} alertas activas</span>
+                      <span className="sr-only">{totalCampana} alertas activas sin leer</span>
                     </>
                   )}
                 </button>
@@ -342,59 +526,69 @@ export function Navbar({
                         cantidadAlertas === 0 && (
                           <div className="mp-alertas-estado">
                             <CircleCheck size={18} aria-hidden="true" />
-                            <p>Sin alertas vigentes en este lugar ahora mismo.</p>
+                            <p>No hay alertas activas en este lugar.</p>
                           </div>
                         )}
 
                       {cantidadAlertas > 0 && (
-                        <ul className="mp-alertas-lista">
-                          {alertasActivas.map((a, idx) => {
-                            const detalle = detalleDeAlerta(a)
-                            const nivel = nivelSeveridad(a.severidad)
-                            return (
-                              <li key={a.id ?? `${a.evento}-${idx}`}>
-                                <button
-                                  type="button"
-                                  className="mp-alerta-item"
-                                  aria-label={`Ver detalle de ${a.evento}`}
-                                  onClick={() => abrirDetalleAlerta(a)}
-                                >
-                                  <AlertaIlustracion
-                                    categoria={detalle.categoria}
-                                    etiqueta={detalle.etiqueta}
-                                    className="mp-alerta-item__svg"
-                                    tamano="card"
-                                    prefijoAlt="Miniatura de alerta"
-                                  />
-                                  <div className="mp-alerta-item__info">
-                                    <span className="mp-alerta-item__evento">{a.evento}</span>
-                                    <div className="mp-alerta-item__chips">
-                                      <span className={`alerta-sev alerta-sev--${nivel}`}>
-                                        <IconoSeveridad severidad={a.severidad} size={12} />
-                                        <span>{a.severidad}</span>
-                                      </span>
-                                      {detalle.tipoInfo && (
-                                        <span className="alerta-pill alerta-pill--tipo">
-                                          {detalle.tipoInfo.corto}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {a.expira && (
-                                      <span className="mp-alerta-item__tiempo">
-                                        Vence {diaHoraDe(a.expira)}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <ChevronRight
-                                    size={16}
-                                    className="mp-alerta-item__flecha"
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              </li>
-                            )
-                          })}
-                        </ul>
+                        <ListaAlertas
+                          alertas={alertasActivas}
+                          leidas={leidas}
+                          onElegir={abrirDetalleAlerta}
+                        />
+                      )}
+
+                      {alertasGlobales && (
+                        <section className="mp-alertas-seccion" aria-label="Alertas vigentes en EE. UU. (NWS)">
+                          <div className="mp-alertas-seccion__head">
+                            <strong>Alertas vigentes en EE. UU. (NWS)</strong>
+                            {alertasGlobalesLista.length > 0 && (
+                              <span className="mp-alertas-seccion__cuenta">{alertasGlobalesLista.length}</span>
+                            )}
+                          </div>
+
+                          {alertasGlobales.status === 'loading' && (
+                            <p className="mp-alertas-estado">Consultando alertas destacadas del NWS…</p>
+                          )}
+
+                          {globalesNoDisponibles && (
+                            <div className="mp-alertas-estado mp-alertas-estado--error" role="alert">
+                              <WifiOff size={18} aria-hidden="true" />
+                              <div>
+                                <strong>No se pudieron consultar las alertas globales del NWS</strong>
+                                <p>No sabemos qué alertas destacadas hay vigentes en este momento.</p>
+                                {onReintentarAlertasGlobales && (
+                                  <button
+                                    type="button"
+                                    className="btn btn--outline mp-alertas-estado__btn"
+                                    onClick={onReintentarAlertasGlobales}
+                                  >
+                                    Reintentar alertas globales
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {alertasGlobales.status === 'ready' &&
+                            alertasGlobales.data.estado === 'ok' &&
+                            alertasGlobalesLista.length === 0 && (
+                              <div className="mp-alertas-estado">
+                                <CircleCheck size={18} aria-hidden="true" />
+                                <p>No hay alertas destacadas adicionales del NWS en este momento.</p>
+                              </div>
+                            )}
+
+                          {alertasGlobalesLista.length > 0 && (
+                            <ListaAlertas
+                              alertas={alertasGlobalesLista}
+                              mostrarZona
+                              leidas={leidas}
+                              onElegir={abrirDetalleAlerta}
+                              onIrUbicacion={onSelectUbicacion ? alIrPronosticoAlerta : undefined}
+                            />
+                          )}
+                        </section>
                       )}
                     </div>
 
@@ -509,7 +703,7 @@ export function Navbar({
             return (
               <li key={id}>
                 <a
-                  href={`/${hash}`}
+                  href={hash.startsWith('/') ? hash : `/${hash}`}
                   className={`bottomnav__link${esActivo ? ' bottomnav__link--activo' : ''}`}
                   aria-current={esActivo ? 'page' : undefined}
                   onClick={(e) => navegarEnlace(e, id, hash)}
@@ -524,7 +718,11 @@ export function Navbar({
       </nav>
 
       <AccountDrawer abierto={cuentaAbierta} onClose={cerrarCuenta} />
-      <AlertaModal alerta={alertaModal} onCerrar={() => setAlertaModal(null)} />
+      <AlertaDetallePanel
+        alerta={alertaPanel}
+        onCerrar={() => setAlertaPanel(null)}
+        onVerPronosticoZona={onSelectUbicacion ? alIrPronosticoAlerta : undefined}
+      />
     </>
   )
 }

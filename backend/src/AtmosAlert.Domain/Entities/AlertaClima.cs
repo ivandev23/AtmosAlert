@@ -21,7 +21,9 @@ public sealed record AlertaClima(
     string? InstruccionOriginal = null,
     bool TraduccionAutomatica = false,
     bool TraduccionFallida = false,
-    string? ZonaHorariaNws = null)
+    string? ZonaHorariaNws = null,
+    double? Latitud = null,
+    double? Longitud = null)
 {
     /// <summary>Vigente en este instante.</summary>
     public bool EstaVigente(DateTimeOffset ahora) => Expira > ahora && (Inicio is null || Inicio <= ahora);

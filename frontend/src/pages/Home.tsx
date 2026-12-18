@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ActividadId, Ubicacion } from '../types'
-import { CIUDADES } from '../lib/cities'
-import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { CIUDADES, leerUbicacionPendiente, limpiarUbicacionPendiente } from '../lib/cities'
+import { useAlertas, useAlertasDestacadas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { useUnidad } from '../hooks/useUnidad'
 import { Navbar } from '../components/layout/Navbar'
 import { Footer } from '../components/layout/Footer'
@@ -17,12 +17,17 @@ import { irASeccion } from '../lib/router'
 export default function Home() {
   const reducido = useReducedMotion()
   const unidad = useUnidad()
-  const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
+  const [ubicacion, setUbicacion] = useState<Ubicacion>(() => leerUbicacionPendiente() ?? CIUDADES[0])
   const [actividad, setActividad] = useState<ActividadId>('correr')
+
+  useEffect(() => {
+    limpiarUbicacionPendiente()
+  }, [])
 
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
+  const alertasGlobales = useAlertasDestacadas(12)
   const mejorDia = useMejorDia(ubicacion, actividad, { unidad })
 
   return (
@@ -52,6 +57,8 @@ export default function Home() {
         }}
         alertas={alertas.estado}
         onReintentarAlertas={alertas.reintentar}
+        alertasGlobales={alertasGlobales.estado}
+        onReintentarAlertasGlobales={alertasGlobales.reintentar}
       />
       <main className="page">
         <Hero

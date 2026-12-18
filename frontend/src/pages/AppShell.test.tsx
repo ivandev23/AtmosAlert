@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as api from '../services/api'
 import AppShell from './AppShell'
 
 vi.mock('../hooks/useAuth', () => ({
@@ -72,6 +73,16 @@ vi.mock('../services/api', async (orig) => {
       dias: [],
     })),
     getAlertas: vi.fn(async () => ({ estado: 'sin_cobertura', alertas: [] })),
+    getAlertasDestacadas: vi.fn(async () => ({ estado: 'ok', alertas: [] })),
+    getNoticias: vi.fn(async () => ({
+      estado: 'ok',
+      noticias: [],
+      total: 0,
+      pagina: 1,
+      limite: 12,
+      fuentesDisponibles: [],
+      temasDisponibles: [],
+    })),
     getMejorDia: vi.fn(async () => ({
       fuente: 'Open-Meteo',
       actividad: 'correr',
@@ -105,8 +116,7 @@ beforeEach(() => {
   } as unknown as typeof IntersectionObserver
 
   // 20:00 UTC -> Asia/Tokyo es 05:00 (noche), America/Bogota es 15:00 (día).
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  vi.setSystemTime(new Date('2026-12-17T20:00:00Z'))
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-17T20:00:00Z') })
 })
 
 afterEach(() => {
@@ -147,5 +157,63 @@ describe('AppShell · fondo sincronizado con Lugar a evaluar', () => {
 
     expect(document.querySelector('.mp-header-wrap')).toBeNull()
     expect(document.querySelector('.app__sidebar')).not.toBeNull()
+  })
+
+  it('al pulsar una alerta global del NWS en la campana abre Pronóstico con la ubicación de esa alerta (no Wichita)', async () => {
+    vi.mocked(api.getAlertasDestacadas).mockResolvedValueOnce({
+      estado: 'ok',
+      alertas: [
+        {
+          id: 'nws-or-live',
+          evento: 'Vigilancia de tormenta invernal',
+          tipo: 'vigilancia',
+          severidad: 'Severa',
+          titular: 'Vigilancia de tormenta invernal vigente',
+          zona: 'West Columbia River Gorge of Oregon; Hood River',
+          inicio: '2026-12-17T18:53:00Z',
+          expira: '2026-12-19T12:00:00Z',
+          fuente: 'NWS',
+          categoria: 'invierno',
+          latitud: 45.581,
+          longitud: -122.0104,
+        },
+      ],
+    })
+
+    render(<AppShell />)
+
+    const campana = await screen.findByRole('button', { name: /Alertas, 1 activa/i })
+    fireEvent.click(campana)
+    fireEvent.click(
+      screen.getByRole('button', { name: /Ver detalle de Vigilancia de tormenta invernal/i }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /Ir a la ubicación/i }))
+
+    await waitFor(
+      () => {
+        const tituloLugar = document.getElementById('hero-ciudad')
+        expect(tituloLugar?.textContent).toBe('West Columbia River Gorge of Oregon')
+      },
+      { timeout: 3500 },
+    )
+
+    expect(vi.mocked(api.getPronostico)).toHaveBeenCalledWith(
+      expect.objectContaining({ lat: 45.581, lon: -122.0104 }),
+      expect.anything(),
+    )
+    expect(vi.mocked(api.getAlertas)).toHaveBeenCalledWith(
+      expect.objectContaining({ lat: 45.581, lon: -122.0104 }),
+      expect.anything(),
+    )
+  })
+
+  it('al pulsar "Ver mejor día" en el Hero de Pronóstico navega a la vista Mejor día', async () => {
+    render(<AppShell />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pronóstico' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Ver mejor día/i }))
+
+    expect(await screen.findByRole('heading', { name: /Mejor día para ir/i })).not.toBeNull()
+    expect(await screen.findByLabelText(/Lugar a evaluar/i)).not.toBeNull()
   })
 })

@@ -1143,7 +1143,7 @@ export default function MapaClima({ onVerPronostico }: Props = {}) {
           </div>
 
           <div className="mapa__avisos" aria-live="polite">
-            {!sinCapas && masFuerte && !ciclonesOn && (
+            {!sinCapas && masFuerte && (
               <button type="button" className="mapa-aviso mapa-aviso--ciclon" onClick={verCiclones}>
                 <Tornado size={16} aria-hidden="true" />
                 <span>

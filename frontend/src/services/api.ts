@@ -7,6 +7,7 @@ import type {
   RespuestaLugarMapa,
   RespuestaLugarReverso,
   RespuestaMejorDia,
+  RespuestaNoticias,
   RespuestaCiclones,
   RespuestaViento,
   Ubicacion,
@@ -59,6 +60,27 @@ export const getLluvia = (u: Ubicacion, signal?: AbortSignal) =>
 
 export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
   get<RespuestaAlertas>('/api/alertas', { lat: u.lat, lon: u.lon }, signal)
+
+export const getAlertasDestacadas = (limite = 12, signal?: AbortSignal) =>
+  get<RespuestaAlertas>('/api/alertas/destacadas', { limite }, signal)
+
+export interface ParametrosNoticias {
+  tema?: string
+  fuente?: string
+  zona?: string
+  pagina?: number
+  limite?: number
+}
+
+export const getNoticias = (p: ParametrosNoticias = {}, signal?: AbortSignal) => {
+  const params: Record<string, string | number> = {}
+  if (p.tema) params.tema = p.tema
+  if (p.fuente) params.fuente = p.fuente
+  if (p.zona) params.zona = p.zona
+  if (p.pagina) params.pagina = p.pagina
+  if (p.limite) params.limite = p.limite
+  return get<RespuestaNoticias>('/api/noticias', params, signal)
+}
 
 export const getMejorDia = (u: Ubicacion, actividad: ActividadId, unidad: Unidad = 'C', signal?: AbortSignal) =>
   get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad, unidad: unidad.toLowerCase() }, signal)

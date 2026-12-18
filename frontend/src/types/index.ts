@@ -165,11 +165,48 @@ export interface Alerta {
   instruccionOriginal?: string | null
   traduccionAutomatica?: boolean
   traduccionFallida?: boolean
+  latitud?: number | null
+  longitud?: number | null
 }
 
 export interface RespuestaAlertas {
   estado: EstadoAlertas
   alertas: Alerta[]
+}
+
+export type TemaNoticia =
+  | 'el_nino'
+  | 'tormentas'
+  | 'ciclones'
+  | 'calor'
+  | 'inundaciones'
+  | 'invierno'
+  | 'viento'
+  | 'incendios'
+  | 'general'
+
+export type EstadoNoticias = 'ok' | 'cache_respaldo' | 'no_disponible'
+
+export interface NoticiaClima {
+  id: string
+  titulo: string
+  descripcion: string
+  enlace: string
+  fuente: string
+  fuenteId: string
+  publicadaEn: string
+  tema: TemaNoticia | string
+  imagenUrl?: string | null
+}
+
+export interface RespuestaNoticias {
+  estado: EstadoNoticias
+  noticias: NoticiaClima[]
+  total: number
+  pagina: number
+  limite: number
+  fuentesDisponibles: string[]
+  temasDisponibles: string[]
 }
 
 export type Recomendacion = 'conviene' | 'con_precaucion' | 'no_conviene'

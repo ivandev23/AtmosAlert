@@ -1,9 +1,10 @@
-export type Ruta = '/' | '/login' | '/registro' | '/app'
+export type Ruta = '/' | '/login' | '/registro' | '/app' | '/noticias'
 
 export const EVENTO_NAV = 'atmos:navegar'
 
 export function navegar(path: string, opciones: { reemplazar?: boolean } = {}) {
-  if (window.location.pathname === path) return
+  const actual = `${window.location.pathname}${window.location.search}`
+  if (actual === path) return
   if (opciones.reemplazar) window.history.replaceState({}, '', path)
   else window.history.pushState({}, '', path)
   window.dispatchEvent(new Event(EVENTO_NAV))
