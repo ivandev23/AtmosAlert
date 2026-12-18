@@ -165,6 +165,8 @@ export interface Alerta {
   instruccionOriginal?: string | null
   traduccionAutomatica?: boolean
   traduccionFallida?: boolean
+  latitud?: number | null
+  longitud?: number | null
 }
 
 export interface RespuestaAlertas {

@@ -10,4 +10,10 @@ public interface IAlertProvider
     /// vacía por error.
     /// </summary>
     Task<ResultadoAlertas> GetActiveAsync(GeoPoint point, CancellationToken ct);
+
+    /// <summary>
+    /// Devuelve las alertas activas más relevantes del territorio NWS ordenadas por severidad y variedad.
+    /// </summary>
+    Task<ResultadoAlertas> GetDestacadasAsync(int maximo, CancellationToken ct) =>
+        Task.FromResult(ResultadoAlertas.Ok([]));
 }

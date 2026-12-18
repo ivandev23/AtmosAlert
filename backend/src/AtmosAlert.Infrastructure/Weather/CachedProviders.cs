@@ -24,10 +24,12 @@ public sealed class CachedWeatherProvider(IWeatherProvider inner, IMemoryCache c
         $"{Math.Round(p.Latitud, 2).ToString(CultureInfo.InvariantCulture)},{Math.Round(p.Longitud, 2).ToString(CultureInfo.InvariantCulture)}";
 }
 
-/// <summary>Caché en memoria de alertas (1 min). Los fallos no se guardan.</summary>
+/// <summary>Caché en memoria de alertas (1 min por punto, 3 min globales). Los fallos no se guardan.</summary>
 public sealed class CachedAlertProvider(IAlertProvider inner, IMemoryCache cache) : IAlertProvider
 {
     public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan TtlDestacadas = TimeSpan.FromMinutes(3);
+    private readonly ConcurrentDictionary<string, Lazy<Task<ResultadoAlertas>>> _destacadasEnVuelo = new();
 
     public Task<ResultadoAlertas> GetActiveAsync(GeoPoint point, CancellationToken ct) =>
         cache.GetOrCreateAsync($"alertas:{CachedWeatherProvider.Key(point)}", entry =>
@@ -35,6 +37,31 @@ public sealed class CachedAlertProvider(IAlertProvider inner, IMemoryCache cache
             entry.AbsoluteExpirationRelativeToNow = Ttl;
             return inner.GetActiveAsync(point, ct);
         })!;
+
+    public async Task<ResultadoAlertas> GetDestacadasAsync(int maximo, CancellationToken ct)
+    {
+        var clave = $"alertas:destacadas:{maximo}";
+        if (cache.TryGetValue(clave, out ResultadoAlertas? enCache) && enCache is not null)
+            return enCache;
+
+        // Evita múltiples consultas simultáneas a weather.gov mientras se arma la lista global.
+        var lazy = _destacadasEnVuelo.GetOrAdd(clave, _ => new Lazy<Task<ResultadoAlertas>>(async () =>
+        {
+            var res = await inner.GetDestacadasAsync(maximo, CancellationToken.None);
+            if (res.Estado != EstadoAlertas.NoDisponible)
+                cache.Set(clave, res, TtlDestacadas);
+            return res;
+        }));
+
+        try
+        {
+            return await lazy.Value.WaitAsync(ct);
+        }
+        finally
+        {
+            _destacadasEnVuelo.TryRemove(new KeyValuePair<string, Lazy<Task<ResultadoAlertas>>>(clave, lazy));
+        }
+    }
 }
 
 /// <summary>

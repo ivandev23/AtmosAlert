@@ -60,6 +60,9 @@ export const getLluvia = (u: Ubicacion, signal?: AbortSignal) =>
 export const getAlertas = (u: Ubicacion, signal?: AbortSignal) =>
   get<RespuestaAlertas>('/api/alertas', { lat: u.lat, lon: u.lon }, signal)
 
+export const getAlertasDestacadas = (limite = 7, signal?: AbortSignal) =>
+  get<RespuestaAlertas>('/api/alertas/destacadas', { limite }, signal)
+
 export const getMejorDia = (u: Ubicacion, actividad: ActividadId, unidad: Unidad = 'C', signal?: AbortSignal) =>
   get<RespuestaMejorDia>('/api/mejor-dia', { lat: u.lat, lon: u.lon, actividad, unidad: unidad.toLowerCase() }, signal)
 

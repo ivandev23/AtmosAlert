@@ -1,5 +1,5 @@
 import type { ActividadId, RespuestaMejorDia, Ubicacion, Unidad } from '../types'
-import { getAlertas, getLluvia, getMejorDia, getPronostico } from '../services/api'
+import { getAlertas, getAlertasDestacadas, getLluvia, getMejorDia, getPronostico } from '../services/api'
 import { request } from '../services/http'
 import { useFetch } from './useFetch'
 
@@ -10,6 +10,9 @@ export const usePronostico = (u: Ubicacion) => useFetch(`p:${clave(u)}`, (s) => 
 export const useLluvia = (u: Ubicacion) => useFetch(`l:${clave(u)}`, (s) => getLluvia(u, s))
 
 export const useAlertas = (u: Ubicacion) => useFetch(`a:${clave(u)}`, (s) => getAlertas(u, s))
+
+export const useAlertasDestacadas = (limite = 7) =>
+  useFetch(`ad:v2:${limite}`, (s) => getAlertasDestacadas(limite, s))
 
 export interface OpcionesMejorDia {
   unidad?: Unidad

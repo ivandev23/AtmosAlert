@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import type { ActividadId, CategoriaCielo, Ciclon, Favorito, Pronostico, Ubicacion } from '../types'
 import type { Estado } from '../hooks/useFetch'
-import { useAlertas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
+import { useAlertas, useAlertasDestacadas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { ApiError } from '../services/api'
 import { borrarFavorito, crearFavorito, getActividades, listarFavoritos } from '../services/favoritosService'
 import { CIUDADES } from '../lib/cities'
@@ -57,6 +57,7 @@ export default function AppShell() {
   const pronostico = usePronostico(ubicacion)
   const lluvia = useLluvia(ubicacion)
   const alertas = useAlertas(ubicacion)
+  const alertasGlobales = useAlertasDestacadas(7)
 
   useEffect(() => {
     const id = window.setInterval(() => setAhora(new Date()), 60_000)
@@ -159,6 +160,8 @@ export default function AppShell() {
             }}
             alertas={alertas.estado}
             onReintentarAlertas={alertas.reintentar}
+            alertasGlobales={alertasGlobales.estado}
+            onReintentarAlertasGlobales={alertasGlobales.reintentar}
             vistaActual={vista}
             onCambiarVista={(id) => setVista(id as Vista)}
           />

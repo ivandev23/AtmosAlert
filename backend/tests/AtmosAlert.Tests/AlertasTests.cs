@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using AtmosAlert.Application.Ports;
+using AtmosAlert.Application.UseCases;
+using AtmosAlert.Domain.Entities;
 using AtmosAlert.Domain.Services;
 using AtmosAlert.Domain.ValueObjects;
 using AtmosAlert.Infrastructure.Services;
@@ -244,11 +246,28 @@ public class AlertasTests
     private sealed class StubNwsHandler(Func<int, HttpResponseMessage> fn) : HttpMessageHandler
     {
         public int Intentos { get; private set; }
+        public HttpRequestMessage? UltimaPeticion { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Intentos++;
+            UltimaPeticion = request;
             return Task.FromResult(fn(Intentos));
         }
+    }
+
+    private sealed class RoutingNwsHandler(Func<HttpRequestMessage, HttpResponseMessage> fn) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(fn(request));
+    }
+
+    private sealed class FailingAlertProvider : IAlertProvider
+    {
+        public Task<ResultadoAlertas> GetActiveAsync(GeoPoint point, CancellationToken ct) =>
+            throw new HttpRequestException("Fallo NWS");
+
+        public Task<ResultadoAlertas> GetDestacadasAsync(int maximo, CancellationToken ct) =>
+            throw new HttpRequestException("Fallo NWS globales");
     }
 
     [Fact]
@@ -324,5 +343,164 @@ public class AlertasTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => traductorCuota.TraducirAsync("Slow down while traveling.", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetDestacadasAsync_ordena_por_severidad_prioriza_variedad_y_respeta_limite()
+    {
+        var futuro = DateTimeOffset.UtcNow.AddHours(6).ToString("O");
+        var ahora = DateTimeOffset.UtcNow.ToString("O");
+        var json = $$"""
+        {
+          "@graph": [
+            {
+              "id": "nws-mod-wind",
+              "event": "Wind Advisory",
+              "severity": "Moderate",
+              "urgency": "Expected",
+              "certainty": "Likely",
+              "areaDesc": "Sedgwick, KS",
+              "effective": "{{ahora}}",
+              "ends": "{{futuro}}",
+              "description": "Strong winds expected."
+            },
+            {
+              "id": "nws-sev-winter-1",
+              "event": "Winter Storm Watch",
+              "severity": "Severe",
+              "urgency": "Future",
+              "certainty": "Possible",
+              "areaDesc": "Antrim, MI",
+              "effective": "{{ahora}}",
+              "ends": "{{futuro}}",
+              "description": "Heavy snow possible."
+            },
+            {
+              "id": "nws-sev-winter-2",
+              "event": "Winter Storm Watch",
+              "severity": "Severe",
+              "urgency": "Future",
+              "certainty": "Possible",
+              "areaDesc": "Kalkaska, MI",
+              "effective": "{{ahora}}",
+              "ends": "{{futuro}}",
+              "description": "Heavy snow possible."
+            },
+            {
+              "id": "nws-ext-tor",
+              "event": "Tornado Warning",
+              "severity": "Extreme",
+              "urgency": "Immediate",
+              "certainty": "Observed",
+              "areaDesc": "Moore, OK",
+              "effective": "{{ahora}}",
+              "ends": "{{futuro}}",
+              "description": "Tornado on the ground."
+            }
+          ]
+        }
+        """;
+
+        var handler = new StubNwsHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/ld+json"),
+        });
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.weather.gov/") };
+        var proveedor = new NwsAlertProvider(http);
+
+        var res = await proveedor.GetDestacadasAsync(3, CancellationToken.None);
+
+        Assert.NotNull(handler.UltimaPeticion);
+        Assert.Contains("region_type=land", handler.UltimaPeticion!.RequestUri!.Query);
+        Assert.Contains("application/ld+json", handler.UltimaPeticion.Headers.Accept.ToString());
+        Assert.Equal(EstadoAlertas.Ok, res.Estado);
+        Assert.Equal(3, res.Alertas.Count);
+        Assert.Equal("Aviso de tornado", res.Alertas[0].Evento);
+        Assert.Equal("Extrema", res.Alertas[0].Severidad);
+        Assert.Contains(res.Alertas, a => a.Evento == "Vigilancia de tormenta invernal");
+        Assert.Contains(res.Alertas, a => a.Evento == "Aviso de viento");
+    }
+
+    [Fact]
+    public async Task ConsultarAlertas_EjecutarDestacadasAsync_devuelve_NoDisponible_si_el_proveedor_falla()
+    {
+        var uc = new ConsultarAlertas(new FailingAlertProvider(), NullLogger<ConsultarAlertas>.Instance);
+
+        var res = await uc.EjecutarDestacadasAsync(7, CancellationToken.None);
+
+        Assert.Equal(EstadoAlertas.NoDisponible, res.Estado);
+        Assert.Empty(res.Alertas);
+    }
+
+    [Fact]
+    public async Task GetDestacadasAsync_extrae_coordenadas_de_geometria_wkt_y_zona_afectada()
+    {
+        var futuro = DateTimeOffset.UtcNow.AddHours(6).ToString("O");
+        var ahora = DateTimeOffset.UtcNow.ToString("O");
+        var alertasJson = $$"""
+        {
+          "@graph": [
+            {
+              "id": "nws-geo-wkt",
+              "event": "Tornado Warning",
+              "severity": "Extreme",
+              "areaDesc": "Wayne, GA",
+              "effective": "{{ahora}}",
+              "ends": "{{futuro}}",
+              "geometry": "POLYGON((-81.84 31.29,-81.84 31.15,-81.90 31.15,-81.90 31.29,-81.84 31.29))",
+              "description": "Tornado emergency."
+            },
+            {
+              "id": "nws-geo-zona",
+              "event": "Winter Storm Watch",
+              "severity": "Severe",
+              "areaDesc": "West Columbia River Gorge of Oregon",
+              "effective": "{{ahora}}",
+              "ends": "{{futuro}}",
+              "geometry": null,
+              "affectedZones": ["https://api.weather.gov/zones/forecast/ORZ119"],
+              "description": "Heavy snow possible."
+            }
+          ]
+        }
+        """;
+        const string zonaJson = """
+        {
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[[-121.8, 45.6], [-121.4, 45.6], [-121.4, 45.8], [-121.8, 45.8], [-121.8, 45.6]]]
+          }
+        }
+        """;
+
+        var handler = new RoutingNwsHandler(req =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            var body = path.Contains("/zones/forecast/ORZ119", StringComparison.OrdinalIgnoreCase)
+                ? zonaJson
+                : alertasJson;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            };
+        });
+
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.weather.gov/") };
+        var proveedor = new NwsAlertProvider(http);
+
+        var res = await proveedor.GetDestacadasAsync(5, CancellationToken.None);
+
+        Assert.Equal(2, res.Alertas.Count);
+        var wkt = res.Alertas[0];
+        var zona = res.Alertas[1];
+        Assert.NotNull(wkt.Latitud);
+        Assert.NotNull(wkt.Longitud);
+        Assert.InRange(wkt.Latitud!.Value, 31.18, 31.28);
+        Assert.InRange(wkt.Longitud!.Value, -81.90, -81.84);
+
+        Assert.NotNull(zona.Latitud);
+        Assert.NotNull(zona.Longitud);
+        Assert.InRange(zona.Latitud!.Value, 45.65, 45.75);
+        Assert.InRange(zona.Longitud!.Value, -121.65, -121.55);
     }
 }

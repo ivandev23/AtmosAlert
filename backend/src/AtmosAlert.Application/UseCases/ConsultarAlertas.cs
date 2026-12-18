@@ -19,4 +19,17 @@ public sealed class ConsultarAlertas(IAlertProvider alertas, ILogger<ConsultarAl
             return ResultadoAlertas.NoDisponible();
         }
     }
+
+    public async Task<ResultadoAlertas> EjecutarDestacadasAsync(int maximo, CancellationToken ct)
+    {
+        try
+        {
+            return await alertas.GetDestacadasAsync(maximo, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            log.LogWarning(e, "No se pudieron consultar las alertas destacadas del NWS");
+            return ResultadoAlertas.NoDisponible();
+        }
+    }
 }
