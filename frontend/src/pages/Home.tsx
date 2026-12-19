@@ -5,6 +5,7 @@ import { CIUDADES, leerUbicacionPendiente, limpiarUbicacionPendiente } from '../
 import { useAlertas, useAlertasDestacadas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { useUnidad } from '../hooks/useUnidad'
 import { Navbar } from '../components/layout/Navbar'
+import { NoticiasHome } from '../components/noticias/NoticiasHome'
 import { Footer } from '../components/layout/Footer'
 import { Hero } from '../components/hero/Hero'
 import { AlertBanner } from '../components/alerts/AlertBanner'
@@ -94,6 +95,7 @@ export default function Home() {
               />
             </motion.div>
           </AnimatePresence>
+          <NoticiasHome />
         </div>
       </main>
       <Footer />

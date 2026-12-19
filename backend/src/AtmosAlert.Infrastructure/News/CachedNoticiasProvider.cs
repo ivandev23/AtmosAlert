@@ -1,57 +1,44 @@
 using AtmosAlert.Application.Ports;
 using AtmosAlert.Domain.Entities;
+using Microsoft.Extensions.Logging;
 
 namespace AtmosAlert.Infrastructure.News;
 
-/// <summary>
-/// Caché en memoria del catálogo de noticias (10 min). Si las fuentes externas fallan tras vencer la
-/// caché, sirve la última lista válida marcada con <see cref="EstadoNoticias.CacheRespaldo"/>.
-/// </summary>
-public sealed class CachedNoticiasProvider(INoticiasProvider inner, TimeProvider? reloj = null) : INoticiasProvider
+/// <summary>Publica un catálogo completo de una vez para que las lecturas nunca esperen a la red.</summary>
+public sealed class CachedNoticiasProvider(
+    INoticiasProvider origen, TimeProvider reloj, int dias = 14, ILogger<CachedNoticiasProvider>? log = null)
+    : INoticiasProvider, IActualizadorNoticias
 {
-    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
+    private volatile CatalogoNoticias _actual = new(EstadoNoticias.NoDisponible, []);
 
-    private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private DateTimeOffset _expiraEn = DateTimeOffset.MinValue;
-    private IReadOnlyList<NoticiaClima>? _ultimoValido;
-
-    public async Task<CatalogoNoticias> ObtenerCatalogoAsync(CancellationToken ct)
+    public Task<CatalogoNoticias> ObtenerCatalogoAsync(CancellationToken ct)
     {
-        var ahora = _reloj.GetUtcNow();
-        if (_ultimoValido is not null && ahora < _expiraEn)
-            return new CatalogoNoticias(EstadoNoticias.Ok, _ultimoValido);
+        var copia = _actual;
+        // El respaldo también caduca si las fuentes llevan varios días sin responder.
+        var corte = reloj.GetUtcNow().AddDays(-dias);
+        return Task.FromResult(copia with { Noticias = copia.Noticias.Where(n => n.PublicadaEn >= corte).ToArray() });
+    }
 
-        await _lock.WaitAsync(ct);
+    public async Task ActualizarAsync(CancellationToken ct)
+    {
         try
         {
-            ahora = _reloj.GetUtcNow();
-            if (_ultimoValido is not null && ahora < _expiraEn)
-                return new CatalogoNoticias(EstadoNoticias.Ok, _ultimoValido);
-
-            try
+            var nuevo = await origen.ObtenerCatalogoAsync(ct);
+            if (nuevo.Estado == EstadoNoticias.Ok)
             {
-                var fresco = await inner.ObtenerCatalogoAsync(ct);
-                if (fresco.Estado == EstadoNoticias.Ok && fresco.Noticias.Count > 0)
-                {
-                    _ultimoValido = fresco.Noticias;
-                    _expiraEn = _reloj.GetUtcNow().Add(Ttl);
-                    return fresco;
-                }
-
-                if (_ultimoValido is not null)
-                    return new CatalogoNoticias(EstadoNoticias.CacheRespaldo, _ultimoValido);
-
-                return fresco;
-            }
-            catch (Exception) when (_ultimoValido is not null && !ct.IsCancellationRequested)
-            {
-                return new CatalogoNoticias(EstadoNoticias.CacheRespaldo, _ultimoValido);
+                _actual = nuevo;
+                return;
             }
         }
-        finally
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            _lock.Release();
+            log?.LogWarning(e, "No se pudo actualizar el catálogo de noticias");
         }
+
+        var anterior = await ObtenerCatalogoAsync(ct);
+        _actual = anterior with
+        {
+            Estado = anterior.Noticias.Count > 0 ? EstadoNoticias.CacheRespaldo : EstadoNoticias.NoDisponible
+        };
     }
 }

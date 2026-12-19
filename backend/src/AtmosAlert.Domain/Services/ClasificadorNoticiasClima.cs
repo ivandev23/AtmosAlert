@@ -90,6 +90,11 @@ public static partial class ClasificadorNoticiasClima
             if (!string.IsNullOrEmpty(enlaceLimpio) && enlacesVistos.TryGetValue(enlaceLimpio, out var claveExistente))
                 clave = claveExistente;
 
+            if (!porClave.ContainsKey(clave))
+                clave = porClave.Keys.FirstOrDefault(k => TitulosSimilares(k, clave)) ?? clave;
+            if (!string.IsNullOrEmpty(enlaceLimpio))
+                enlacesVistos[enlaceLimpio] = clave;
+
             if (porClave.TryGetValue(clave, out var actual))
             {
                 if (EsMejor(n, actual))
@@ -98,8 +103,6 @@ public static partial class ClasificadorNoticiasClima
             else
             {
                 porClave[clave] = n;
-                if (!string.IsNullOrEmpty(enlaceLimpio))
-                    enlacesVistos[enlaceLimpio] = clave;
             }
         }
 
@@ -118,7 +121,9 @@ public static partial class ClasificadorNoticiasClima
         IEnumerable<NoticiaClima> consulta = todas;
 
         var temaNorm = NormalizarTema(tema);
-        if (!string.IsNullOrEmpty(temaNorm) && temaNorm != "todos")
+        if (tema == "eventos_extremos")
+            consulta = consulta.Where(n => n.Tema is not ("general" or "el_nino"));
+        else if (!string.IsNullOrEmpty(temaNorm) && temaNorm != "todos")
             consulta = consulta.Where(n => string.Equals(n.Tema, temaNorm, StringComparison.OrdinalIgnoreCase));
 
         if (!string.IsNullOrWhiteSpace(fuente))
@@ -176,16 +181,26 @@ public static partial class ClasificadorNoticiasClima
         if (!Uri.TryCreate(enlace.Trim(), UriKind.Absolute, out var uri))
             return enlace.Trim();
 
-        var builder = new UriBuilder(uri) { Fragment = "" };
+        // Solo se normaliza la clave de comparación. El enlace del medio se conserva intacto.
+        var builder = new UriBuilder(uri) { Fragment = "", Path = uri.AbsolutePath.TrimEnd('/') };
         if (!string.IsNullOrEmpty(uri.Query))
         {
             var pares = uri.Query.TrimStart('?')
                 .Split('&', StringSplitOptions.RemoveEmptyEntries)
                 .Where(q => !q.StartsWith("utm_", StringComparison.OrdinalIgnoreCase)
                             && !q.StartsWith("oc=", StringComparison.OrdinalIgnoreCase));
-            builder.Query = string.Join('&', pares);
+            builder.Query = string.Join('&', pares.Order(StringComparer.Ordinal));
         }
         return builder.Uri.ToString().TrimEnd('/');
+    }
+
+    private static bool TitulosSimilares(string a, string b)
+    {
+        // Evita agrupar titulares breves que solo comparten el tipo de alerta.
+        var palabras = a.Split(' ').ToHashSet();
+        if (palabras.Count < 6) return false;
+        var otras = b.Split(' ').ToHashSet();
+        return palabras.Intersect(otras).Count() >= 0.85 * Math.Max(palabras.Count, otras.Count);
     }
 
     private static string NormalizarTituloClave(string titulo)

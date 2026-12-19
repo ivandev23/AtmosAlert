@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AtmosAlert.Noticias/AtmosAlert.Noticias.csproj" />
     <Project Path="src/AtmosAlert.Api/AtmosAlert.Api.csproj" />
     <Project Path="src/AtmosAlert.Application/AtmosAlert.Application.csproj" />
     <Project Path="src/AtmosAlert.Domain/AtmosAlert.Domain.csproj" />

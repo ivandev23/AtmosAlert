@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="cielo" x2=".8" y2="1">
+      <stop stop-color="#67b4d5"/><stop offset="1" stop-color="#e1f5fa"/>
+    </linearGradient>
+    <linearGradient id="vapor" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#d8eaf8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#cielo)" d="M0 0h480v270H0z"/>
+  <circle fill="#fff0ba" cx="292" cy="98" r="41"/>
+  <path fill="url(#vapor)" d="M182 190a36 36 0 1 1 7-71 52 52 0 0 1 102 5 33 33 0 1 1 4 66Z"/>
+  <path fill="white" opacity=".5" d="M0 220Q62 158 118 219Q176 200 217 270H0ZM480 180Q410 162 392 218Q344 199 302 270H480Z"/>
+</svg>
