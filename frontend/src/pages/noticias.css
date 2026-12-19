@@ -70,14 +70,11 @@
   color: var(--brand);
 }
 
-.noticias-tema-btn--activo {
+.noticias-tema-btn--activo,
+.noticias-tema-btn--activo:hover {
   background: var(--brand);
   border-color: var(--brand);
-  color: #ffffff;
-}
-
-.noticias-tema-btn--activo:hover {
-  color: #ffffff;
+  color: var(--bg);
 }
 
 .noticias-filtros__fila {
@@ -97,13 +94,22 @@
   color: var(--text);
 }
 
-.noticias-fuente-label select {
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--text);
-  font: inherit;
+.noticias-fuente-label .selector-opciones__lista {
+  left: 0;
+  right: auto;
+  max-width: min(300px, 100vw - 160px);
+}
+
+@media (max-width: 768px) {
+  .noticias-page .noticias-main { width: 100%; }
+  .noticias-fuente-label .selector-opciones__lista { z-index: 21; }
+}
+@media (max-width: 460px) {
+  .noticias-tema-btn { padding-inline: 11px; }
+  .noticias-fuente-label { flex-wrap: wrap; width: 100%; }
+  .noticias-fuente-label .selector-opciones { width: 100%; }
+  .noticias-fuente-label .selector-opciones__boton { width: 100%; justify-content: space-between; }
+  .noticias-fuente-label .selector-opciones__lista { width: 100%; min-width: 0; max-width: none; }
 }
 
 .noticias-filtro-activo {
@@ -123,7 +129,7 @@
 
 .noticias-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: 18px;
 }
 
@@ -136,6 +142,7 @@
 }
 
 .noticia-card:hover {
+  box-shadow: var(--shadow-hover);
   transform: translateY(-2px);
 }
 
@@ -233,13 +240,14 @@
   background: #1e293b;
 }
 
-[data-theme='dark'] .noticias-fuente-label select {
-  background: #0f172a;
-  color: #f1f5f9;
-  border-color: rgba(148, 163, 184, 0.35);
+[data-theme='dark'] .noticias-page {
+  background: radial-gradient(ellipse 80% 480px at 12% 0, #103047, transparent), var(--bg);
 }
 
+[data-theme='dark'] .noticias-page .footer { background: var(--card); }
+
 @media (prefers-reduced-motion: reduce) {
+  .noticia-card:hover { transform: none; }
   .noticia-card,
   .noticias-tema-btn {
     transition: none;

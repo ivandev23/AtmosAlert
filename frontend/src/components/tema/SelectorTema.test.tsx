@@ -11,7 +11,49 @@ function Vista() {
 const sistema = Object.assign(new EventTarget(), { matches: false })
 const raiz = document.documentElement
 const selector = () => screen.getByRole('combobox', { name: 'Tema' })
-const elegir = (value: string) => fireEvent.change(selector(), { target: { value } })
+function elegir(valor: string) {
+  fireEvent.click(selector())
+  fireEvent.click(screen.getByRole('option', { name: new RegExp(valor, 'i') }))
+}
+
+it('abre una lista propia, indica la selección y permite cancelar o confirmar con teclado', () => {
+  render(<Vista />)
+  const boton = selector()
+  boton.focus()
+  fireEvent.keyDown(boton, { key: 'ArrowDown' })
+  expect(screen.getByRole('option', { selected: true }).textContent).toBe('Sistema')
+  fireEvent.keyDown(boton, { key: 'Home' })
+  fireEvent.keyDown(boton, { key: 'Escape' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(boton.textContent).toBe('Sistema')
+  fireEvent.click(boton)
+  fireEvent.keyDown(boton, { key: 'Home' })
+  fireEvent.keyDown(boton, { key: 'ArrowDown' })
+  fireEvent.keyDown(boton, { key: 'Enter' })
+  expect(boton.textContent).toBe('Oscuro')
+  expect(document.activeElement).toBe(boton)
+  expect(boton.getAttribute('aria-expanded')).toBe('false')
+})
+
+it('permite buscar por inicial y salir del selector sin confirmar', () => {
+  render(<Vista />)
+  const boton = selector()
+  fireEvent.keyDown(boton, { key: 'o' })
+  const resaltada = document.getElementById(boton.getAttribute('aria-activedescendant') ?? '')
+  expect(resaltada?.textContent).toBe('Oscuro')
+  fireEvent.blur(boton)
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(boton.textContent).toBe('Sistema')
+})
+
+it('cierra la lista sin cambios al pulsar fuera', () => {
+  render(<Vista />)
+  fireEvent.click(selector())
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(selector().textContent).toBe('Sistema')
+})
 
 beforeEach(() => {
   sistema.matches = false
@@ -27,7 +69,7 @@ afterEach(() => {
 
 it('sigue al sistema por defecto y respeta la elección manual', () => {
   render(<Vista />)
-  expect((selector() as HTMLSelectElement).value).toBe('sistema')
+  expect(selector().textContent).toBe('Sistema')
   expect(raiz.dataset.theme).toBe('light')
   sistema.matches = true
   act(() => { sistema.dispatchEvent(new Event('change')) })

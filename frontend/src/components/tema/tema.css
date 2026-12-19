@@ -29,6 +29,14 @@
   background: var(--card);
 }
 
+/* En modo oscuro el color del texto ya no sirve como fondo para los avisos. */
+:root[data-theme='dark'] .tip__burbuja {
+  background: #1c354e;
+  color: var(--text);
+  border: 1px solid #496884;
+  box-shadow: 0 12px 30px rgb(0 5 16 / 45%);
+}
+
 :root[data-theme='dark'] .field__control { border-color: #68839f; }
 :root[data-theme='dark'] .field__control:focus-within { border-color: var(--brand); }
 :root[data-theme='dark'] input::placeholder { color: #aabed5; }
@@ -43,3 +51,19 @@
   color: var(--text);
 }
 :root[data-theme='dark'] .dialogo::backdrop { background: rgb(1 6 16 / 70%); }
+
+[data-theme='dark'] :is(.home, .noticias-page) :is(.mp-navlink--activo, .bottomnav__link--activo, .buscador__accion:hover) {
+  color: var(--brand);
+}
+
+/* Las dos vistas públicas comparten los cuatro destinos de la barra inferior. */
+:is(.home, .noticias-page) .bottomnav ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 768px) {
+  :is(.home, .noticias-page) .mp-actions { gap: 6px; }
+  :is(.home, .noticias-page) .bottomnav__link { font-size: clamp(11px, 3vw, 13px); }
+}
+@media (max-width: 460px) {
+  :is(.home, .noticias-page) .mp-logo__text { display: none; }
+  :is(.home, .noticias-page) .mp-row1 { gap: 4px; padding-inline: 8px; }
+  :is(.home, .noticias-page) .mp-loc-btn__eyebrow { display: none; }
+}

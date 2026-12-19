@@ -1,12 +1,13 @@
-import { ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
+import { Monitor, Moon, Sun } from 'lucide-react'
 import type { PreferenciaTema } from '../../hooks/useTema'
+import { SelectorOpciones } from '../ui/SelectorOpciones'
 import './selectorTema.css'
 
-const opciones = {
-  claro: { nombre: 'Claro', Icono: Sun },
-  oscuro: { nombre: 'Oscuro', Icono: Moon },
-  sistema: { nombre: 'Sistema', Icono: Monitor },
-}
+const opciones = [
+  { valor: 'claro', nombre: 'Claro', Icono: Sun },
+  { valor: 'oscuro', nombre: 'Oscuro', Icono: Moon },
+  { valor: 'sistema', nombre: 'Sistema', Icono: Monitor },
+] as const
 
 interface Props {
   preferencia: PreferenciaTema
@@ -14,18 +15,8 @@ interface Props {
 }
 
 export function SelectorTema({ preferencia, elegir }: Props) {
-  const { nombre, Icono } = opciones[preferencia]
   return (
-    <label className="selector-tema" title={'Tema: ' + nombre}>
-      <Icono size={17} aria-hidden="true" />
-      <span aria-hidden="true">{nombre}</span>
-      <ChevronDown size={14} aria-hidden="true" />
-      <select aria-label="Tema" value={preferencia}
-        onChange={e => elegir(e.target.value as PreferenciaTema)}>
-        {Object.entries(opciones).map(([valor, opcion]) =>
-          <option key={valor} value={valor}>{opcion.nombre}</option>
-        )}
-      </select>
-    </label>
+    <SelectorOpciones clase="selector-tema" etiqueta="Tema"
+      opciones={opciones} valor={preferencia} elegir={elegir} />
   )
 }

@@ -24,7 +24,7 @@ function prefiereOscuro() {
   return window.matchMedia?.(consulta).matches ?? false
 }
 
-/** Solo Home e inicio de sesión montan este hook. Los diálogos también heredan el tema. */
+/** El tema se aplica en la raíz para que los diálogos también lo hereden. */
 export function useTema() {
   const [preferencia, guardar] = useState(leerPreferencia)
   const sistemaOscuro = useSyncExternalStore(observarSistema, prefiereOscuro)

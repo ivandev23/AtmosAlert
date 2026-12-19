@@ -38,9 +38,6 @@
 }
 [data-theme='dark'] .home :is(.lluvia-badge--sin_lluvia, .hero__fav-btn) { color: var(--text-2); }
 [data-theme='dark'] .home .hero__fav-btn--activo { color: var(--warn); }
-[data-theme='dark'] .home :is(.mp-navlink--activo, .bottomnav__link--activo, .buscador__accion:hover) {
-  color: var(--brand);
-}
 [data-theme='dark'] .home :is(.tab, .chip, .filtro-chip, .lluvia__rango-btn, .mp-icon-btn, .banner__detalle-btn):hover {
   background: var(--brand-soft);
   border-color: var(--brand);
@@ -67,18 +64,14 @@
 [data-theme='dark'] .home .skeleton { background: #263e57; }
 [data-theme='dark'] .home .portada img[src='/nube.svg'] { filter: brightness(.64); }
 
-/* En Home hay cuatro destinos y deben caber en una sola fila. */
-.home .bottomnav ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home .tip__burbuja--dia { border-radius: 16px; }
+.home .tip-dia__grados { font-size: clamp(14px, 1vw, 17px); }
+.home .tip-dia__desc { font-size: clamp(13px, .95vw, 16px); line-height: 1.5; }
+[data-theme='dark'] .home .tip-dia__grados { color: var(--brand); }
+
 @media (max-width: 768px) {
-  .home .mp-actions { gap: 6px; }
   .home .hero__inner { grid-template-columns: minmax(0, 1fr); }
   .home :is(.hero__panel, .hero__search) { padding: var(--s2); }
   .home .hero__place { overflow-wrap: anywhere; }
   .home .hero { padding-top: 150px; }
-  .home .bottomnav__link { font-size: clamp(11px, 3vw, 13px); }
-}
-@media (max-width: 460px) {
-  .home .mp-logo__text { display: none; }
-  .home .mp-row1 { gap: 4px; padding-inline: 8px; }
-  .home .mp-loc-btn__eyebrow { display: none; }
 }

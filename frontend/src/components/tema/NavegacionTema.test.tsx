@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('comparte el tema entre inicio y login y lo retira en registro y noticias', () => {
+it('comparte el tema entre inicio, login y noticias y lo retira en registro', () => {
   // Mantiene el pronóstico en espera para probar la navegación sin depender de la red.
   vi.stubGlobal('fetch', () => new Promise(() => {}))
   vi.stubGlobal('scrollTo', vi.fn())
@@ -28,19 +28,17 @@ it('comparte el tema entre inicio y login y lo retira en registro y noticias', (
   render(<AuthContext value={sesion}><App /></AuthContext>)
   const video = () => document.querySelector('.home__video')?.getAttribute('src')
   expect(video()).toBe('/video/videoforhome.mp4')
-  fireEvent.change(screen.getByLabelText('Tema'), { target: { value: 'oscuro' } })
+  fireEvent.click(screen.getByLabelText('Tema'))
+  fireEvent.click(screen.getByRole('option', { name: 'Oscuro' }))
   expect(video()).toBe('/video/videodefondo.mp4')
-  act(() => navegar('/login'))
-  expect((screen.getByLabelText('Tema') as HTMLSelectElement).value).toBe('oscuro')
-  expect(document.documentElement.dataset.theme).toBe('dark')
-
-  for (const ruta of ['/registro', '/noticias'] as const) {
+  for (const ruta of ['/login', '/noticias', '/'] as const) {
     act(() => navegar(ruta))
-    expect(document.documentElement.dataset.theme).toBeUndefined()
-    expect(screen.queryByLabelText('Tema')).toBeNull()
-    act(() => navegar('/'))
+    expect(screen.getByLabelText('Tema').textContent).toBe('Oscuro')
     expect(document.documentElement.dataset.theme).toBe('dark')
   }
+  act(() => navegar('/registro'))
+  expect(document.documentElement.dataset.theme).toBeUndefined()
+  expect(screen.queryByLabelText('Tema')).toBeNull()
 })
 
 it('limpia el tema inicial si una sesión activa redirige del login al panel', () => {
