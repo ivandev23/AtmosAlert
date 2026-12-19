@@ -1,5 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
+import { useTema } from '../hooks/useTema'
+import { SelectorTema } from '../components/tema/SelectorTema'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { useAuth } from '../hooks/useAuth'
 import { navegar } from '../lib/router'
@@ -18,6 +20,7 @@ function validar(email: string, password: string): Errores {
 }
 
 export default function Login() {
+  const tema = useTema()
   const emailId = useId()
   const passId = useId()
   const { iniciarSesion, aviso, limpiarAviso } = useAuth()
@@ -48,7 +51,7 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout selectorTema={<SelectorTema {...tema} />}>
       <div className="auth-card">
         <p className="auth-card__eyebrow">Bienvenido de nuevo</p>
         <h2 className="auth-card__title">Inicia sesión</h2>

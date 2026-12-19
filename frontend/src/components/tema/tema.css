@@ -1,0 +1,45 @@
+@import './home.css';
+@import './acceso.css';
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #071323;
+  --card: #122438;
+  --surface: var(--card);
+  --border: #40566f;
+  --text: #f3f8ff;
+  --text-2: #c0d2e5;
+  --muted: var(--text-2);
+  --brand: #73e1ef;
+  --brand-soft: #153c50;
+  --ok: #89edc2;
+  --ok-soft: #123e36;
+  --warn: #ffda91;
+  --warn-soft: #49321e;
+  --bad: #ffadb1;
+  --bad-soft: #4a222f;
+  --scroll-thumb: rgb(192 210 229 / 50%);
+  --shadow: 0 6px 24px rgb(0 5 16 / 22%);
+  --shadow-hover: 0 10px 32px rgb(0 5 16 / 36%);
+  --vidrio: rgb(11 28 47 / 82%);
+  --borde-vidrio: rgb(174 218 249 / 24%);
+}
+
+:root[data-theme='dark'] :is(.field__control, .btn--outline, .icon-btn, .drawer__avatar, .buscador__dropdown, .buscador__accion) {
+  background: var(--card);
+}
+
+:root[data-theme='dark'] .field__control { border-color: #68839f; }
+:root[data-theme='dark'] .field__control:focus-within { border-color: var(--brand); }
+:root[data-theme='dark'] input::placeholder { color: #aabed5; }
+:root[data-theme='dark'] :is(.btn--primary, .mp-login-btn) {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+:root[data-theme='dark'] .dialogo--vidrio .dialogo__caja { background: rgb(7 19 35 / 89%); }
+:root[data-theme='dark'] .dialogo--vidrio .dialogo__cerrar {
+  background: var(--card);
+  color: var(--text);
+}
+:root[data-theme='dark'] .dialogo::backdrop { background: rgb(1 6 16 / 70%); }

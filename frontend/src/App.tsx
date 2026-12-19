@@ -18,7 +18,11 @@ const titulos: Record<Ruta, string> = {
 
 /** Cambia de ruta sin dejar la anterior en el historial (el botón Atrás no vuelve a la ruta bloqueada). */
 function Redirigir({ a }: { a: Ruta }) {
-  useEffect(() => navegar(a, { reemplazar: true }), [a])
+  useEffect(() => {
+    // Si hay sesión, el login se redirige antes de montar su selector.
+    if (a === '/app') delete document.documentElement.dataset.theme
+    navegar(a, { reemplazar: true })
+  }, [a])
   return null
 }
 
