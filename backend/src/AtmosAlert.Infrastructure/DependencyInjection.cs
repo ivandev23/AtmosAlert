@@ -115,18 +115,7 @@ public static class DependencyInjection
         services.AddScoped<IObservationProvider>(sp => new CachedObservationProvider(
             sp.GetRequiredService<AviationWeatherMetarProvider>(), sp.GetRequiredService<IMemoryCache>()));
 
-        services.AddHttpClient("NoticiasRss", c =>
-        {
-            c.Timeout = TimeSpan.FromSeconds(8);
-            c.DefaultRequestHeaders.UserAgent.ParseAdd(config["Nws:UserAgent"] ?? "AtmosAlert/0.1");
-        }).ConRedExternaPreferenciaIpv4();
-        services.AddSingleton<INoticiasProvider>(sp =>
-        {
-            var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("NoticiasRss");
-            var log = sp.GetRequiredService<ILogger<RssNoticiasProvider>>();
-            return new CachedNoticiasProvider(new RssNoticiasProvider(http, RssNoticiasProvider.FuentesPorDefecto, log));
-        });
-
+        services.AddNoticias(config);
         return services;
     }
 

@@ -9,6 +9,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ConsultarAlertas>();
 builder.Services.AddScoped<ConsultarNoticias>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<AtmosAlert.Noticias.ActualizacionNoticias>();
 builder.Services.AddScoped<ConsultarPronostico>();
 builder.Services.AddScoped<ConsultarLluvia>();
 builder.Services.AddScoped<ConsultarMejorDia>();

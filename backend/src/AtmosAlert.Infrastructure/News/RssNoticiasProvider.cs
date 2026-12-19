@@ -21,20 +21,6 @@ public sealed partial class RssNoticiasProvider(
     IReadOnlyList<FuenteNoticiasConfig> fuentes,
     ILogger<RssNoticiasProvider> log) : INoticiasProvider
 {
-    public static readonly IReadOnlyList<FuenteNoticiasConfig> FuentesPorDefecto =
-    [
-        new(
-            "google-tormentas",
-            "Google Noticias · Tormentas",
-            "https://news.google.com/rss/search?q=huracan+OR+ciclon+OR+tornado+OR+%22tormenta+invernal%22+OR+inundacion+OR+tormenta&hl=es-419&gl=US&ceid=US:es-419"),
-        new(
-            "google-clima",
-            "Google Noticias · Clima",
-            "https://news.google.com/rss/search?q=clima+OR+%22El+Ni%C3%B1o%22+OR+%22ola+de+calor%22+OR+sequia+OR+%22incendio+forestal%22&hl=es-419&gl=CO&ceid=CO:es-419"),
-        new("efeverde", "EFEverde", "https://efeverde.com/feed/"),
-        new("noaa-nhc", "NOAA NHC", "https://www.nhc.noaa.gov/index-at.xml"),
-    ];
-
     public async Task<CatalogoNoticias> ObtenerCatalogoAsync(CancellationToken ct)
     {
         if (fuentes.Count == 0)
@@ -55,8 +41,7 @@ public sealed partial class RssNoticiasProvider(
         if (exitos == 0)
             throw new HttpRequestException("Ninguna fuente RSS de noticias respondió correctamente.");
 
-        var ordenadas = ClasificadorNoticiasClima.DeduplicarYOrdenar(recolectadas);
-        return new CatalogoNoticias(EstadoNoticias.Ok, ordenadas);
+        return new CatalogoNoticias(EstadoNoticias.Ok, recolectadas);
     }
 
     private async Task<(bool Ok, List<NoticiaClima> Lista)> ConsultarFuenteAsync(FuenteNoticiasConfig fuente, CancellationToken ct)
@@ -81,6 +66,9 @@ public sealed partial class RssNoticiasProvider(
     internal static List<NoticiaClima> ParsearRss(string xml, FuenteNoticiasConfig fuente)
     {
         var doc = XDocument.Parse(xml, LoadOptions.None);
+        var idioma = doc.Descendants("language").FirstOrDefault()?.Value;
+        if (!string.IsNullOrWhiteSpace(idioma) && !idioma.StartsWith("es", StringComparison.OrdinalIgnoreCase))
+            return [];
         var items = doc.Descendants().Where(e => e.Name.LocalName == "item");
         var salida = new List<NoticiaClima>();
 
@@ -97,13 +85,17 @@ public sealed partial class RssNoticiasProvider(
                 : fuente.Nombre;
 
             var titulo = LimpiarTitulo(tituloRaw, nombreFuente);
-            var descHtml = TextoHijo(item, "description") ?? TextoHijo(item, "encoded") ?? "";
+            var contenido = TextoHijo(item, "encoded") ?? "";
+            var resumen = TextoHijo(item, "description");
+            var descHtml = string.IsNullOrWhiteSpace(resumen) ? contenido : resumen;
             var descripcion = LimpiarHtml(descHtml);
-            if (descripcion.Length > 240)
-                descripcion = descripcion[..237].TrimEnd() + "…";
+            if (descripcion.StartsWith(titulo, StringComparison.OrdinalIgnoreCase))
+                descripcion = descripcion[titulo.Length..].Trim();
 
-            var imagen = ExtraerImagen(item, descHtml);
+            var imagen = ExtraerImagen(item, descHtml) ?? ExtraerImagen(item, contenido);
+            if (descripcion.Length > 240) descripcion = descripcion[..240];
             var fecha = ParsearFecha(TextoHijo(item, "pubDate") ?? TextoHijo(item, "updated"));
+            if (fecha == DateTimeOffset.MinValue) continue;
             var tema = ClasificadorNoticiasClima.ClasificarTema(titulo, descripcion);
 
             salida.Add(new NoticiaClima(
@@ -130,7 +122,7 @@ public sealed partial class RssNoticiasProvider(
         return t;
     }
 
-    private static string LimpiarHtml(string html)
+    internal static string LimpiarHtml(string html)
     {
         if (string.IsNullOrWhiteSpace(html)) return "";
         var sinTags = RegexEtiquetas().Replace(html, " ");
@@ -167,20 +159,20 @@ public sealed partial class RssNoticiasProvider(
     private static bool EsUrlHttpValida(string? url) =>
         !string.IsNullOrWhiteSpace(url)
         && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        && uri.Scheme == Uri.UriSchemeHttps;
 
     private static DateTimeOffset ParsearFecha(string? raw)
     {
         if (!string.IsNullOrWhiteSpace(raw)
             && DateTimeOffset.TryParse(raw.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var fecha))
             return fecha.ToUniversalTime();
-        return DateTimeOffset.UtcNow;
+        return DateTimeOffset.MinValue;
     }
 
     private static string? TextoHijo(XElement padre, string localName) =>
         padre.Elements().FirstOrDefault(e => e.Name.LocalName == localName)?.Value;
 
-    private static string HashId(string enlace)
+    internal static string HashId(string enlace)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(enlace));
         return Convert.ToHexString(bytes[..8]).ToLowerInvariant();

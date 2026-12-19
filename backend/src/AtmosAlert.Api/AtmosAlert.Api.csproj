@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AtmosAlert.Application\AtmosAlert.Application.csproj" />
+    <ProjectReference Include="..\AtmosAlert.Noticias\AtmosAlert.Noticias.csproj" />
     <ProjectReference Include="..\AtmosAlert.Infrastructure\AtmosAlert.Infrastructure.csproj" />
   </ItemGroup>
 
