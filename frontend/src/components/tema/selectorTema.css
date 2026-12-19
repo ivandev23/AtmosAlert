@@ -1,0 +1,43 @@
+.selector-tema {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: 600 14px var(--font-text);
+}
+
+.selector-tema:hover { background: var(--brand-soft); }
+.selector-tema:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+/* Conserva el menú y la navegación por teclado propios del dispositivo. */
+.selector-tema select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.auth-page .selector-tema {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 2;
+}
+
+@media (min-width: 385px) and (max-width: 460px) {
+  .home .selector-tema { font-size: 13px; gap: 5px; padding-inline: 8px; }
+}
+@media (max-width: 384px), (min-width: 461px) and (max-width: 960px) {
+  .home .selector-tema { width: 38px; padding: 0; }
+  .home .selector-tema span, .home .selector-tema svg:last-of-type { display: none; }
+}
