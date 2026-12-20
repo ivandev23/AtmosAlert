@@ -2,10 +2,23 @@
   --text-2: #344861;
   --brand: #075c70;
 }
-[data-theme='light'] .home :is(.hero__panel, .hero__search, .metric) {
-  background: rgb(255 255 255 / 54%);
+[data-theme='light'] .home :is(.hero__panel, .hero__search, .metric),
+[data-theme='light'] .home .card.card--hover.metric {
+  background: rgb(255 255 255 / 42%);
+  border-color: rgb(255 255 255 / 55%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-[data-theme='light'] .home .mp-header { background: rgb(255 255 255 / 75%); }
+[data-theme='light'] .home :is(.hero__panel, .hero__search) {
+  background: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 35%);
+}
+[data-theme='light'] .home .mp-header {
+  background: rgb(255 255 255 / 38%);
+  border-bottom-color: rgb(255 255 255 / 45%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
 [data-theme='light'] .home input::placeholder { color: var(--text-2); }
 [data-theme='light'] .home .chart { --chart-max: #913e07; }
 [data-theme='light'] .home .footer { background: rgb(255 255 255 / 68%); }
@@ -16,9 +29,22 @@
   background: linear-gradient(180deg, rgb(4 15 33 / 66%), rgb(4 18 36 / 64%) 48%, rgb(3 13 27 / 80%));
 }
 [data-theme='dark'] .home__video { filter: saturate(.75); }
-[data-theme='dark'] .home :is(.hero__panel, .hero__search, .metric, .card, .banner, .error-card) {
-  background: var(--vidrio);
-  border-color: var(--borde-vidrio);
+[data-theme='dark'] .home :is(.hero__panel, .hero__search, .metric, .card, .banner, .error-card),
+[data-theme='dark'] .home .card.card--hover.metric {
+  background: rgb(15 23 42 / 38%);
+  border-color: rgb(148 163 184 / 28%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+[data-theme='dark'] .home :is(.hero__panel, .hero__search) {
+  background: rgb(15 23 42 / 18%);
+  border-color: rgb(148 163 184 / 20%);
+}
+[data-theme='dark'] .home .mp-header {
+  background: rgb(15 23 42 / 38%);
+  border-bottom-color: rgb(148 163 184 / 24%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 [data-theme='dark'] .home :is(.search, .chip, .filtro-chip, .tab, .lluvia__rango-btn,
   .lluvia__dato, .lluvia__detalle-hora, .lluvia__dia, .note, .skeleton, .hero__fuente,
