@@ -271,7 +271,7 @@ public class AlertasTests
     }
 
     [Fact]
-    public async Task ServicioTraduccion_aplica_respaldo_local_y_mantiene_aviso_si_falla_proveedor()
+    public async Task ServicioTraduccion_aplica_respaldo_local_y_no_marca_fallo_si_queda_legible()
     {
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var fake = new FakeTraductor(
@@ -284,7 +284,7 @@ public class AlertasTests
 
         Assert.Equal("Permanece bajo techo.", resultado.Texto);
         Assert.False(resultado.EsAutomatica);
-        Assert.True(resultado.Fallo);
+        Assert.False(resultado.Fallo);
     }
 
     private sealed class StubNwsHandler(Func<int, HttpResponseMessage> fn) : HttpMessageHandler
@@ -385,6 +385,26 @@ public class AlertasTests
     }
 
     [Fact]
+    public async Task TraductorNwsTextoProvider_envia_correo_a_MyMemory_para_ampliar_cuota()
+    {
+        var handler = new StubNwsHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"responseData":{"translatedText":"Se esperan nevadas."},"responseStatus":200}""",
+                Encoding.UTF8,
+                "application/json"),
+        });
+        var traductor = new TraductorNwsTextoProvider(
+            new HttpClient(handler),
+            emailMyMemory: "alertas@example.test");
+
+        await traductor.TraducirAsync("Heavy snow is expected.", CancellationToken.None);
+
+        var query = Uri.UnescapeDataString(handler.UltimaPeticion!.RequestUri!.Query);
+        Assert.Contains("de=alertas@example.test", query);
+    }
+
+    [Fact]
     public void TraductorNwsTextoProvider_aplica_reglas_locales_como_respaldo_parcial()
     {
         var traductor = new TraductorNwsTextoProvider();
@@ -393,6 +413,45 @@ public class AlertasTests
 
         Assert.Equal("• Qué está ocurriendo: Trasládate a una zona alta de inmediato.", resultado);
         Assert.Equal("Inundaciones repentinas", traductor.TraducirLocal("Flash flooding"));
+    }
+
+    [Fact]
+    public async Task Alerta_invernal_con_fallo_del_proveedor_usa_el_respaldo_local_en_el_texto_del_banner()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var respaldoLocal = new TraductorNwsTextoProvider();
+        var fake = new FakeTraductor(
+            _ => throw new HttpRequestException("Proveedor caído"),
+            respaldoLocal.TraducirLocal);
+        var servicio = new ServicioTraduccionAlertas(fake, cache, NullLogger<ServicioTraduccionAlertas>.Instance);
+        const string descripcionOriginal =
+            "* WHAT...Heavy snow expected. Total snow accumulations between 6 and 12 inches.\n\n" +
+            "* IMPACTS...Travel could be very difficult.";
+        const string json = """
+        {
+          "features": [
+            {
+              "properties": {
+                "id": "nws-winter-severe",
+                "event": "Winter Storm Warning",
+                "severity": "Severe",
+                "description": "* WHAT...Heavy snow expected. Total snow accumulations between 6 and 12 inches.\n\n* IMPACTS...Travel could be very difficult."
+              }
+            }
+          ]
+        }
+        """;
+        using var doc = JsonDocument.Parse(json);
+
+        var alerta = Assert.Single((await NwsAlertProvider.MapearAsync(doc.RootElement, servicio)).Alertas);
+
+        Assert.False(alerta.TraduccionFallida);
+        Assert.False(alerta.TraduccionAutomatica);
+        Assert.Contains("Se esperan nevadas intensas.", alerta.Descripcion);
+        Assert.Contains("Acumulaciones totales de nieve entre 6 y 12 pulgadas (305 mm)", alerta.Descripcion);
+        Assert.Contains("Desplazarse podría ser muy difícil.", alerta.Descripcion);
+        Assert.DoesNotContain("Heavy snow", alerta.Descripcion, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(descripcionOriginal, alerta.DescripcionOriginal);
     }
 
     [Fact]
@@ -423,7 +482,7 @@ public class AlertasTests
         });
         var traductorCuota = new TraductorNwsTextoProvider(new HttpClient(handlerCuota));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<AggregateException>(
             () => traductorCuota.TraducirAsync("Slow down while traveling.", CancellationToken.None));
     }
 

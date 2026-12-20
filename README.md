@@ -54,6 +54,12 @@ Opción B, user-secrets (se guardan fuera del repo, solo en tu máquina):
     dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Database=atmosalert;Username=atmosalert;Password=TU_CLAVE"
     dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria-de-al-menos-32-caracteres"
 
+## Traducción automática de alertas
+
+La traducción usa MyMemory como respaldo; su cuota anónima es de 5.000 caracteres al día. Para elevarla a 50.000,
+configura un correo válido en el entorno de la API con `Traduccion__MyMemoryEmail`. También se puede configurar
+un endpoint compatible con LibreTranslate mediante `Traduccion__Endpoint`; si falla, la API intenta MyMemory.
+
 ## Migraciones de EF Core
 
 Una sola vez: `dotnet tool install --global dotnet-ef`. Desde la carpeta `backend/`:

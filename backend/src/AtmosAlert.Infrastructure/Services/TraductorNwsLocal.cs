@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AtmosAlert.Application.Ports;
@@ -10,7 +11,10 @@ namespace AtmosAlert.Infrastructure.Services;
 /// Adaptador por defecto de <see cref="ITraductorTexto"/>: prueba el endpoint LibreTranslate configurado y luego
 /// MyMemory, preservando los encabezados del NWS; expone reglas locales para cuando ambos proveedores fallen.
 /// </summary>
-public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? endpointExterno = null) : ITraductorTexto
+public sealed partial class TraductorNwsTextoProvider(
+    HttpClient? http = null,
+    string? endpointExterno = null,
+    string? emailMyMemory = null) : ITraductorTexto
 {
     private static readonly (Regex Patron, string Reemplazo)[] Reglas =
     [
@@ -34,6 +38,9 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
         (new Regex(@"\bHeavy rain\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Lluvias intensas"),
         (new Regex(@"\bFlash flooding\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Inundaciones repentinas"),
         (new Regex(@"\bFlooding\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Inundaciones"),
+        (new Regex(@"\bHeavy snow expected\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Se esperan nevadas intensas"),
+        (new Regex(@"\bHeavy snow\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Nieve intensa"),
+        (new Regex(@"\bTotal snow accumulations?\s+between\s+(\d+(?:\.\d+)?)\s+and\s+(\d+(?:\.\d+)?)\s+inches?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Acumulaciones totales de nieve entre $1 y $2 pulgadas"),
         (new Regex(@"\bWind gusts(?:\s+as\s+high\s+as|\s+up\s+to)?\b\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Ráfagas de viento de hasta "),
         (new Regex(@"\bSustained winds?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Vientos sostenidos"),
         (new Regex(@"\bDense fog\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Niebla densa"),
@@ -45,6 +52,7 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
         (new Regex(@"\bPower outages are possible\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Son posibles cortes del suministro eléctrico"),
         (new Regex(@"\bTree limbs could be blown down\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Podrían caer ramas de árboles"),
         (new Regex(@"\bDowned trees and power lines\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Árboles caídos y cables eléctricos"),
+        (new Regex(@"\bTravel could be very difficult\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "Desplazarse podría ser muy difícil"),
         (new Regex(@"\bissued\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "emitida"),
         (new Regex(@"\buntil\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "hasta"),
         (new Regex(@"\bthrough\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "durante"),
@@ -80,18 +88,42 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
                 {
                     return await TraducirConMyMemoryAsync(textoEn, ct);
                 }
-                catch (Exception falloAlterno) when (EsFalloProveedor(falloAlterno, ct))
+                catch (Exception falloMyMemory) when (EsFalloProveedor(falloMyMemory, ct))
                 {
-                    throw new AggregateException(
-                        "Fallaron el endpoint de traducción configurado y MyMemory.",
-                        ex,
-                        falloAlterno);
+                    try
+                    {
+                        return await TraducirConGoogleAsync(textoEn, ct);
+                    }
+                    catch (Exception falloGoogle) when (EsFalloProveedor(falloGoogle, ct))
+                    {
+                        throw new AggregateException(
+                            "Fallaron los proveedores de traducción.",
+                            ex,
+                            falloMyMemory,
+                            falloGoogle);
+                    }
                 }
             }
         }
 
         if (http is not null)
-            return await TraducirConMyMemoryAsync(textoEn, ct);
+        {
+            try
+            {
+                return await TraducirConMyMemoryAsync(textoEn, ct);
+            }
+            catch (Exception ex) when (EsFalloProveedor(ex, ct))
+            {
+                try
+                {
+                    return await TraducirConGoogleAsync(textoEn, ct);
+                }
+                catch (Exception falloGoogle) when (EsFalloProveedor(falloGoogle, ct))
+                {
+                    throw new AggregateException("Fallaron los proveedores de traducción.", ex, falloGoogle);
+                }
+            }
+        }
 
         return TraducirLocal(textoEn);
     }
@@ -174,7 +206,11 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
 
     private async Task<string> ConsultarMyMemoryAsync(string segmento, CancellationToken ct)
     {
-        var url = $"{EndpointMyMemory}?q={Uri.EscapeDataString(segmento)}&langpair=en|es";
+        var parametros = $"q={Uri.EscapeDataString(segmento)}&langpair=en|es";
+        if (!string.IsNullOrWhiteSpace(emailMyMemory))
+            parametros += $"&de={Uri.EscapeDataString(emailMyMemory.Trim())}";
+
+        var url = $"{EndpointMyMemory}?{parametros}";
         using var resp = await http!.GetAsync(url, ct);
         resp.EnsureSuccessStatusCode();
 
@@ -196,11 +232,89 @@ public sealed class TraductorNwsTextoProvider(HttpClient? http = null, string? e
         {
             var texto = prop.GetString();
             if (!string.IsNullOrWhiteSpace(texto))
-                return WebUtility.HtmlDecode(texto.Trim());
+            {
+                var decodificado = WebUtility.HtmlDecode(texto.Trim());
+                if (!PareceSinTraducir(segmento, decodificado))
+                    return decodificado;
+            }
         }
 
         throw new InvalidOperationException("Respuesta inesperada del proveedor de traducción.");
     }
+
+    private async Task<string> TraducirConGoogleAsync(string textoEn, CancellationToken ct)
+    {
+        var bloques = textoEn.Split("\n\n", StringSplitOptions.None);
+        var traducidos = new string[bloques.Length];
+
+        for (var i = 0; i < bloques.Length; i++)
+        {
+            var bloque = bloques[i];
+            if (string.IsNullOrWhiteSpace(bloque))
+            {
+                traducidos[i] = bloque;
+                continue;
+            }
+
+            var (prefijo, cuerpo) = ExtraerEncabezado(bloque.Trim());
+            if (string.IsNullOrWhiteSpace(cuerpo))
+            {
+                traducidos[i] = prefijo.TrimEnd();
+                continue;
+            }
+
+            var segmentos = DividirEnSegmentos(cuerpo, 900);
+            var partes = new List<string>(segmentos.Count);
+            foreach (var segmento in segmentos)
+                partes.Add(await ConsultarGoogleAsync(segmento, ct));
+
+            var cuerpoEs = string.Join(" ", partes);
+            traducidos[i] = string.IsNullOrEmpty(prefijo) ? cuerpoEs : $"{prefijo}{cuerpoEs}";
+        }
+
+        return string.Join("\n\n", traducidos);
+    }
+
+    private async Task<string> ConsultarGoogleAsync(string segmento, CancellationToken ct)
+    {
+        var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=es&dt=t&q=" + Uri.EscapeDataString(segmento);
+        using var resp = await http!.GetAsync(url, ct);
+        resp.EnsureSuccessStatusCode();
+
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
+            throw new InvalidOperationException("Respuesta inesperada del proveedor de traducción.");
+
+        var partes = doc.RootElement[0];
+        if (partes.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("Respuesta inesperada del proveedor de traducción.");
+
+        var sb = new StringBuilder();
+        foreach (var parte in partes.EnumerateArray())
+        {
+            if (parte.ValueKind == JsonValueKind.Array && parte.GetArrayLength() > 0 && parte[0].ValueKind == JsonValueKind.String)
+                sb.Append(parte[0].GetString());
+        }
+
+        var texto = sb.ToString().Trim();
+        if (string.IsNullOrWhiteSpace(texto) || PareceSinTraducir(segmento, texto))
+            throw new InvalidOperationException("El proveedor de traducción no devolvió una traducción utilizable.");
+        return texto;
+    }
+
+    private static bool PareceSinTraducir(string original, string traducido)
+    {
+        var o = NormalizarComparacion(original);
+        var t = NormalizarComparacion(traducido);
+        return o.Length >= 40 && string.Equals(o, t, StringComparison.Ordinal);
+    }
+
+    private static string NormalizarComparacion(string texto) =>
+        RegexEspacios().Replace(texto.Trim().ToLowerInvariant(), " ");
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex RegexEspacios();
 
     private static (string Prefijo, string Cuerpo) ExtraerEncabezado(string bloque)
     {

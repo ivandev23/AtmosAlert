@@ -17,6 +17,7 @@ public sealed class ServicioTraduccionAlertas(
     ILogger<ServicioTraduccionAlertas> log) : IServicioTraduccionAlertas
 {
     public static readonly TimeSpan Ttl = TimeSpan.FromHours(12);
+    private static readonly TimeSpan TtlFallback = TimeSpan.FromMinutes(10);
 
     public async Task<TextoTraducido> TraducirCampoAsync(
         string alertaId, string campo, string? textoOriginal, CancellationToken ct)
@@ -27,9 +28,12 @@ public sealed class ServicioTraduccionAlertas(
 
         var idBase = string.IsNullOrWhiteSpace(alertaId) ? HashCorto(normalizado) : alertaId.Trim();
         var clave = $"nws-tr:{idBase}:{campo}:{HashCorto(normalizado)}";
+        var claveFallback = $"nws-tr-fallback:{idBase}:{campo}:{HashCorto(normalizado)}";
 
         if (cache.TryGetValue(clave, out string? enCache) && !string.IsNullOrWhiteSpace(enCache))
             return new TextoTraducido(enCache, EsAutomatica: true, Fallo: false);
+        if (cache.TryGetValue(claveFallback, out TextoTraducido? fallbackEnCache) && fallbackEnCache is not null)
+            return fallbackEnCache;
 
         try
         {
@@ -47,7 +51,10 @@ public sealed class ServicioTraduccionAlertas(
             var local = traductor.TraducirLocal(normalizado);
             var textoFallback = string.IsNullOrWhiteSpace(local) ? normalizado : local.Trim();
             var legible = NormalizadorAlertasNws.ConvertirUnidades(textoFallback);
-            return new TextoTraducido(legible, EsAutomatica: false, Fallo: true);
+            var fallo = string.Equals(textoFallback, normalizado.Trim(), StringComparison.Ordinal);
+            var resultado = new TextoTraducido(legible, EsAutomatica: false, Fallo: fallo);
+            cache.Set(claveFallback, resultado, TtlFallback);
+            return resultado;
         }
     }
 

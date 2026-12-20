@@ -38,11 +38,13 @@ public static class DependencyInjection
         services.AddMemoryCache();
 
         var endpointTraduccion = config["Traduccion:Endpoint"];
+        var emailMyMemory = config["Traduccion:MyMemoryEmail"];
         services.AddHttpClient("TraductorNws", c => c.Timeout = TimeSpan.FromSeconds(10))
             .ConRedExternaPreferenciaIpv4();
         services.AddSingleton<ITraductorTexto>(sp => new TraductorNwsTextoProvider(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("TraductorNws"),
-            endpointTraduccion));
+            endpointTraduccion,
+            emailMyMemory));
         services.AddScoped<IServicioTraduccionAlertas, ServicioTraduccionAlertas>();
 
         services.AddHttpClient<NwsAlertProvider>(c =>
