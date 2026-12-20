@@ -1,0 +1,17 @@
+.auth-page .selector-tema {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 2;
+}
+
+@media (min-width: 385px) and (max-width: 460px) {
+  .mp-actions .selector-tema .selector-opciones__boton { font-size: 13px; gap: 5px; padding-inline: 8px; }
+}
+@media (max-width: 384px), (min-width: 461px) and (max-width: 960px) {
+  .mp-actions .selector-tema .selector-opciones__boton { width: 38px; justify-content: center; padding: 0; }
+  .mp-actions .selector-tema .selector-opciones__boton :is(span, svg:last-child) { display: none; }
+}
+@media (max-width: 460px) {
+  .mp-actions .selector-tema .selector-opciones__lista { right: auto; left: 0; }
+}

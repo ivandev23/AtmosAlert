@@ -1,0 +1,38 @@
+/* La nube es decorativa y queda detrás del texto de bienvenida. */
+:root[data-theme] .auth__cloud { opacity: .1; }
+:root[data-theme] .auth > * { min-width: 0; }
+:root[data-theme] .auth-card { min-width: 0; }
+:root[data-theme] .auth__eyebrow { color: #c7f5ff; }
+:root[data-theme='light'] .auth__brand {
+  background: linear-gradient(150deg, #07586e, #083c55 62%, #062434);
+}
+:root[data-theme] .auth__lead { color: #e1effa; }
+:root[data-theme] .auth__panel { padding-block: 84px; }
+:root[data-theme='dark'] .auth__brand {
+  background: radial-gradient(ellipse at 85% 40%, #104761, transparent 67%),
+              linear-gradient(155deg, #0e344e, #08192e 80%);
+}
+:root[data-theme='dark'] .auth__glow { opacity: .35; }
+:root[data-theme='dark'] .auth__back {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--brand);
+}
+:root[data-theme='dark'] .auth__panel {
+  background: radial-gradient(ellipse at 65% 40%, #102c42, var(--bg) 70%);
+}
+:root[data-theme='dark'] .auth-card { border-color: var(--borde-vidrio); }
+:root[data-theme='dark'] .auth-card .field__control { background: #0b1b2d; }
+:root[data-theme='dark'] .auth-card input:autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 50px #0b1b2d inset;
+}
+
+@media (max-width: 899px) {
+  :root[data-theme] .auth__brand { padding-top: 88px; }
+  :root[data-theme] .auth__panel { padding: 24px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] :is(.auth__back, .field__control) { transition: none; }
+  :root[data-theme] .auth__back:hover { transform: none; }
+}

@@ -5,6 +5,7 @@ import { navegar } from '../../lib/router'
 import { WeatherCloud } from '../ui/WeatherCloud'
 
 interface Props {
+  selectorTema?: ReactNode
   children: ReactNode
 }
 
@@ -14,11 +15,12 @@ const beneficios = [
   { icon: ShieldCheck, texto: 'Guarda tus lugares y mantente siempre preparado.' },
 ]
 
-export function AuthLayout({ children }: Props) {
+export function AuthLayout({ children, selectorTema }: Props) {
   const reducido = useReducedMotion()
 
   return (
     <div className="auth-page">
+      {selectorTema}
       <motion.button
         type="button"
         className="auth__back"

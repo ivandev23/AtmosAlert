@@ -5,6 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AtmosAlert</title>
+    <style>html[data-theme="dark"] { color-scheme: dark; background: #071323; }</style>
+    <script>
+      // Resuelve el fondo antes de descargar React para evitar un destello claro.
+      if (['/', '/login', '/noticias'].includes(location.pathname)) {
+        let tema
+        try { tema = localStorage.getItem('atmos.tema') } catch { /* Se usa el sistema. */ }
+        if (tema === 'oscuro' || (tema !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

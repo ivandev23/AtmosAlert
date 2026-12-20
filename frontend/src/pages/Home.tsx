@@ -4,6 +4,8 @@ import type { ActividadId, Ubicacion } from '../types'
 import { CIUDADES, leerUbicacionPendiente, limpiarUbicacionPendiente } from '../lib/cities'
 import { useAlertas, useAlertasDestacadas, useLluvia, useMejorDia, usePronostico } from '../hooks/useDatos'
 import { useUnidad } from '../hooks/useUnidad'
+import { useTema } from '../hooks/useTema'
+import { SelectorTema } from '../components/tema/SelectorTema'
 import { Navbar } from '../components/layout/Navbar'
 import { NoticiasHome } from '../components/noticias/NoticiasHome'
 import { Footer } from '../components/layout/Footer'
@@ -16,7 +18,10 @@ import { BestDay } from '../components/bestDay/BestDay'
 import { irASeccion } from '../lib/router'
 
 export default function Home() {
+  const tema = useTema()
   const reducido = useReducedMotion()
+  const video = tema.oscuro ? '/video/videodefondo.mp4' : '/video/videoforhome.mp4'
+  const portada = tema.oscuro ? '/video/ciclon.webp' : '/video/videoforhome-poster.webp'
   const unidad = useUnidad()
   const [ubicacion, setUbicacion] = useState<Ubicacion>(() => leerUbicacionPendiente() ?? CIUDADES[0])
   const [actividad, setActividad] = useState<ActividadId>('correr')
@@ -35,12 +40,12 @@ export default function Home() {
     <div className="home">
       <div className="home__fondo" aria-hidden="true">
         {reducido ? (
-          <img className="home__video" src="/video/videoforhome-poster.webp" alt="" />
+          <img className="home__video" src={portada} alt="" />
         ) : (
           <video
             className="home__video"
-            src="/video/videoforhome.mp4"
-            poster="/video/videoforhome-poster.webp"
+            src={video}
+            poster={portada}
             autoPlay
             loop
             muted
@@ -51,6 +56,7 @@ export default function Home() {
         <div className="home__scrim" />
       </div>
       <Navbar
+        selectorTema={<SelectorTema {...tema} />}
         ubicacion={ubicacion}
         onSelectUbicacion={(u) => {
           setUbicacion(u)

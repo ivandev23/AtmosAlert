@@ -1,0 +1,92 @@
+.selector-opciones {
+  position: relative;
+  min-width: 0;
+  font: 600 14px/1.4 var(--font-text);
+}
+
+.selector-opciones__boton, .selector-opciones__lista {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.selector-opciones__boton, .selector-opciones__lista [role='option'] {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.selector-opciones__boton {
+  max-width: 100%;
+  min-height: 38px;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 24px;
+}
+
+.selector-opciones svg { flex: none; }
+.selector-opciones__boton span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.selector-opciones__boton:is(:hover, [aria-expanded='true']) {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.selector-opciones__boton:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.selector-opciones__boton[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
+
+.selector-opciones__lista {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  min-width: 184px;
+  max-width: min(300px, 80vw);
+  max-height: min(320px, 50dvh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 18px;
+  box-shadow: var(--shadow-hover);
+}
+
+.selector-opciones__lista--arriba {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.selector-opciones__lista [role='option'] {
+  gap: 11px;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.selector-opciones__lista span { flex: 1; }
+.selector-opciones__lista [aria-selected='true'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.selector-opciones__lista [role='option']:hover { background: var(--bg); }
+.selector-opciones__boton:focus-visible + .selector-opciones__lista [data-activa='true'] {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .selector-opciones__boton svg:last-child { transition: transform .16s ease; }
+  .selector-opciones__lista { animation: abrir-opciones .16s ease-out; }
+  @keyframes abrir-opciones {
+    from { opacity: 0; transform: translateY(-4px); }
+  }
+}

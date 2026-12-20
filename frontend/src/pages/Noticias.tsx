@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Filter, Newspaper, RotateCcw, WifiOff, X } from 'lucide-react'
 import type { NoticiaClima, RespuestaNoticias, Ubicacion } from '../types'
 import { useAlertas, useAlertasDestacadas } from '../hooks/useDatos'
+import { useTema } from '../hooks/useTema'
+import { SelectorTema } from '../components/tema/SelectorTema'
+import { SelectorOpciones } from '../components/ui/SelectorOpciones'
 import { useAuth } from '../hooks/useAuth'
 import { TEMAS_NOTICIAS, etiquetaTema } from '../lib/alertasLeidas'
 import { CIUDADES, guardarUbicacionPendiente } from '../lib/cities'
@@ -74,6 +77,7 @@ function TarjetaNoticia({ noticia }: { noticia: NoticiaClima }) {
 }
 
 export default function Noticias() {
+  const apariencia = useTema()
   const { autenticada } = useAuth()
   const [ubicacion, setUbicacion] = useState<Ubicacion>(CIUDADES[0])
   const [tema, setTema] = useState<string>(temaInicialDeUrl)
@@ -153,6 +157,7 @@ export default function Noticias() {
   return (
     <div className="noticias-page">
       <Navbar
+        selectorTema={<SelectorTema {...apariencia} />}
         ubicacion={ubicacion}
         onSelectUbicacion={(u) => {
           setUbicacion(u)
@@ -204,22 +209,19 @@ export default function Noticias() {
           </div>
 
           <div className="noticias-filtros__fila">
-            <label className="noticias-fuente-label">
+            <div className="noticias-fuente-label">
               <Filter size={15} aria-hidden="true" />
               <span>Fuente</span>
-              <select
-                aria-label="Filtrar por fuente"
-                value={fuente}
-                onChange={(e) => cambiarFuente(e.target.value)}
-              >
-                <option value="">Todas las fuentes</option>
-                {fuentes.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <SelectorOpciones
+                etiqueta="Filtrar por fuente"
+                valor={fuente}
+                elegir={cambiarFuente}
+                opciones={[
+                  { valor: '', nombre: 'Todas las fuentes' },
+                  ...fuentes.map(nombre => ({ valor: nombre, nombre })),
+                ]}
+              />
+            </div>
 
             {tema !== '' && (
               <button

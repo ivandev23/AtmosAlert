@@ -29,12 +29,14 @@ vi.mock('../services/api', async (orig) => {
 })
 
 beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn())
   localStorage.clear()
   window.history.replaceState({}, '', '/noticias')
 })
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
 
@@ -85,7 +87,8 @@ describe('Noticias · página /noticias con filtros y paginación', () => {
       )
     })
 
-    fireEvent.change(screen.getByLabelText(/Filtrar por fuente/i), { target: { value: 'NOAA NHC' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Filtrar por fuente' }))
+    fireEvent.click(screen.getByRole('option', { name: 'NOAA NHC' }))
     await waitFor(() => {
       expect(api.getNoticias).toHaveBeenCalledWith(
         expect.objectContaining({ fuente: 'NOAA NHC', pagina: 1, limite: 12 }),

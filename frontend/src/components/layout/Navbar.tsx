@@ -42,6 +42,7 @@ import { Avatar } from '../ui/Avatar'
 import { AccountDrawer } from './AccountDrawer'
 
 interface Props {
+  selectorTema?: React.ReactNode
   ubicacion?: Ubicacion
   onSelectUbicacion?: (u: Ubicacion) => void
   alertas?: Estado<RespuestaAlertas>
@@ -186,6 +187,7 @@ function ListaAlertas({
 }
 
 export function Navbar({
+  selectorTema,
   ubicacion = CIUDADES[0],
   onSelectUbicacion,
   alertas,
@@ -431,6 +433,7 @@ export function Navbar({
             </div>
 
             <div className="mp-actions">
+              {selectorTema}
               <button
                 type="button"
                 className="mp-icon-btn mp-search-trigger"
