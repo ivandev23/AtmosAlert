@@ -11,3 +11,13 @@ public sealed record LoginRequest(string? Email, string? Password)
 {
     public override string ToString() => nameof(LoginRequest);
 }
+
+public sealed record ForgotPasswordRequest(string? Email)
+{
+    public override string ToString() => nameof(ForgotPasswordRequest);
+}
+
+public sealed record ResetPasswordRequest(string? Email, string? Token, string? NuevaPassword)
+{
+    public override string ToString() => nameof(ResetPasswordRequest);
+}

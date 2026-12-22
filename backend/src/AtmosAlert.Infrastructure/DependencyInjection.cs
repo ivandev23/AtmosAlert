@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<ILugarFavoritoRepository, LugarFavoritoRepository>();
         services.AddScoped<IFotoPerfilRepository, FotoPerfilRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+        services.AddScoped<ITokenRecuperacionRepository, TokenRecuperacionRepository>();
         services.AddSingleton<IProcesadorImagen, ProcesadorImagenSkia>();
 
         // Seguridad: la clave JWT solo viene de configuración (Jwt__Key). Si falta, la API no arranca.
@@ -32,8 +33,12 @@ public static class DependencyInjection
             .Validate(o => o.Key.Length >= 32, "Jwt:Key es obligatoria y debe tener al menos 32 caracteres (variable de entorno Jwt__Key).")
             .Validate(o => o.ExpiraMinutos > 0, "Jwt:ExpiraMinutos debe ser mayor que 0.")
             .ValidateOnStart();
+        services.AddOptions<RecuperacionOptions>().Bind(config.GetSection(RecuperacionOptions.Seccion));
+        services.AddOptions<SmtpOpciones>().Bind(config.GetSection(SmtpOpciones.Seccion));
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddScoped<ITokenService, JwtTokenService>();
+        services.AddSingleton<ILimitadorRecuperacion, LimitadorRecuperacionMemoria>();
+        services.AddScoped<IServicioCorreo, SmtpServicioCorreo>();
 
         services.AddMemoryCache();
 

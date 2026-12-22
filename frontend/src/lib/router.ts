@@ -1,4 +1,4 @@
-export type Ruta = '/' | '/login' | '/registro' | '/app' | '/noticias'
+export type Ruta = '/' | '/login' | '/registro' | '/recuperar-contrasena' | '/app' | '/noticias'
 
 export const EVENTO_NAV = 'atmos:navegar'
 

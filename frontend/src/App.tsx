@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import RecuperarContrasena from './pages/RecuperarContrasena'
 import AppShell from './pages/AppShell'
 import Noticias from './pages/Noticias'
 import { useRuta } from './hooks/useRuta'
@@ -12,6 +13,7 @@ const titulos: Record<Ruta, string> = {
   '/': 'AtmosAlert',
   '/login': 'Iniciar sesión · AtmosAlert',
   '/registro': 'Crear cuenta · AtmosAlert',
+  '/recuperar-contrasena': 'Recuperar contraseña · AtmosAlert',
   '/app': 'Panel · AtmosAlert',
   '/noticias': 'Noticias del clima · AtmosAlert',
 }
@@ -36,9 +38,10 @@ export default function App() {
   if (ruta === '/noticias') return <Noticias />
   // Ruta protegida: sin sesión no se entra al panel.
   if (ruta === '/app') return autenticada ? <AppShell /> : <Redirigir a="/login" />
-  // Con sesión no tiene sentido ver login ni registro.
-  if (ruta === '/login' || ruta === '/registro') {
+  // Con sesión no tiene sentido ver login, registro ni recuperación.
+  if (ruta === '/login' || ruta === '/registro' || ruta === '/recuperar-contrasena') {
     if (autenticada) return <Redirigir a="/app" />
+    if (ruta === '/recuperar-contrasena') return <RecuperarContrasena />
     return ruta === '/login' ? <Login /> : <Register />
   }
   return <Home />

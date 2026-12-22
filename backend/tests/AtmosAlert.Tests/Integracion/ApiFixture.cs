@@ -24,6 +24,8 @@ public sealed class ApiFixture : IAsyncLifetime
     private WebApplicationFactory<Program> _app = null!;
 
     public ClimaSimulado Clima { get; } = new();
+    public CorreoSimulado Correo { get; } = new();
+    public RelojControlable Reloj { get; } = new();
     public IServiceProvider Servicios => _app.Services;
 
     public async Task InitializeAsync()
@@ -34,12 +36,15 @@ public sealed class ApiFixture : IAsyncLifetime
             b.UseEnvironment("Testing"); // sin user-secrets de la máquina
             b.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
             b.UseSetting("Jwt:Key", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
+            b.UseSetting("Recuperacion:MaxSolicitudesPorIp", "100");
             b.ConfigureTestServices(s =>
             {
+                s.AddSingleton<TimeProvider>(Reloj);
                 s.AddSingleton<IWeatherProvider>(Clima);
                 s.AddSingleton<IAlertProvider, SinAlertas>();
                 s.AddSingleton<INoticiasProvider, SinNoticias>();
                 s.AddSingleton<IObservationProvider, SinEstaciones>();
+                s.AddSingleton<IServicioCorreo>(Correo);
             });
         });
         await using var ambito = Servicios.CreateAsyncScope();
@@ -107,4 +112,26 @@ public sealed class SinNoticias : INoticiasProvider
 {
     public Task<CatalogoNoticias> ObtenerCatalogoAsync(CancellationToken ct) =>
         Task.FromResult(new CatalogoNoticias(EstadoNoticias.Ok, []));
+}
+
+public sealed class CorreoSimulado : IServicioCorreo
+{
+    public List<(string Email, string Codigo, TimeSpan Vigencia)> Enviados { get; } = [];
+
+    public Task EnviarCodigoRecuperacionAsync(string emailDestino, string codigo, TimeSpan vigencia, CancellationToken ct)
+    {
+        lock (Enviados) Enviados.Add((emailDestino, codigo, vigencia));
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class RelojControlable : TimeProvider
+{
+    private long _offsetTicks;
+
+    public void Avanzar(TimeSpan duracion) => Interlocked.Add(ref _offsetTicks, duracion.Ticks);
+    public void Restaurar() => Interlocked.Exchange(ref _offsetTicks, 0);
+
+    public override DateTimeOffset GetUtcNow() =>
+        DateTimeOffset.UtcNow.AddTicks(Interlocked.Read(ref _offsetTicks));
 }

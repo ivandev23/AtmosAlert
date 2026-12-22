@@ -17,4 +17,18 @@ export async function login(email: string, password: string, recordar: boolean):
 
 export const yo = (signal?: AbortSignal) => request<Usuario>('/api/auth/yo', { signal })
 
+export const solicitarRecuperacion = (email: string) =>
+  request<{ mensaje: string }>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    auth: false,
+  })
+
+export const restablecerContrasena = (email: string, token: string, nuevaPassword: string) =>
+  request<{ mensaje: string }>('/api/auth/reset-password', {
+    method: 'POST',
+    body: { email, token, nuevaPassword },
+    auth: false,
+  })
+
 export const logout = borrarSesion

@@ -54,6 +54,12 @@ Opción B, user-secrets (se guardan fuera del repo, solo en tu máquina):
     dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Database=atmosalert;Username=atmosalert;Password=TU_CLAVE"
     dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria-de-al-menos-32-caracteres"
 
+Para enviar códigos de recuperación, configura SMTP en el entorno (por ejemplo, `Smtp__Host`,
+`Smtp__Puerto`, `Smtp__Usuario`, `Smtp__Clave`, `Smtp__Remitente` y `Smtp__UsarSsl`). En desarrollo,
+si no se configura SMTP, el código se escribe en el log; en otros entornos no se envía y se registra
+un aviso. Si la web se sirve desde otro origen, permite su URL exacta con
+`Cors__OrigenesPermitidos__0` (y `__1`, etc., para más orígenes). CORS no aplica a clientes móviles.
+
 ## Traducción automática de alertas
 
 La traducción usa MyMemory como respaldo; su cuota anónima es de 5.000 caracteres al día. Para elevarla a 50.000,
@@ -76,9 +82,19 @@ Una sola vez: `dotnet tool install --global dotnet-ef`. Desde la carpeta `backen
 |---|---|---|
 | POST | `/api/auth/registro` | 201 creada · 409 correo ya existe · 400 datos inválidos |
 | POST | `/api/auth/login` | 200 con `token` · 401 "Credenciales incorrectas" (mismo mensaje exista o no el correo) |
+| POST | `/api/auth/forgot-password` | 200 con mensaje genérico · 400 correo inválido · 429 límite superado |
+| POST | `/api/auth/reset-password` | 200 · 400 datos inválidos o código incorrecto/expirado · 429 límite superado |
 | GET | `/api/auth/yo` | 200 usuario · 401 sin token o token vencido |
 
-El token es un JWT de 1 hora (`Jwt__ExpiraMinutos`) y se envía como `Authorization: Bearer <token>`.
+El código de recuperación vence en 15 minutos, se invalida al usarse o al solicitar uno nuevo y se
+almacena como hash. Los límites predeterminados son 3 solicitudes por correo y 5 por IP cada 15 minutos;
+los intentos de restablecimiento también tienen límite. Los errores de validación usan
+`ValidationProblemDetails`; un código inválido o expirado usa `ProblemDetails` con 400; el 429 incluye
+`Retry-After`. El limitador es local al proceso, por lo que un despliegue con varias instancias requiere
+un limitador distribuido para compartir los contadores.
+
+El token de sesión es un JWT de 1 hora (`Jwt__ExpiraMinutos`) y se envía como `Authorization: Bearer <token>`.
+Tras restablecer la contraseña se invalidan los JWT emitidos anteriormente.
 
 ## Perfil, foto y lugares favoritos
 

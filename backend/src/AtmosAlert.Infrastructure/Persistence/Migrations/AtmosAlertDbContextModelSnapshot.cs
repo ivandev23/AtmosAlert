@@ -179,6 +179,40 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
                     b.ToTable("PerfilesActividad");
                 });
 
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.TokenRecuperacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("IntentosFallidos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("UsadoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "UsadoEn");
+
+                    b.ToTable("TokensRecuperacion", (string)null);
+                });
+
             modelBuilder.Entity("AtmosAlert.Domain.Entities.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -208,6 +242,11 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1)")
                         .HasDefaultValue("C");
 
+                    b.Property<int>("VersionSesion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -235,6 +274,15 @@ namespace AtmosAlert.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("AtmosAlert.Domain.Entities.LugarFavorito", b =>
+                {
+                    b.HasOne("AtmosAlert.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AtmosAlert.Domain.Entities.TokenRecuperacion", b =>
                 {
                     b.HasOne("AtmosAlert.Domain.Entities.Usuario", null)
                         .WithMany()

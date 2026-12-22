@@ -17,6 +17,7 @@ public sealed class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
         b.Property(u => u.CreadoEn).IsRequired();
         b.Property(u => u.Nombre).HasMaxLength(Usuario.NombreMaximo);
         b.Property(u => u.UnidadTemperatura).HasConversion<string>().HasMaxLength(1).HasDefaultValue(UnidadTemperatura.C);
+        b.Property(u => u.VersionSesion).HasDefaultValue(0).IsRequired();
         b.HasIndex(u => u.Email).IsUnique();
     }
 }

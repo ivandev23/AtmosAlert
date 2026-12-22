@@ -12,6 +12,14 @@ function suscribir(cb: () => void) {
 
 export function useRuta(): Ruta {
   const path = useSyncExternalStore(suscribir, () => window.location.pathname)
-  if (path === '/login' || path === '/registro' || path === '/app' || path === '/noticias') return path
+  if (
+    path === '/login' ||
+    path === '/registro' ||
+    path === '/recuperar-contrasena' ||
+    path === '/app' ||
+    path === '/noticias'
+  ) {
+    return path
+  }
   return '/'
 }

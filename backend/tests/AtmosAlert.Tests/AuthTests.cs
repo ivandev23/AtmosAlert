@@ -25,6 +25,9 @@ public class AuthTests
         public Task<Usuario?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Guardados.FirstOrDefault(u => u.Id == id));
 
+        public Task<int?> ObtenerVersionSesionAsync(Guid id, CancellationToken ct) =>
+            Task.FromResult(Guardados.FirstOrDefault(u => u.Id == id)?.VersionSesion);
+
         public Task<bool> ActualizarAsync(Usuario usuario, CancellationToken ct) => Task.FromResult(true);
 
         public Task<bool> AgregarAsync(Usuario usuario, CancellationToken ct)
@@ -158,6 +161,7 @@ public class AuthTests
 
         Assert.True(resultado.IsValid);
         Assert.Equal(usuario.Id.ToString(), resultado.ClaimsIdentity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value);
+        Assert.Equal("0", resultado.ClaimsIdentity.FindFirst("ver")?.Value);
         Assert.InRange(emitido.ExpiraEn - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(59), TimeSpan.FromMinutes(60));
     }
 

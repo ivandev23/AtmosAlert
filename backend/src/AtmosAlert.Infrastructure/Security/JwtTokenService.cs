@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using AtmosAlert.Application.Ports;
@@ -24,6 +25,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> opciones, TimeProvider 
                 new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim("ver", usuario.VersionSesion.ToString(CultureInfo.InvariantCulture)),
             ]),
             Issuer = o.Issuer,
             Audience = o.Audience,

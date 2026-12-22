@@ -117,7 +117,15 @@ export default function Login() {
                 onChange={(e) => setRecordar(e.target.checked)}
               /> Recordarme
             </label>
-            <a href="#" className="auth-link" onClick={(e) => e.preventDefault()}>
+            <a
+              href="/recuperar-contrasena"
+              className="auth-link"
+              onClick={(e) => {
+                e.preventDefault()
+                limpiarAviso()
+                navegar('/recuperar-contrasena')
+              }}
+            >
               ¿Olvidaste tu contraseña?
             </a>
           </div>

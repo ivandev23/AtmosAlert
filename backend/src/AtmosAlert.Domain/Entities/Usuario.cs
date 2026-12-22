@@ -18,6 +18,9 @@ public class Usuario
     public string? Nombre { get; set; }
     public UnidadTemperatura UnidadTemperatura { get; set; }
 
+    /// <summary>Se incrementa al restablecer la contraseña para invalidar JWT emitidos previamente.</summary>
+    public int VersionSesion { get; set; }
+
     /// <summary>El email se guarda siempre sin espacios y en minúsculas.</summary>
     public static string NormalizarEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
 
@@ -30,6 +33,16 @@ public class Usuario
         return dominio.Contains('.') && !dominio.StartsWith('.') && !dominio.EndsWith('.') && !dominio.Contains("..");
     }
 
+    /// <summary>Regla compartida de contraseña para registro y restablecimiento.</summary>
+    public static string? ErrorPassword(string? password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < PasswordMinimo)
+            return $"La contraseña debe tener mínimo {PasswordMinimo} caracteres.";
+        if (password.Length > PasswordMaximo)
+            return $"La contraseña no puede superar {PasswordMaximo} caracteres.";
+        return null;
+    }
+
     /// <summary>Reglas del registro. Devuelve un diccionario campo -> mensajes (vacío si todo es válido).</summary>
     public static Dictionary<string, string[]> Validar(string? email, string? password)
     {
@@ -38,10 +51,8 @@ public class Usuario
         if (!EmailEsValido(NormalizarEmail(email)))
             errores["email"] = ["Escribe un correo electrónico válido."];
 
-        if (string.IsNullOrEmpty(password) || password.Length < PasswordMinimo)
-            errores["password"] = [$"La contraseña debe tener mínimo {PasswordMinimo} caracteres."];
-        else if (password.Length > PasswordMaximo)
-            errores["password"] = [$"La contraseña no puede superar {PasswordMaximo} caracteres."];
+        if (ErrorPassword(password) is { } errorPassword)
+            errores["password"] = [errorPassword];
 
         return errores;
     }

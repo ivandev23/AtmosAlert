@@ -13,6 +13,12 @@ public sealed class UsuarioRepository(AtmosAlertDbContext db) : IUsuarioReposito
     public Task<Usuario?> ObtenerPorIdAsync(Guid id, CancellationToken ct) =>
         db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
 
+    public Task<int?> ObtenerVersionSesionAsync(Guid id, CancellationToken ct) =>
+        db.Usuarios
+            .Where(u => u.Id == id)
+            .Select(u => (int?)u.VersionSesion)
+            .FirstOrDefaultAsync(ct);
+
     public Task<bool> AgregarAsync(Usuario usuario, CancellationToken ct)
     {
         db.Usuarios.Add(usuario);
