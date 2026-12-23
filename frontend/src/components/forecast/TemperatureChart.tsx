@@ -272,15 +272,18 @@ export function TemperatureChart({ pronostico, onRetry }: { pronostico: Estado<P
               <li><span className="legend__swatch legend__swatch--rango" aria-hidden="true" /> Rango entre ambas</li>
             </ul>
 
-            <table className="sr-only">
-              <caption>Temperaturas por día</caption>
-              <thead><tr><th>Día</th><th>Máxima</th><th>Mínima</th></tr></thead>
-              <tbody>
-                {dias.map((d) => (
-                  <tr key={d.fecha}><td>{diaLargoDe(d.fecha)}</td><td>{Math.round(d.maxima)}{sufijo}</td><td>{Math.round(d.minima)}{sufijo}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            {/* El ancho mínimo de la tabla no debe ensanchar la página en móviles. */}
+            <div className="sr-only">
+              <table>
+                <caption>Temperaturas por día</caption>
+                <thead><tr><th>Día</th><th>Máxima</th><th>Mínima</th></tr></thead>
+                <tbody>
+                  {dias.map((d) => (
+                    <tr key={d.fecha}><td>{diaLargoDe(d.fecha)}</td><td>{Math.round(d.maxima)}{sufijo}</td><td>{Math.round(d.minima)}{sufijo}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Reveal>
         )
       })()}
